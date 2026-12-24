@@ -415,10 +415,17 @@ function addLog(msg, type = 'info') {
   terminal.appendChild(line);
   terminal.scrollTop = terminal.scrollHeight;
 
-  // Persist logs to localStorage
+  // Persist logs to localStorage when detailed logging is enabled, honoring retention
   try {
-    const logs = JSON.parse(localStorage.getItem('mf_broadcast_logs') || '[]');
-    logs.push({ msg, type, time: ts() });
+    const prefs = getBroadcastPrefs();
+    if (prefs.detailedLogs === false) return;
+    let logs = JSON.parse(localStorage.getItem('mf_broadcast_logs') || '[]');
+    logs.push({ msg, type, time: ts(), createdAt: Date.now() });
+    const retDays = prefs.logRetention && prefs.logRetention !== 'never' ? parseInt(prefs.logRetention, 10) : 0;
+    if (retDays > 0) {
+      const cutoff = Date.now() - retDays * 86400000;
+      logs = logs.filter(entry => !entry.createdAt || entry.createdAt >= cutoff);
+    }
     if (logs.length > 500) logs.splice(0, logs.length - 500);
     localStorage.setItem('mf_broadcast_logs', JSON.stringify(logs));
   } catch (e) { }

@@ -184,7 +184,12 @@
         if (error) throw error;
         showToastLocal('Password reset link sent to your email', 'ok');
       } catch (err) {
-        showToastLocal(err.message || 'Reset failed', 'err');
+        const raw = String(err?.message || '');
+        if (/error sending recovery email/i.test(raw)) {
+          showToastLocal('Could not send reset email right now. If you signed up with Google, click "Continue with Google" instead.', 'err');
+        } else {
+          showToastLocal(raw || 'Reset failed', 'err');
+        }
       }
     }
 
