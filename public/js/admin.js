@@ -29,7 +29,10 @@
                 if (!access.admin) { location.replace('dashboard.html'); return; }
                 updateSubscription(access);
                 initAdmin();
-                if (location.hash === '#plans') navigateTo('plans');
+                const initialHash = location.hash.replace(/^#/, '');
+                if (['overview','campaigns','templates','members','groups','plans','roles','logs','ai','health'].includes(initialHash)) {
+                    navigateTo(initialHash);
+                }
             } catch {
                 location.replace('dashboard.html');
             }
@@ -85,6 +88,7 @@
             if (target === 'members') renderAdminMembersTable();
             if (target === 'groups') renderGroupsGrid();
             if (target === 'plans') loadAdminPlans();
+            if (target === 'roles') renderAdminsTable();
             if (target === 'logs') renderAdminLogs();
             if (target === 'health') renderSystemHealth();
             if (target === 'ai') loadAdminAiSettings();
@@ -676,92 +680,95 @@
             showToast(`Group "${name}" created`);
         });
 
-        // ── ADMINS & ROLES ──────────────────────────────────────────
-        function renderAdminsTable() {
-            const members = STATE.members || [];
-            const admins = members.filter(m => m.group === 'Admin' || m.role === 'admin');
+        // ── ADMINS & ROLES (SERVER-MANAGED) ─────────────────────────
+        async function renderAdminsTable() {
             const body = document.getElementById('admins-table-body');
-            
-            if (!admins.length) {
-                body.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No admins registered.</p></div></td></tr>`;
-                return;
-            }
-            
-            body.innerHTML = admins.map(a => `
-            <tr>
-              <td><div class="td-avatar"><div class="row-avatar" style="background:${avatarColor(a.name)}">${initials(a.name)}</div><span>${esc(a.name)}</span></div></td>
-              <td style="color:var(--text2)">${esc(a.email)}</td>
-              <td><span class="badge badge-gold">Admin</span></td>
-              <td><span class="badge badge-green">Active</span></td>
-              <td style="color:var(--text2);font-size:0.76rem">Online</td>
-              <td><div class="td-actions">
-                <button class="tbl-btn view-campaigns" data-action="view-campaigns" data-id="${esc(a.id)}" data-email="${esc(a.email)}" title="View Campaigns"><i class="fa-solid fa-paper-plane"></i></button>
-                <button class="tbl-btn view-members" data-action="view-members" data-id="${esc(a.id)}" data-email="${esc(a.email)}" title="View Members"><i class="fa-solid fa-users"></i></button>
-                ${!a.is_protected ? `<button class="tbl-btn del" data-action="remove-admin" data-id="${esc(a.id)}" title="Revoke Admin Access"><i class="fa-solid fa-trash"></i></button>` : '<span style="font-size:0.7rem;color:var(--text2)">Protected</span>'}
-              </div></td>
-            </tr>`).join('');
-        }
-
-        window.removeAdmin = function (id) {
-            const member = STATE.members.find(m => m.id === id);
-            if (!member) return;
-            openConfirm('Revoke Admin Privileges?', `This will demote ${member.name} to General user role.`, async () => {
-                const updatedMember = { ...member, group: 'General', role: 'user' };
-                const table = getSupabaseTableName();
-                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-                const revokeRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify([updatedMember])
-                });
-                const revokeData = await revokeRes.json().catch(() => ({}));
-                if (!revokeRes.ok || !revokeData.success) {
-                    showToast(revokeData.error || 'Failed to revoke admin privileges', 'err');
+            if (!body) return;
+            body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading admins…</td></tr>';
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, { headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load admins.');
+                const admins = data.admins || [];
+                if (!admins.length) {
+                    body.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No admins configured.</p></div></td></tr>';
                     return;
                 }
-                
-                await fetchMembersFromSupabase();
-                await logAudit('warning', `Revoked admin privileges from ${member.email}`);
-                renderAdminsTable();
-                showToast('Admin access revoked');
+                body.innerHTML = admins.map(a => {
+                    const isSelf = a.email === data.currentEmail;
+                    const badge = a.protected
+                        ? '<span class="badge badge-gold">Owner (env)</span>'
+                        : '<span class="badge badge-blue">Admin Panel</span>';
+                    const action = a.protected
+                        ? '<span style="font-size:0.75rem;color:var(--text2)">Protected</span>'
+                        : isSelf
+                            ? '<span style="font-size:0.75rem;color:var(--text2)">You</span>'
+                            : `<button class="tbl-btn del" data-action="remove-admin" data-email="${esc(a.email)}" title="Revoke Admin Access"><i class="fa-solid fa-trash"></i></button>`;
+                    return `
+                    <tr>
+                      <td><strong>${esc(a.email)}</strong>${isSelf ? ' <span class="badge badge-green" style="margin-left:6px">You</span>' : ''}</td>
+                      <td><span class="badge badge-gold">Admin</span></td>
+                      <td>${badge}</td>
+                      <td><div class="td-actions">${action}</div></td>
+                    </tr>`;
+                }).join('');
+            } catch (err) {
+                body.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
+            }
+        }
+
+        window.removeAdmin = function (email) {
+            if (!email) return;
+            openConfirm('Revoke Admin Access?', `Remove admin privileges from ${email}?`, async () => {
+                try {
+                    const headers = await getAuthHeaders();
+                    const res = await fetch(`${window.API_BASE_URL}/api/admin/roles/${encodeURIComponent(email)}`, {
+                        method: 'DELETE',
+                        headers
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        showToast(data.error || 'Failed to revoke admin access', 'err');
+                        return;
+                    }
+                    showToast(`Removed admin access for ${email}`);
+                    renderAdminsTable();
+                } catch (err) {
+                    showToast(err.message || 'Network error', 'err');
+                }
             });
         };
 
-        document.getElementById('btn-invite-admin').addEventListener('click', () => {
-            document.getElementById('invite-name').value = '';
-            document.getElementById('invite-email').value = '';
-            document.getElementById('invite-role').value = 'editor';
-            document.getElementById('modal-invite-admin').classList.add('open');
-        });
-        document.getElementById('cancel-invite-admin').addEventListener('click', () => document.getElementById('modal-invite-admin').classList.remove('open'));
-        
-        document.getElementById('confirm-invite-admin').addEventListener('click', async () => {
-            const name = document.getElementById('invite-name').value.trim();
-            const email = document.getElementById('invite-email').value.trim();
-            if (!name || !email) { showToast('Name and email required', 'warn'); return; }
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Invalid email', 'err'); return; }
-            
-            const existingMember = STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase());
-            const member = existingMember ? { ...existingMember, group: 'Admin', role: 'admin' } : { name, email, group: 'Admin', role: 'admin' };
-            
-            const table = getSupabaseTableName();
-            const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-            const inviteRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify([member])
-            });
-            const inviteData = await inviteRes.json().catch(() => ({}));
-            if (!inviteRes.ok || !inviteData.success) {
-                showToast(inviteData.error || 'Failed to promote user to admin', 'err');
-                return;
+        document.getElementById('btn-refresh-admins')?.addEventListener('click', renderAdminsTable);
+
+        document.getElementById('form-add-admin')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const input = document.getElementById('new-admin-email');
+            const btn = document.getElementById('btn-add-admin-submit');
+            const email = (input?.value || '').trim().toLowerCase();
+            if (!email) return;
+            if (btn) btn.disabled = true;
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || 'Could not add admin.', 'err');
+                    return;
+                }
+                if (input) input.value = '';
+                showToast(`Granted admin access to ${email}`);
+                renderAdminsTable();
+            } catch (err) {
+                showToast(err.message || 'Network error', 'err');
+            } finally {
+                if (btn) btn.disabled = false;
             }
-            
-            await fetchMembersFromSupabase();
-            await logAudit('success', `Promoted ${name} (${email}) to admin role`);
-            document.getElementById('modal-invite-admin').classList.remove('open');
-            renderAdminsTable();
-            showToast(`Promoted ${name} to admin successfully`);
         });
 
         // ── ACTIVITY LOGS PANEL ──────────────────────────────────────
@@ -899,7 +906,7 @@
                 case 'delete-group': deleteGroupAdmin(group); break;
                 case 'view-campaigns': viewCampaignsByUser(id, email); break;
                 case 'view-members': viewMembersByUser(id, email); break;
-                case 'remove-admin': removeAdmin(id); break;
+                case 'remove-admin': removeAdmin(email); break;
             }
         });
 

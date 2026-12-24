@@ -1138,34 +1138,46 @@
             </section>
 
             <section class="admin-section" id="sec-roles">
-                <div class="coming-soon-card"><h2>Role editing · Coming soon</h2><p>Administrator access is managed on the server.</p></div>
-                <div hidden>
                 <div class="page-head">
                     <div>
-                        <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Admins & Roles</h1>
-                        <p>Full admin oversight: add team admins, review current roles, and revoke elevated access instantly.</p>
+                        <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Admins &amp; Roles</h1>
+                        <p>Manage who can access the Admin Panel. Owner admins come from <code>ADMIN_EMAILS</code> on the server; added admins require a verified Supabase email.</p>
                     </div>
                     <div class="page-head-actions">
-                        <button class="btn btn-primary btn-sm" id="btn-invite-admin"><i class="fa-solid fa-user-plus"></i> Invite Admin</button>
+                        <button class="btn btn-outline btn-sm" id="btn-refresh-admins"><i class="fa-solid fa-rotate"></i> Refresh</button>
                     </div>
+                </div>
+                <div class="a-card" style="margin-bottom:1rem">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-user-plus"></i> Add Admin Email</h3>
+                    </div>
+                    <form id="form-add-admin" style="display:flex;flex-wrap:wrap;gap:0.7rem;align-items:flex-end">
+                        <div class="field" style="flex:1;min-width:240px;margin:0">
+                            <label for="new-admin-email">Verified Email Address</label>
+                            <input type="email" id="new-admin-email" placeholder="teammate@gmail.com" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btn-add-admin-submit"><i class="fa-solid fa-shield-halved"></i> Grant Admin Access</button>
+                    </form>
+                    <p style="font-size:0.76rem;color:var(--text2);margin-top:0.65rem;line-height:1.5">
+                        Note: On Render's free tier, admins added here are stored in SQLite and reset when the instance sleeps/redeploys. To make an admin permanent on free hosting, also add their email to <code>ADMIN_EMAILS</code> in Render Environment Variables.
+                    </p>
                 </div>
                 <div class="a-card" style="padding:0">
                     <div class="tbl-scroll" style="max-height:560px">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Name</th>
                                     <th>Email</th>
                                     <th>Role</th>
-                                    <th>Status</th>
-                                    <th>Last Active</th>
+                                    <th>Source</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
-                            <tbody id="admins-table-body"></tbody>
+                            <tbody id="admins-table-body">
+                                <tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading admins…</td></tr>
+                            </tbody>
                         </table>
                     </div>
-                </div>
                 </div>
             </section>
 

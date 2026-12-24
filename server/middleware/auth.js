@@ -59,8 +59,30 @@ function createRequireAuth(store) {
   };
 }
 
-function isAdminEmail(email) {
+const SYSTEM_OWNER = '__system__';
+const SYSTEM_ADMINS_KIND = 'admins';
+let _authStore = null;
+
+function attachAdminStore(store) {
+  _authStore = store;
+}
+
+function getDynamicAdminEmails() {
+  if (!_authStore) return [];
+  const list = _authStore.read(SYSTEM_OWNER, SYSTEM_ADMINS_KIND);
+  return Array.isArray(list)
+    ? list.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+}
+
+function isProtectedAdminEmail(email) {
   return Boolean(email && ADMIN_EMAILS.includes(String(email).trim().toLowerCase()));
+}
+
+function isAdminEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return false;
+  return ADMIN_EMAILS.includes(normalized) || getDynamicAdminEmails().includes(normalized);
 }
 
 function isAdminUser(req) {
@@ -117,6 +139,9 @@ module.exports = {
   getSupabaseHeaders,
   authenticateUser,
   createRequireAuth,
+  attachAdminStore,
+  getDynamicAdminEmails,
+  isProtectedAdminEmail,
   isAdminEmail,
   isAdminUser,
   lookupAuditProfile,

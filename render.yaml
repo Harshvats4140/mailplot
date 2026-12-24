@@ -21,7 +21,7 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: ADMIN_EMAILS
-        value: ascentcircle.official@gmail.com
+        value: ascentcircle.official@gmail.com,harshvats4140@gmail.com
       - key: TRACKING_BASE_URL
         value: https://mailpilot-studio.onrender.com
       - key: ALLOWED_ORIGINS

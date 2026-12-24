@@ -16,6 +16,23 @@ const { isPrivateAddress, validateSmtpHost } = require('../server/lib/smtp');
 const { resolvePublicBaseUrl, normalizeBaseUrl, isLocalUrl } = require('../server/lib/config');
 const { stripMarkdownFences, sanitizeGeneratedHtml } = require('../server/routes/ai');
 const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
+const { attachAdminStore, isAdminEmail, isProtectedAdminEmail } = require('../server/middleware/auth');
+
+test('auth: dynamic admin emails work alongside protected ADMIN_EMAILS', () => {
+  const store = openStore(':memory:');
+  try {
+    attachAdminStore(store);
+    assert.equal(isAdminEmail('new-admin@example.com'), false);
+    store.write('__system__', 'admins', ['new-admin@example.com']);
+    assert.equal(isAdminEmail('New-Admin@Example.com'), true);
+    assert.equal(isProtectedAdminEmail('new-admin@example.com'), false);
+    store.write('__system__', 'admins', []);
+    assert.equal(isAdminEmail('new-admin@example.com'), false);
+  } finally {
+    attachAdminStore(null);
+    store.close();
+  }
+});
 
 test('config: resolvePublicBaseUrl prefers public env/proxy URLs over localhost', () => {
   assert.equal(normalizeBaseUrl('mail.example.com/'), 'https://mail.example.com');

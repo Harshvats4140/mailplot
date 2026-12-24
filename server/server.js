@@ -16,7 +16,7 @@ const {
   assertRequiredEnv
 } = require('./lib/config');
 const { openStore, registerSubscriptions } = require('./store');
-const { createRequireAuth, isAdminUser } = require('./middleware/auth');
+const { createRequireAuth, isAdminUser, attachAdminStore } = require('./middleware/auth');
 const { closeTransporters } = require('./lib/smtp');
 const { createMembersRouter } = require('./routes/members');
 const { createPreferencesRouter } = require('./routes/preferences');
@@ -25,10 +25,12 @@ const { createSettingsRouter } = require('./routes/settings');
 const { createLogsRouter } = require('./routes/logs');
 const { createSendRouter } = require('./routes/send');
 const { createAiRouter } = require('./routes/ai');
+const { createAdminsRouter } = require('./routes/admins');
 
 const app = express();
 app.set('trust proxy', 1); // Preserve HTTPS protocol & real client IP behind Render/Railway/Nginx/Cloudflare
 const store = openStore();
+attachAdminStore(store);
 const requireAuth = createRequireAuth(store);
 
 // ── SECURITY HEADERS & CSP ─────────────────────────────────
@@ -136,6 +138,7 @@ app.use(createSettingsRouter(store, requireAuth, sendLimiter));
 app.use(createLogsRouter(requireAuth));
 app.use(createSendRouter(store, requireAuth, sendLimiter));
 app.use(createAiRouter(store, requireAuth, sendLimiter));
+app.use(createAdminsRouter(store, requireAuth));
 
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {
