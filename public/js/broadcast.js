@@ -112,7 +112,9 @@ function applySmtpUiState(configured, s = {}) {
         ? `Connected with Gmail · ${s.gmailEmail || s.fromEmail || 'Gmail'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`
         : `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
     }
-    if (editBtn) editBtn.style.display = '';
+    const hideManualControls = Boolean(s.gmailConnected);
+    if (editBtn) editBtn.style.display = hideManualControls ? 'none' : '';
+    if (toggleBtn) toggleBtn.style.display = hideManualControls ? 'none' : '';
     if (wrapper) wrapper.style.display = 'none';
     if (toggleText) toggleText.textContent = 'Show Details';
     if (toggleBtn?.querySelector('i')) toggleBtn.querySelector('i').className = 'fa-solid fa-eye';
@@ -120,6 +122,7 @@ function applySmtpUiState(configured, s = {}) {
     setSmtpLocked(false);
     if (summary) summary.style.display = 'none';
     if (editBtn) editBtn.style.display = 'none';
+    if (toggleBtn) toggleBtn.style.display = '';
     if (wrapper) wrapper.style.display = '';
     if (toggleText) toggleText.textContent = 'Hide Details';
     if (toggleBtn?.querySelector('i')) toggleBtn.querySelector('i').className = 'fa-solid fa-eye-slash';
