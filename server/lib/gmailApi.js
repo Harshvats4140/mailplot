@@ -37,11 +37,13 @@ function fromBase64Url(str) {
   return Buffer.from(padded + '='.repeat((4 - (padded.length % 4)) % 4), 'base64');
 }
 
-function createOAuthState({ userId, returnOrigin }) {
+function createOAuthState({ userId, returnOrigin, returnPage = 'setting.html' }) {
   if (!userId) throw new Error('Missing userId for OAuth state.');
+  const safePage = ['setting.html', 'broadcast.html'].includes(returnPage) ? returnPage : 'setting.html';
   const payload = toBase64Url(JSON.stringify({
     u: String(userId),
     o: String(returnOrigin || ''),
+    p: safePage,
     e: Date.now() + OAUTH_STATE_TTL_MS,
     n: crypto.randomBytes(8).toString('hex')
   }));
@@ -60,7 +62,8 @@ function verifyOAuthState(state) {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const data = JSON.parse(fromBase64Url(payload).toString('utf8'));
     if (!data?.u || !data?.e || Date.now() > Number(data.e)) return null;
-    return { userId: String(data.u), returnOrigin: String(data.o || '') };
+    const safePage = ['setting.html', 'broadcast.html'].includes(data.p) ? data.p : 'setting.html';
+    return { userId: String(data.u), returnOrigin: String(data.o || ''), returnPage: safePage };
   } catch {
     return null;
   }

@@ -97,7 +97,7 @@
             </div>
           </div>
 
-          <!-- SMTP Config -->
+          <!-- Email Connection (Gmail-first) -->
           <div class="config-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:0.6rem; margin-bottom:0.8rem; flex-wrap:wrap">
               <h4 id="bc-conn-heading" style="margin:0"><i class="fa-solid fa-envelope-circle-check"></i> Email connection</h4>
@@ -106,20 +106,36 @@
                   <i class="fa-solid fa-pen"></i> Edit
                 </button>
                 <button class="btn btn-outline" id="btn-toggle-smtp-visibility" type="button" style="padding:0.25rem 0.5rem; font-size:0.75rem; display:flex; align-items:center; gap:0.3rem; border-radius: 4px; border-color: var(--border); color: var(--text);">
-                  <i class="fa-solid fa-eye-slash"></i> <span id="toggle-smtp-visibility-text">Hide Details</span>
+                  <i class="fa-solid fa-sliders"></i> <span id="toggle-smtp-visibility-text">Manual SMTP</span>
                 </button>
               </div>
             </div>
 
-            <div id="smtp-saved-summary" style="display:none; margin-bottom:0.75rem; padding:0.6rem 0.8rem; border-radius:var(--r); background:var(--tint); border:1px solid var(--border); font-size:0.8rem; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap">
+            <!-- 1-Click Connect Gmail CTA (shown when not yet connected) -->
+            <div id="bc-gmail-connect-box" style="display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap; padding:0.85rem 1rem; border-radius:var(--r); background:linear-gradient(135deg,rgba(234,67,53,0.08),var(--bg2) 65%); border:1px solid rgba(234,67,53,0.35); margin-bottom:0.5rem">
+              <div style="display:flex; align-items:center; gap:0.7rem; min-width:0; flex:1">
+                <span style="width:36px; height:36px; border-radius:9px; background:rgba(234,67,53,0.14); color:#ea4335; display:inline-flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0">
+                  <i class="fa-brands fa-google"></i>
+                </span>
+                <div>
+                  <div style="font-weight:700; font-size:0.88rem; color:var(--text)">Connect Gmail in 1 click</div>
+                  <div style="font-size:0.76rem; color:var(--text2)">Send directly from your Gmail or Google Workspace account — no App Password needed.</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gmail-broadcast">
+                <i class="fa-brands fa-google"></i> Connect Gmail
+              </button>
+            </div>
+
+            <div id="smtp-saved-summary" style="display:none; margin-bottom:0.25rem; padding:0.65rem 0.85rem; border-radius:var(--r); background:var(--tint); border:1px solid var(--border); font-size:0.82rem; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap">
               <span style="display:flex; align-items:center; gap:0.45rem; color:var(--text)">
                 <i class="fa-solid fa-circle-check" style="color:var(--green)"></i>
-                <span id="smtp-saved-summary-text">SMTP details saved and ready.</span>
+                <span id="smtp-saved-summary-text">Connected and ready.</span>
               </span>
               <a href="setting.html#smtp" style="font-size:0.75rem; color:var(--accent); font-weight:600; text-decoration:none">Manage in Settings →</a>
             </div>
 
-            <div id="smtp-fields-wrapper">
+            <div id="smtp-fields-wrapper" style="display:none; margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--border)">
               <div class="smtp-fields">
                 <div class="field"><label>Sender Email</label><input type="email" id="smtp-from-email"
                     value="" placeholder="ascentcircle.official@gmail.com"></div>

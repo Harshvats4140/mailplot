@@ -98,6 +98,7 @@ function setSmtpLocked(locked) {
 
 function applySmtpUiState(configured, s = {}) {
   const wrapper = document.getElementById('smtp-fields-wrapper');
+  const gmailBox = document.getElementById('bc-gmail-connect-box');
   const summary = document.getElementById('smtp-saved-summary');
   const summaryText = document.getElementById('smtp-saved-summary-text');
   const editBtn = document.getElementById('btn-edit-smtp-broadcast');
@@ -106,6 +107,7 @@ function applySmtpUiState(configured, s = {}) {
 
   if (configured) {
     setSmtpLocked(true);
+    if (gmailBox) gmailBox.style.display = 'none';
     if (summary) summary.style.display = 'flex';
     if (summaryText) {
       summaryText.textContent = s.gmailConnected
@@ -120,14 +122,54 @@ function applySmtpUiState(configured, s = {}) {
     if (toggleBtn?.querySelector('i')) toggleBtn.querySelector('i').className = 'fa-solid fa-eye';
   } else {
     setSmtpLocked(false);
+    if (gmailBox) gmailBox.style.display = 'flex';
     if (summary) summary.style.display = 'none';
     if (editBtn) editBtn.style.display = 'none';
     if (toggleBtn) toggleBtn.style.display = '';
-    if (wrapper) wrapper.style.display = '';
-    if (toggleText) toggleText.textContent = 'Hide Details';
-    if (toggleBtn?.querySelector('i')) toggleBtn.querySelector('i').className = 'fa-solid fa-eye-slash';
+    if (wrapper) wrapper.style.display = 'none';
+    if (toggleText) toggleText.textContent = 'Manual SMTP';
+    if (toggleBtn?.querySelector('i')) toggleBtn.querySelector('i').className = 'fa-solid fa-sliders';
   }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const urlParams = new URLSearchParams(location.search);
+  if (urlParams.get('gmail')) {
+    if (urlParams.get('gmail') === 'connected') {
+      const em = urlParams.get('email') || '';
+      showToast(em ? `Gmail connected: ${em}` : 'Gmail connected!');
+    } else if (urlParams.get('gmail') === 'error') {
+      showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
+    }
+    history.replaceState({}, '', location.pathname);
+  }
+
+  document.getElementById('btn-connect-gmail-broadcast')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-connect-gmail-broadcast');
+    const prev = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Opening Google…';
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(
+        `${window.API_BASE_URL}/api/gmail/connect?returnOrigin=${encodeURIComponent(location.origin)}&returnPage=broadcast.html`,
+        { headers }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.url) {
+        showToast(data.error || 'Could not start Google sign-in.', 'err');
+        btn.disabled = false;
+        btn.innerHTML = prev;
+        return;
+      }
+      location.href = data.url;
+    } catch {
+      showToast('Network error starting Google sign-in.', 'err');
+      btn.disabled = false;
+      btn.innerHTML = prev;
+    }
+  });
+});
 
 async function saveSmtpToServer() {
   const get = id => (document.getElementById(id)?.value || '').trim();
@@ -910,8 +952,8 @@ function initBroadcast() {
     toggleBtn.addEventListener('click', () => {
       const isHidden = fieldsWrapper.style.display === 'none';
       fieldsWrapper.style.display = isHidden ? 'block' : 'none';
-      toggleBtn.querySelector('i').className = `fa-solid fa-eye${isHidden ? '-slash' : ''}`;
-      if (toggleText) toggleText.textContent = isHidden ? 'Hide Details' : 'Show Details';
+      toggleBtn.querySelector('i').className = isHidden ? 'fa-solid fa-eye-slash' : 'fa-solid fa-sliders';
+      if (toggleText) toggleText.textContent = isHidden ? 'Hide Manual SMTP' : 'Manual SMTP';
     });
   }
 

@@ -67,8 +67,9 @@ function createGmailRouter(store, requireAuth) {
       });
     }
     const returnOrigin = resolveReturnOrigin(req, String(req.query.returnOrigin || ''));
+    const returnPage = String(req.query.returnPage || 'setting.html');
     const redirectUri = resolveCallbackUri(req);
-    const state = createOAuthState({ userId: req.user.id, returnOrigin });
+    const state = createOAuthState({ userId: req.user.id, returnOrigin, returnPage });
     const url = buildGmailAuthUrl(redirectUri, state);
     res.json({ success: true, url });
   });
@@ -80,8 +81,9 @@ function createGmailRouter(store, requireAuth) {
       ? resolveReturnOrigin(req, verified.returnOrigin)
       : fallbackOrigin;
 
+    const targetPage = verified?.returnPage || 'setting.html';
     const redirectError = (reason) =>
-      res.redirect(`${targetOrigin}/setting.html?gmail=error&reason=${encodeURIComponent(reason)}`);
+      res.redirect(`${targetOrigin}/${targetPage}?gmail=error&reason=${encodeURIComponent(reason)}`);
 
     if (req.query.error) {
       return redirectError(String(req.query.error));
@@ -119,7 +121,7 @@ function createGmailRouter(store, requireAuth) {
         sendMethod: 'gmail-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/setting.html?gmail=connected&email=${encodeURIComponent(email)}`);
+      return res.redirect(`${targetOrigin}/${targetPage}?gmail=connected&email=${encodeURIComponent(email)}`);
     } catch (err) {
       console.error('Gmail OAuth callback error:', err.message);
       return redirectError(err.message || 'Could not connect Gmail.');
