@@ -183,6 +183,62 @@ function createMembersRouter(store, requireAuth) {
     }
   });
 
+  router.post('/api/members/bulk-delete', requireAuth, async (req, res) => {
+    try {
+      const admin = isAdminUser(req);
+      const hard = req.body?.hard === true;
+      const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+      const ids = [...new Set(rawIds.map(id => String(id || '').trim()).filter(Boolean))];
+      if (!ids.length) {
+        return res.status(400).json({ success: false, error: 'No member IDs provided.' });
+      }
+      if (ids.length > 10000) {
+        return res.status(400).json({ success: false, error: 'Maximum 10,000 members per bulk delete.' });
+      }
+      if (hard && !admin) {
+        return res.status(403).json({ success: false, error: 'Only admins can permanently delete members.' });
+      }
+
+      const localIds = ids.filter(id => id.startsWith('mp_'));
+      const legacyIds = ids.filter(id => !id.startsWith('mp_'));
+      let deleted = 0;
+
+      for (const id of localIds) {
+        try {
+          store.removeContact(req.user, admin, id, hard);
+          deleted++;
+        } catch { /* skip missing/unauthorized */ }
+      }
+
+      const CHUNK = 150;
+      for (let i = 0; i < legacyIds.length; i += CHUNK) {
+        const chunk = legacyIds.slice(i, i + CHUNK);
+        const safeList = chunk.map(id => `"${id.replace(/"/g, '""')}"`).join(',');
+        const filter = `id=in.(${encodeURIComponent(safeList)})` +
+          (admin ? '' : `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`);
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/users?${filter}`, {
+          method: hard ? 'DELETE' : 'PATCH',
+          headers: serviceHeaders({
+            ...(hard ? {} : { 'Content-Type': 'application/json' }),
+            Prefer: 'return=minimal'
+          }),
+          body: hard ? undefined : JSON.stringify({ is_deleted: true })
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          console.error(`Bulk ${hard ? 'DELETE' : 'PATCH'} failed (${response.status}):`, detail.slice(0, 300));
+          throw new Error(`Bulk delete failed at batch ${Math.floor(i / CHUNK) + 1} (HTTP ${response.status}).`);
+        }
+        deleted += chunk.length;
+      }
+
+      await insertAuditLog(req, hard ? 'member_bulk_hard_delete' : 'member_bulk_soft_delete', `${hard ? 'Deleted' : 'Hidden'} ${deleted} member(s).`);
+      res.json({ success: true, deleted });
+    } catch (error) {
+      directoryError(res, error);
+    }
+  });
+
   router.delete('/api/members/:id', requireAuth, async (req, res) => {
     try {
       const { id } = req.params;

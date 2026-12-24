@@ -1070,7 +1070,10 @@
                 <div class="a-card">
                     <div class="a-card-head">
                         <h3><i class="fa-solid fa-filter"></i> Filters &amp; Sorting</h3>
-                        <button class="btn btn-red btn-sm" id="btn-admin-delete-selected" style="display:none"><i class="fa-solid fa-trash"></i> Delete Selected (<span id="admin-selected-count">0</span>)</button>
+                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+                            <button class="btn btn-red btn-sm" id="btn-admin-delete-selected" style="display:none"><i class="fa-solid fa-trash"></i> Delete Selected (<span id="admin-selected-count">0</span>)</button>
+                            <button class="btn btn-outline btn-sm" id="btn-admin-delete-all" style="display:none;color:var(--red2);border-color:rgba(199,55,67,0.4)"><i class="fa-solid fa-trash-can"></i> <span id="admin-delete-all-label">Delete All Filtered</span> (<span id="admin-delete-all-count">0</span>)</button>
+                        </div>
                     </div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
                         <div class="search-box" style="width:220px"><i class="fa-solid fa-magnifying-glass"></i><input

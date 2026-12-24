@@ -523,7 +523,17 @@
                 }
             });
 
+            window._adminFilteredIds = filtered.map(m => String(m.id));
             document.getElementById('admin-filtered-count').textContent = `${filtered.length} member${filtered.length !== 1 ? 's' : ''}`;
+            const delAllBtn = document.getElementById('btn-admin-delete-all');
+            const delAllCount = document.getElementById('admin-delete-all-count');
+            const delAllLabel = document.getElementById('admin-delete-all-label');
+            if (delAllBtn && delAllCount && delAllLabel) {
+                const isTrash = deletedFilter === 'deleted';
+                delAllLabel.textContent = isTrash ? 'Delete All Permanently' : 'Delete All Filtered';
+                delAllCount.textContent = filtered.length.toLocaleString();
+                delAllBtn.style.display = filtered.length > 0 ? '' : 'none';
+            }
             const selectAll = document.getElementById('admin-select-all');
             if (selectAll) selectAll.checked = false;
             const body = document.getElementById('admin-members-table');
@@ -718,6 +728,40 @@
         document.getElementById('admin-members-table')?.addEventListener('change', (e) => {
             if (e.target.classList.contains('admin-row-cb')) updateAdminSelectedUI();
         });
+        async function runBulkDelete(ids, hardMode) {
+            if (!ids.length) return;
+            const label = hardMode ? 'permanently deleting' : 'moving to Trash';
+            showToast(`${hardMode ? 'Permanently deleting' : 'Moving'} ${ids.length.toLocaleString()} member(s)…`);
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ ids, hard: hardMode })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || `Failed while ${label}`, 'err');
+                    return;
+                }
+                const idSet = new Set(ids.map(String));
+                if (hardMode) {
+                    STATE.members = STATE.members.filter(m => !idSet.has(String(m.id)));
+                } else {
+                    for (const m of STATE.members) {
+                        if (idSet.has(String(m.id))) m.is_deleted = true;
+                    }
+                }
+                saveMembersCache();
+                renderAdminMembersTable();
+                renderOverview();
+                showToast(`${hardMode ? 'Permanently deleted' : 'Moved to Trash:'} ${(data.deleted ?? ids.length).toLocaleString()} member(s)`);
+            } catch (err) {
+                console.error('Bulk delete failed:', err);
+                showToast(err.message || 'Network error during bulk delete', 'err');
+            }
+        }
+
         document.getElementById('btn-admin-delete-selected')?.addEventListener('click', () => {
             const ids = [...document.querySelectorAll('.admin-row-cb:checked')].map(cb => cb.dataset.id).filter(Boolean);
             if (!ids.length) return;
@@ -726,29 +770,21 @@
                 hardMode ? `Permanently delete ${ids.length} member(s)?` : `Delete ${ids.length} selected member(s)?`,
                 hardMode
                     ? 'This permanently removes the selected members from the database and cannot be undone.'
-                    : 'Selected members will be moved to Trash (you can restore or permanently purge them later).',
-                async () => {
-                    let okCount = 0;
-                    for (const id of ids) {
-                        try {
-                            const ok = await deleteMemberFromDatabase(id, hardMode);
-                            if (!ok) continue;
-                            if (hardMode) STATE.members = STATE.members.filter(m => m.id !== id);
-                            else {
-                                const m = STATE.members.find(x => x.id === id);
-                                if (m) m.is_deleted = true;
-                            }
-                            okCount++;
-                        } catch (err) {
-                            console.error('Bulk delete failed for', id, err);
-                        }
-                    }
-                    saveMembersCache();
-                    await logAudit(hardMode ? 'danger' : 'warning', `${hardMode ? 'Purged' : 'Soft-deleted'} ${okCount} member(s)`);
-                    renderAdminMembersTable();
-                    renderOverview();
-                    showToast(`${hardMode ? 'Permanently deleted' : 'Moved to trash:'} ${okCount} member(s)`);
-                }
+                    : 'Selected members will be moved to Trash (you can restore or permanently delete them later).',
+                () => runBulkDelete(ids, hardMode)
+            );
+        });
+
+        document.getElementById('btn-admin-delete-all')?.addEventListener('click', () => {
+            const ids = Array.isArray(window._adminFilteredIds) ? [...window._adminFilteredIds] : [];
+            if (!ids.length) return;
+            const hardMode = document.getElementById('admin-deleted-filter')?.value === 'deleted';
+            openConfirm(
+                hardMode ? `PERMANENTLY delete ALL ${ids.length.toLocaleString()} members?` : `Move ALL ${ids.length.toLocaleString()} filtered members to Trash?`,
+                hardMode
+                    ? 'This will PERMANENTLY erase every member currently listed in Trash. This CANNOT be undone!'
+                    : 'Every member matching your current filters will be moved to Deleted (Trash) in one fast batch.',
+                () => runBulkDelete(ids, hardMode)
             );
         });
 

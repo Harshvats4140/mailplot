@@ -17,7 +17,7 @@ function createCampaignsRouter(store, requireAuth) {
         return res.json({ success: true, data });
       }
 
-      const headers = getAll ? serviceHeaders() : getSupabaseHeaders(req);
+      const headers = serviceHeaders();
       let url = `${SUPABASE_URL}/rest/v1/campaigns?select=*&order=created_at.desc`;
       if (!getAll) url += `&user_id=eq.${encodeURIComponent(userId)}`;
 
@@ -146,23 +146,26 @@ function createCampaignsRouter(store, requireAuth) {
         return res.json({ success: true, count: payload.length });
       }
 
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/campaigns`, {
+      const dedupedPayload = [...new Map(payload.map(item => [item.id, item])).values()];
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?on_conflict=id`, {
         method: 'POST',
-        headers: {
-          ...getSupabaseHeaders(req),
+        headers: serviceHeaders({
           'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(payload)
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        }),
+        body: JSON.stringify(dedupedPayload)
       });
 
       if (!response.ok) {
         const errText = await response.text();
-        console.error('Supabase campaigns upsert error:', errText);
-        throw new Error('Supabase campaigns upsert failed');
+        console.error('Supabase campaigns upsert error:', response.status, errText);
+        return res.status(502).json({
+          success: false,
+          error: `Campaign save failed (HTTP ${response.status}).`
+        });
       }
 
-      res.json({ success: true, count: payload.length });
+      res.json({ success: true, count: dedupedPayload.length, ids: dedupedPayload.map(c => c.id) });
     } catch (err) {
       console.error('Error saving campaign:', err.message);
       res.status(500).json({ success: false, error: 'Unable to save campaign.' });
@@ -181,7 +184,7 @@ function createCampaignsRouter(store, requireAuth) {
       }
       const response = await fetch(
         `${SUPABASE_URL}/rest/v1/campaigns?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
-        { method: 'DELETE', headers: getSupabaseHeaders(req) }
+        { method: 'DELETE', headers: serviceHeaders() }
       );
 
       if (!response.ok) {
