@@ -47,22 +47,12 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DE
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
--- Create policies for client and service_role access (idempotent)
+-- Restrict public.users to service_role only (Express enforces per-owner isolation).
+-- Dropping broad authenticated policies prevents direct anon-key cross-tenant access.
 DROP POLICY IF EXISTS "Allow read access for authenticated users" ON public.users;
-CREATE POLICY "Allow read access for authenticated users" ON public.users 
-  FOR SELECT TO authenticated USING (true);
-
 DROP POLICY IF EXISTS "Allow insert access for authenticated users" ON public.users;
-CREATE POLICY "Allow insert access for authenticated users" ON public.users 
-  FOR INSERT TO authenticated WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow update access for authenticated users" ON public.users;
-CREATE POLICY "Allow update access for authenticated users" ON public.users 
-  FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow delete access for authenticated users" ON public.users;
-CREATE POLICY "Allow delete access for authenticated users" ON public.users 
-  FOR DELETE TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "Allow service_role full access users" ON public.users;
 CREATE POLICY "Allow service_role full access users" ON public.users 

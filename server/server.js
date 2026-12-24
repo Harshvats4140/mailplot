@@ -53,6 +53,10 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false
 }));
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  next();
+});
 
 // ── CORS (strict in production: same-origin + ALLOWED_ORIGINS only) ──
 app.use(cors((req, callback) => {
