@@ -19,6 +19,13 @@ const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
 const { attachAdminStore, isAdminEmail, isProtectedAdminEmail } = require('../server/middleware/auth');
 const { deriveCampaignName, isGenericCampaignName } = require('../server/routes/campaigns');
 
+test('members: bulk-delete route parses JSON body before global express.json()', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'members.js'), 'utf8');
+  assert.match(src, /router\.post\(\s*'\/api\/members\/bulk-delete'\s*,\s*bulkParser\s*,\s*requireAuth/);
+});
+
 test('campaigns: deriveCampaignName replaces generic defaults using subject or title', () => {
   assert.equal(isGenericCampaignName('Default Campaign'), true);
   assert.equal(isGenericCampaignName('Untitled Campaign'), true);

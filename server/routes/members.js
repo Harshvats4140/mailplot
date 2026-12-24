@@ -153,7 +153,7 @@ function createMembersRouter(store, requireAuth) {
     }
   });
 
-  router.post('/api/members/bulk-delete', requireAuth, async (req, res) => {
+  router.post('/api/members/bulk-delete', bulkParser, requireAuth, async (req, res) => {
     try {
       const admin = isAdminUser(req);
       const hard = req.body?.hard === true;
