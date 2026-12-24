@@ -34,28 +34,23 @@
       <!-- ══ HERO ══ -->
       <section class="guide-hero">
         <div>
-          <h1>Welcome to MailPilot Studio</h1>
-          <p>Follow this step-by-step onboarding guide to learn what you can do, set up your email App Password &amp; SMTP safely, import your audience, design campaigns, and send your first broadcast.</p>
+          <h1>Quick Setup — 4 Simple Steps</h1>
+          <p>Just follow one step at a time. As soon as you finish a step, MailPilot automatically opens the next one so you can send your first email in under 3 minutes.</p>
           <div class="guide-hero-actions">
-            <a href="setting.html" class="btn btn-primary">
-              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#settings"/></svg> Configure SMTP
+            <a href="setting.html" class="btn btn-primary" id="guide-start-btn">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Start Step 1: Connect email
             </a>
-            <a href="members.html" class="btn btn-outline">
-              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg> Add members
-            </a>
-            <a href="composer.html" class="btn btn-outline">
-              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg> Open composer
-            </a>
+            <button type="button" class="btn btn-outline" id="guide-restart-wizard">Restart setup guide</button>
           </div>
         </div>
         <aside class="guide-progress-box" aria-label="Onboarding progress">
           <div class="guide-progress-top">
-            <span>Setup checklist</span>
+            <span>Setup progress</span>
             <span id="guide-progress-label">0% complete</span>
           </div>
-          <progress id="guide-progress-bar" max="6" value="0"></progress>
+          <progress id="guide-progress-bar" max="4" value="0"></progress>
           <div class="guide-progress-meta">
-            <span id="guide-progress-count">0 of 6 steps done</span>
+            <span id="guide-progress-count">0 of 4 steps done</span>
             <button type="button" class="copy-btn" id="reset-checklist">Reset</button>
           </div>
         </aside>
@@ -63,122 +58,93 @@
 
       <!-- ══ QUICK JUMP ══ -->
       <nav class="guide-toc" aria-label="Guide sections">
-        <a href="#checklist">Checklist</a>
-        <a href="#what-you-can-do">What you can do</a>
-        <a href="#procedure">Step-by-step procedure</a>
-        <a href="#app-password">App Password &amp; SMTP setup</a>
+        <a href="#checklist">4-Step Setup</a>
+        <a href="#app-password">App Password Help</a>
         <a href="#merge-tags">Merge tags</a>
-        <a href="#troubleshooting">Troubleshooting &amp; tips</a>
+        <a href="#troubleshooting">Troubleshooting</a>
       </nav>
 
       <!-- ══ CHECKLIST ══ -->
       <section class="guide-section" id="checklist">
-        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> New member checklist</h2>
-        <p class="guide-lead">Complete each step in order — once you tick a step off, the <strong>next step opens automatically</strong>. Your progress is saved in your browser.</p>
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> Guided setup</h2>
+        <p class="guide-lead">Only <strong>one step opens at a time</strong>. When you finish a step, the next step opens automatically.</p>
         <div class="checklist" id="onboarding-checklist">
-          <div class="check-step" data-step-card="account">
-            <div class="check-step-head">
-              <input type="checkbox" data-step="account" aria-label="Mark step 1 complete">
-              <span class="check-step-title">1. Verify your account &amp; update profile</span>
-              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
-            </div>
-            <div class="check-step-body">
-              <p>Confirm your email from the verification link, sign in, and set your display name and organization details in Profile &amp; Sender Identity.</p>
-              <div class="check-step-actions">
-                <a href="profile.html" class="btn btn-sm btn-primary">Open Profile →</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="account">Mark complete &amp; next</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="check-step" data-step-card="app-pass">
-            <div class="check-step-head">
-              <input type="checkbox" data-step="app-pass" aria-label="Mark step 2 complete">
-              <span class="check-step-title">2. Turn on 2-Step Verification &amp; create an App Password</span>
-              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
-            </div>
-            <div class="check-step-body">
-              <p>Generate a dedicated 16-character App Password (Gmail/Zoho/Outlook) or SMTP API key (SendGrid/Mailgun/Mailercloud). Never use your regular email login password.</p>
-              <div class="check-step-actions">
-                <a href="#app-password" class="btn btn-sm btn-primary">View App Password Steps →</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="app-pass">Mark complete &amp; next</button>
-              </div>
-            </div>
-          </div>
-
           <div class="check-step" data-step-card="smtp">
             <div class="check-step-head">
-              <input type="checkbox" data-step="smtp" aria-label="Mark step 3 complete">
-              <span class="check-step-title">3. Save SMTP settings once &amp; verify connection</span>
+              <input type="checkbox" data-step="smtp" aria-label="Mark step 1 complete">
+              <span class="check-step-title">1. Connect your sending email (App Password &amp; SMTP)</span>
               <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
             </div>
             <div class="check-step-body">
-              <p>Paste your host, port, sender email, and App Password in Settings (or directly on Broadcast) and save — MailPilot encrypts and remembers them for all future broadcasts.</p>
+              <p>Create a 16-character App Password (Gmail/Zoho/Outlook) and paste it into <strong>Settings → SMTP</strong>. MailPilot encrypts and saves it once — you won't need to enter it again.</p>
               <div class="check-step-actions">
                 <a href="setting.html" class="btn btn-sm btn-primary">Open Settings →</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="smtp">Mark complete &amp; next</button>
+                <a href="#app-password" class="btn btn-sm btn-outline">How to get App Password</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="smtp">Done → Next step</button>
               </div>
             </div>
           </div>
 
           <div class="check-step" data-step-card="members">
             <div class="check-step-head">
-              <input type="checkbox" data-step="members" aria-label="Mark step 4 complete">
-              <span class="check-step-title">4. Add or import your first audience members</span>
+              <input type="checkbox" data-step="members" aria-label="Mark step 2 complete">
+              <span class="check-step-title">2. Add your first members</span>
               <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
             </div>
             <div class="check-step-body">
-              <p>Add contacts manually or upload a CSV/Excel sheet in Members. Use the built-in <strong>Download Sample CSV / Sample Excel</strong> buttons inside the Import modal.</p>
+              <p>Add just 1 contact (even your own email for testing), or upload a CSV / Excel file using the built-in <strong>Download Sample CSV / Excel</strong> buttons.</p>
               <div class="check-step-actions">
                 <a href="members.html" class="btn btn-sm btn-primary">Open Members →</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="members">Mark complete &amp; next</button>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="members">Done → Next step</button>
               </div>
             </div>
           </div>
 
           <div class="check-step" data-step-card="email">
             <div class="check-step-head">
-              <input type="checkbox" data-step="email" aria-label="Mark step 5 complete">
-              <span class="check-step-title">5. Build your HTML email &amp; customize signature</span>
+              <input type="checkbox" data-step="email" aria-label="Mark step 3 complete">
+              <span class="check-step-title">3. Create your HTML email</span>
               <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
             </div>
             <div class="check-step-body">
-              <p>Use the Composer, built-in AI HTML Agent, or download our ready-to-edit sample HTML email file. Personalize with <code>{{Name}}</code> and keep <code>{{unsubscribe_url}}</code> in the footer.</p>
+              <p>Write a subject and message in Composer, pick a template, or click <strong>AI HTML Agent</strong> to generate a ready-to-send email in seconds. Keep <code>{{unsubscribe_url}}</code> in the footer.</p>
               <div class="check-step-actions">
                 <a href="composer.html" class="btn btn-sm btn-primary">Open Composer →</a>
-                <a href="sample-email.html" download="sample-email.html" class="btn btn-sm btn-outline">Download Sample HTML</a>
-                <a href="sample-email.html" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Preview Sample</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="email">Mark complete &amp; next</button>
+                <a href="sample-email.html" download="sample-email.html" class="btn btn-sm btn-outline">Sample HTML</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="email">Done → Next step</button>
               </div>
             </div>
           </div>
 
           <div class="check-step" data-step-card="send">
             <div class="check-step-head">
-              <input type="checkbox" data-step="send" aria-label="Mark step 6 complete">
-              <span class="check-step-title">6. Send a test broadcast &amp; check Analytics</span>
+              <input type="checkbox" data-step="send" aria-label="Mark step 4 complete">
+              <span class="check-step-title">4. Send your first broadcast</span>
               <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
             </div>
             <div class="check-step-body">
-              <p>Send to a small test group first, confirm inbox delivery and formatting, then send to your full audience and monitor opens and monthly quota usage.</p>
+              <p>Pick your audience (test with yourself first!) and click <strong>Start Broadcasting</strong>. You can watch opens and delivery stats right inside Analytics afterward.</p>
               <div class="check-step-actions">
                 <a href="broadcast.html" class="btn btn-sm btn-primary">Open Broadcast →</a>
                 <a href="stats.html" class="btn btn-sm btn-outline">View Analytics</a>
-                <button type="button" class="btn btn-sm btn-outline" data-complete-step="send">Finish checklist</button>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="send">Finish setup</button>
               </div>
             </div>
           </div>
         </div>
         <div class="guide-complete-banner" id="guide-complete-banner" role="status">
-          <span><strong>All 6 onboarding steps complete!</strong> You're ready to run campaigns with MailPilot Studio.</span>
+          <span><strong>All 4 setup steps complete!</strong> You're ready to run campaigns with MailPilot Studio.</span>
           <a href="broadcast.html" class="btn btn-sm btn-primary">Go to Broadcast →</a>
         </div>
       </section>
 
-      <!-- ══ WHAT YOU CAN DO ══ -->
-      <section class="guide-section" id="what-you-can-do">
-        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg> What you can do in MailPilot Studio</h2>
-        <p class="guide-lead">Everything you need to manage your mailing list, design HTML emails, and run tracked campaigns in one place.</p>
+      <!-- ══ COLLAPSIBLE REFERENCE: WHAT YOU CAN DO ══ -->
+      <details class="guide-section guide-ref-details" id="what-you-can-do">
+        <summary style="cursor:pointer;list-style:none;font:700 18px/1.3 var(--font-d);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <span style="display:flex;align-items:center;gap:10px;"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg> What you can do in MailPilot Studio</span>
+          <span style="font-size:13px;font-weight:600;color:var(--text2);">Expand ▾</span>
+        </summary>
+        <p class="guide-lead" style="margin-top:12px;">Everything you need to manage your mailing list, design HTML emails, and run tracked campaigns in one place.</p>
         <div class="feature-grid">
           <a class="feature-card" href="dashboard.html">
             <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg></span>
@@ -229,12 +195,15 @@
             <small>View Plans →</small>
           </a>
         </div>
-      </section>
+      </details>
 
-      <!-- ══ STEP-BY-STEP PROCEDURE ══ -->
-      <section class="guide-section" id="procedure">
-        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Step-by-step procedure</h2>
-        <p class="guide-lead">Recommended workflow from your very first sign-in to sending a successful campaign.</p>
+      <!-- ══ COLLAPSIBLE REFERENCE: DETAILED PROCEDURE ══ -->
+      <details class="guide-section guide-ref-details" id="procedure">
+        <summary style="cursor:pointer;list-style:none;font:700 18px/1.3 var(--font-d);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <span style="display:flex;align-items:center;gap:10px;"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Detailed walkthrough (optional reference)</span>
+          <span style="font-size:13px;font-weight:600;color:var(--text2);">Expand ▾</span>
+        </summary>
+        <p class="guide-lead" style="margin-top:12px;">Recommended workflow from your very first sign-in to sending a successful campaign.</p>
         <div class="steps-list">
           <div class="step-row">
             <div class="step-num">1</div>
@@ -292,7 +261,7 @@
             </div>
           </div>
         </div>
-      </section>
+      </details>
 
       <!-- ══ HOW TO GET APP PASSWORD & SMTP SETUP ══ -->
       <section class="guide-section" id="app-password">

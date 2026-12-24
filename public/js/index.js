@@ -600,7 +600,12 @@ function initComposer() {
   for (const id of ['btn-open-broadcast-from-composer','btn-quick-send']) {
     document.getElementById(id)?.addEventListener('click', async event => {
       event.preventDefault();
-      if (await flushCampaign()) location.href = 'broadcast.html';
+      if (await flushCampaign()) {
+        if (typeof window.completeSetupStep === 'function') {
+          window.completeSetupStep('email', { autoNavigate: false });
+        }
+        location.href = 'broadcast.html';
+      }
     });
   }
 }

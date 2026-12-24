@@ -612,6 +612,7 @@ async function saveMember() {
       if (idx > -1) STATE.members[idx] = saved;
       else STATE.members.push(saved);
       showToast('Member added!');
+      if (typeof window.completeSetupStep === 'function') window.completeSetupStep('members');
     }
   } catch (e) {
     console.error('Error saving member:', e);
@@ -790,4 +791,5 @@ function importMembers(data) {
   });
   save(); refreshAll();
   showToast(`Imported ${added} members${skipped ? `, skipped ${skipped} duplicates` : ''}`);
+  if (added > 0 && typeof window.completeSetupStep === 'function') window.completeSetupStep('members');
 }

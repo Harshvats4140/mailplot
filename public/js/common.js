@@ -205,7 +205,20 @@ function updateSubscription(data) {
   const quota = document.getElementById('remaining-quota');
   if (quota) quota.textContent = Math.max(0,data.plans.find(p=>p.id===data.current.plan).quota - data.used).toLocaleString() + ' emails remaining this month';
 }
-document.addEventListener('DOMContentLoaded',initSidebar);
+document.addEventListener('DOMContentLoaded', () => {
+  initSidebar();
+  // Load lightweight guided setup wizard on non-auth, non-admin workspace pages
+  if (!_isAuthPage && _currentPage !== 'admin' && !document.getElementById('mp-setup-wizard-script')) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'css/setup-wizard.css';
+    document.head.appendChild(css);
+    const script = document.createElement('script');
+    script.id = 'mp-setup-wizard-script';
+    script.src = 'js/setup-wizard.js';
+    document.body.appendChild(script);
+  }
+});
 
 // ── LEGACY COMPAT ────────────────────────────────────────────
 const IS_EMBEDDED = false; // No longer used — sidebar is built-in

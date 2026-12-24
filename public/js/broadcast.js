@@ -731,6 +731,9 @@ function finishBroadcast(total) {
   if (summaryEl) summaryEl.textContent = `✔ ${delivered} delivered, ✖ ${failed} failed. What do you want to do next?`;
   const overlay = document.getElementById('post-broadcast-overlay');
   if (overlay) overlay.style.display = 'flex';
+  if (delivered > 0 && typeof window.completeSetupStep === 'function') {
+    window.completeSetupStep('send', { autoNavigate: false });
+  }
 }
 
 function resetBroadcast() {

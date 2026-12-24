@@ -411,7 +411,12 @@
         // ── SAVE / DISCARD ──────────────────────────────────────────
         document.getElementById('btn-save-settings').addEventListener('click', async () => {
             clearTimeout(autosaveTimer);
-            if (await persistSettings()) showToast('Settings saved successfully');
+            if (await persistSettings()) {
+                showToast('Settings saved successfully');
+                if (settings.smtpHost && settings.fromEmail && typeof window.completeSetupStep === 'function') {
+                    window.completeSetupStep('smtp');
+                }
+            }
         });
         document.getElementById('btn-discard').addEventListener('click', async () => {
             clearTimeout(autosaveTimer);

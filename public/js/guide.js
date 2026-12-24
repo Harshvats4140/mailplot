@@ -2,11 +2,22 @@
    MAILPILOT — Getting Started Guide Controller
    ══════════════════════════════════════════════════════════ */
 (() => {
-  const CHECKLIST_KEY = 'mp_onboarding_checklist_v1';
+  const CHECKLIST_KEY = 'mp_setup_wizard_v2';
+
+  function storageSuffix() {
+    try {
+      const s = JSON.parse(localStorage.getItem('mf_session') || '{}');
+      const email = String(s?.user?.email || '').trim().toLowerCase();
+      return email ? `:${email}` : '';
+    } catch {
+      return '';
+    }
+  }
 
   function loadChecklistState() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}');
+      const raw = localStorage.getItem(CHECKLIST_KEY + storageSuffix()) || localStorage.getItem(CHECKLIST_KEY) || '{}';
+      const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
       return {};
@@ -15,7 +26,10 @@
 
   function saveChecklistState(state) {
     try {
-      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(state));
+      localStorage.setItem(CHECKLIST_KEY + storageSuffix(), JSON.stringify(state));
+      if (window.MailPilotSetup && typeof window.MailPilotSetup.refresh === 'function') {
+        window.MailPilotSetup.refresh();
+      }
     } catch {
       /* ignore storage errors */
     }
@@ -120,16 +134,50 @@
     updateChecklistProgress(null);
     openNextIncompleteStep(cards, null, false);
 
-    document.getElementById('reset-checklist')?.addEventListener('click', () => {
-      saveChecklistState({});
+    const resetAll = () => {
+      if (window.MailPilotSetup && typeof window.MailPilotSetup.reset === 'function') {
+        window.MailPilotSetup.reset();
+      } else {
+        saveChecklistState({});
+      }
       for (const card of cards) {
         const cb = card.querySelector('input[data-step]');
         if (cb) cb.checked = false;
       }
       updateChecklistProgress(null);
       openNextIncompleteStep(cards, null, false);
-      if (typeof showToast === 'function') showToast('Checklist reset');
-    });
+      if (typeof showToast === 'function') showToast('Setup guide restarted at Step 1');
+    };
+    document.getElementById('reset-checklist')?.addEventListener('click', resetAll);
+    document.getElementById('guide-restart-wizard')?.addEventListener('click', resetAll);
+
+    // Sync hero button to point to the next incomplete step
+    const startBtn = document.getElementById('guide-start-btn');
+    const stepPages = {
+      smtp: ['setting.html', 'Start Step 1: Connect email'],
+      members: ['members.html', 'Continue Step 2: Add members'],
+      email: ['composer.html', 'Continue Step 3: Create email'],
+      send: ['broadcast.html', 'Continue Step 4: Send broadcast']
+    };
+    function syncStartBtn() {
+      if (!startBtn) return;
+      const cur = loadChecklistState();
+      const next = ['smtp', 'members', 'email', 'send'].find(k => !cur[k]);
+      if (next && stepPages[next]) {
+        startBtn.href = stepPages[next][0];
+        startBtn.textContent = `${stepPages[next][1]} →`;
+      } else {
+        startBtn.href = 'broadcast.html';
+        startBtn.textContent = 'All done — Open Broadcast →';
+      }
+    }
+    syncStartBtn();
+    for (const card of cards) {
+      card.querySelector('input[data-step]')?.addEventListener('change', syncStartBtn);
+      card.querySelector('[data-complete-step]')?.addEventListener('click', syncStartBtn);
+    }
+    document.getElementById('reset-checklist')?.addEventListener('click', syncStartBtn);
+    document.getElementById('guide-restart-wizard')?.addEventListener('click', syncStartBtn);
   }
 
   function initProviderTabs() {
