@@ -85,11 +85,11 @@
         <section class="card">
           <div class="card-header"><h2>Workspace activity</h2></div>
           <div id="audit-log-timeline" class="timeline">Loading activity…</div>
-          <div class="card-header"><h2>Sending details</h2><a href="setting.html">Settings ↗</a></div>
+          <div class="card-header"><h2>Sending details</h2><a href="setting.html#smtp">Settings ↗</a></div>
           <dl class="smtp-details">
-            <dt>SMTP host</dt><dd id="meta-host"></dd>
-            <dt>Port</dt><dd id="meta-port"></dd>
-            <dt>From</dt><dd id="meta-sender"></dd>
+            <dt id="meta-host-label">Connection</dt><dd id="meta-host">—</dd>
+            <dt id="meta-port-label">Status</dt><dd id="meta-port">—</dd>
+            <dt>From</dt><dd id="meta-sender">—</dd>
           </dl>
         </section>
         <section class="card">
@@ -147,31 +147,34 @@
       renderSmtpInfo();
     }
 
-    // Populate SMTP settings dynamically from server settings
+    // Populate sending connection details dynamically from server settings
     async function renderSmtpInfo() {
-      let host = '—', port = '—', user = '—';
+      let hostLabel = 'Connection', portLabel = 'Status';
+      let host = 'Not connected', port = '—', user = '—';
       try {
         const headers = await getAuthHeaders();
         const res = await fetch(`${window.API_BASE_URL}/api/settings`, { headers });
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.settings) {
-            host = data.settings.smtpHost || host;
-            port = data.settings.smtpPort || port;
-            user = data.settings.fromEmail || user;
+            const s = data.settings;
+            if (s.gmailConnected) {
+              host = 'Gmail';
+              port = 'Connected';
+              user = s.gmailEmail || s.fromEmail || '—';
+            } else if (s.smtpHost) {
+              hostLabel = 'SMTP host';
+              portLabel = 'Port';
+              host = s.smtpHost;
+              port = s.smtpPort || '587';
+              user = s.fromEmail || s.smtpUser || '—';
+            }
           }
         }
       } catch (e) {}
 
-      if (host === '—') {
-        try {
-          const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
-          host = meta.smtpHost || host;
-          port = meta.smtpPort || port;
-          user = meta.smtpFromEmail || user;
-        } catch (e) {}
-      }
-
+      document.getElementById('meta-host-label').textContent = hostLabel;
+      document.getElementById('meta-port-label').textContent = portLabel;
       document.getElementById('meta-host').textContent = host;
       document.getElementById('meta-port').textContent = port;
       document.getElementById('meta-sender').textContent = user;

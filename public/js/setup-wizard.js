@@ -8,10 +8,10 @@
       id: 'smtp',
       num: 1,
       short: 'Connect email',
-      title: 'Step 1: Connect your sending email',
-      desc: 'Click Connect Gmail (no App Password needed!) or add SMTP credentials once. MailPilot encrypts and saves it.',
+      title: 'Step 1: Connect your Gmail account',
+      desc: 'Click Connect Gmail once — no App Password needed! MailPilot keeps your account connected securely.',
       page: 'setting.html',
-      cta: 'Connect email',
+      cta: 'Connect Gmail',
       helpUrl: 'setting.html#smtp',
       helpLabel: '1-Click Gmail'
     },
