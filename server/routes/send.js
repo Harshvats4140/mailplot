@@ -225,6 +225,17 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     let trackedHtml = html
       .replace(/\{\{unsubscribe_url\}\}/gi, () => optOut)
       .replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/unsubscribe\.html(?:\?[^"'\s<>]*)?/gi, () => optOut);
+
+    // Compliance: auto-append an unsubscribe footer when enabled and missing
+    if (settings.requireUnsubscribe !== false && !trackedHtml.includes('/unsubscribe.html')) {
+      const unsubFooter = `<div style="margin:24px auto 0;max-width:600px;padding:14px 16px;text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb;">Don't want to receive these emails? <a href="${optOut}" style="color:#4b5563;text-decoration:underline;">Unsubscribe</a></div>`;
+      if (trackedHtml.includes('</body>')) {
+        trackedHtml = trackedHtml.replace('</body>', `${unsubFooter}</body>`);
+      } else {
+        trackedHtml += unsubFooter;
+      }
+    }
+
     if (trackedHtml.includes('</body>')) {
       trackedHtml = trackedHtml.replace('</body>', `${trackingPixelTag}</body>`);
     } else {

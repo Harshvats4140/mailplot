@@ -315,18 +315,44 @@ function buildEmailHTML(member) {
   ].join('\n');
 }
 
+function getBroadcastPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem('mf_settings') || '{}');
+  } catch {
+    return {};
+  }
+}
+
 function getAudience() {
   const includeUnsubscribed = document.getElementById('include-unsubscribed-checkbox')?.checked || false;
-  const activeMembers = (STATE.members || []).filter(m => {
+  const prefs = getBroadcastPrefs();
+  const validateEmails = prefs.validateEmails !== false;
+  const skipDuplicates = prefs.skipDuplicates !== false;
+  const requireConsent = prefs.requireConsent === true;
+
+  let activeMembers = (STATE.members || []).filter(m => {
     if (m.is_deleted) return false;
     if (!includeUnsubscribed && m.custom && m.custom.unsubscribed === true) return false;
+    if (validateEmails && !isValidEmail(m.email)) return false;
+    if (requireConsent && !(m.custom && (m.custom.consent === true || m.custom.opted_in === true))) return false;
     return true;
   });
-  if (STATE.broadcastAudience === 'all') return activeMembers;
-  if (STATE.broadcastAudience === 'group') return activeMembers.filter(m => m.group === STATE.broadcastGroup);
-  if (STATE.broadcastAudience === 'selected') {
-    const selectedIds = new Set(JSON.parse(localStorage.getItem('mf_selected_ids') || '[]'));
-    return activeMembers.filter(m => selectedIds.has(m.id));
+
+  if (STATE.broadcastAudience === 'group') {
+    activeMembers = activeMembers.filter(m => m.group === STATE.broadcastGroup);
+  } else if (STATE.broadcastAudience === 'selected') {
+    const selectedIds = new Set(JSON.parse(localStorage.getItem('mf_selected_ids') || '[]').map(String));
+    activeMembers = activeMembers.filter(m => selectedIds.has(String(m.id)));
+  }
+
+  if (skipDuplicates) {
+    const seen = new Set();
+    activeMembers = activeMembers.filter(m => {
+      const key = String(m.email || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
   return activeMembers;
 }
@@ -573,45 +599,65 @@ async function tick(audience) {
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
   if (smtpPass || window._gmailOAuthConnected) {
-    try {
-      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-      const response = await fetch(`${window.API_BASE_URL}/send`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          host: smtpHost,
-          port: smtpPort,
-          user: smtpUser,
-          pass: smtpPass,
-          fromName: fromName,
-          fromEmail: fromEmail,
-          to: m.email,
-          memberId: m.id,
-          subject: subject,
-          html: htmlContent,
-          campaignId: STATE.activeCampaign?.id,
-          table: getSupabaseTableName()
-        })
-      });
+    const prefs = getBroadcastPrefs();
+    const maxAttempts = prefs.autoRetry === true ? 2 : 1;
+    let attempt = 0;
+    while (attempt < maxAttempts) {
+      attempt++;
+      try {
+        const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+        const response = await fetch(`${window.API_BASE_URL}/send`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            host: smtpHost,
+            port: smtpPort,
+            user: smtpUser,
+            pass: smtpPass,
+            fromName: fromName,
+            fromEmail: fromEmail,
+            to: m.email,
+            memberId: m.id,
+            subject: subject,
+            html: htmlContent,
+            campaignId: STATE.activeCampaign?.id,
+            table: getSupabaseTableName()
+          })
+        });
 
-      const result = await response.json();
-      if (response.ok && result.success) {
-        const via = result.transport === 'gmail-api' ? 'Gmail API' : 'Real SMTP';
-        addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (${via})`, 'ok');
-        const deliveredEl = document.getElementById('bc-delivered');
-        if (deliveredEl) deliveredEl.textContent = parseInt(deliveredEl.textContent || '0') + 1;
-        sentMemberIds.push(m.id); // ✔ track for post-broadcast modal
-      } else {
-        if (result.code === 'PLAN_LIMIT' || [401,403,404].includes(response.status)) {
+        const result = await response.json();
+        if (response.ok && result.success) {
+          const via = result.transport === 'gmail-api' ? 'Gmail API' : 'Real SMTP';
+          addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (${via})${attempt > 1 ? ' [retry]' : ''}`, 'ok');
+          const deliveredEl = document.getElementById('bc-delivered');
+          if (deliveredEl) deliveredEl.textContent = parseInt(deliveredEl.textContent || '0') + 1;
+          sentMemberIds.push(m.id);
+          break;
+        }
+        if (response.status === 400) {
+          handleSMTPFailure(result, m);
+          break;
+        }
+        if (result.code === 'PLAN_LIMIT' || [401, 403, 404].includes(response.status)) {
           addLog(result.error, 'err');
           pauseBroadcast();
           showToast(result.error, 'err');
           return;
         }
+        if (attempt < maxAttempts) {
+          addLog(`↻ Retrying → ${m.email} after transient error…`, 'warn');
+          await new Promise(r => setTimeout(r, 1500));
+          continue;
+        }
         handleSMTPFailure(result, m);
+      } catch (err) {
+        if (attempt < maxAttempts) {
+          addLog(`↻ Retrying → ${m.email} after network error…`, 'warn');
+          await new Promise(r => setTimeout(r, 1500));
+          continue;
+        }
+        handleSMTPFailure({ error: err.message }, m);
       }
-    } catch (err) {
-      handleSMTPFailure({ error: err.message }, m);
     }
   } else {
     addLog('Set up SMTP in Settings before sending.', 'err');
@@ -850,6 +896,15 @@ async function confirmBroadcastStart() {
     }
   }
 
+  const defaultLimit = Math.min(500, remainingQuota, audience.length - STATE.broadcastIndex);
+  const prefs = getBroadcastPrefs();
+  if (prefs.confirmBeforeSend === false) {
+    STATE.sessionLimit = defaultLimit;
+    STATE.sessionSendCount = 0;
+    startBroadcast();
+    return;
+  }
+
   // Populate remaining count in the modal
   const targetCountEl = document.getElementById('modal-send-target-count');
   if (targetCountEl) {
@@ -859,7 +914,7 @@ async function confirmBroadcastStart() {
   // Set default send limit in modal
   const limitInput = document.getElementById('modal-max-sends-limit');
   if (limitInput) {
-    limitInput.value = String(Math.min(500, remainingQuota, audience.length - STATE.broadcastIndex));
+    limitInput.value = String(defaultLimit);
   }
 
   // Open modal

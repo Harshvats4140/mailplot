@@ -373,7 +373,7 @@
         });
 
         // Keep controls unavailable until the corresponding behavior is implemented.
-        for (const id of ['auto-retry','detailed-logs','log-retention','notify-sound','notify-failure','require-consent','require-unsubscribe','confirm-before-send','skip-duplicates','validate-emails','date-format','timezone']) {
+        for (const id of ['detailed-logs','log-retention','notify-sound','notify-failure','date-format','timezone']) {
             const field = document.getElementById('set-'+id);
             if (!field) continue;
             field.disabled = true;
