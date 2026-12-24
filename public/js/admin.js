@@ -416,8 +416,22 @@
         }
 
         // ── MEMBERS OVERSIGHT ────────────────────────────────────────
+        function memberOwnerKey(m) {
+            const raw = String(m?.custom?.created_by || '').trim().toLowerCase();
+            if (!raw || raw === 'unknown') return '__unassigned__';
+            return raw;
+        }
+        function memberOwnerLabel(m) {
+            const key = memberOwnerKey(m);
+            if (key === '__unassigned__') return 'Unassigned (Legacy)';
+            const name = String(m?.custom?.created_by_name || '').trim();
+            return name || key;
+        }
         function memberOwner(m) {
-            return String(m?.custom?.created_by || 'Unknown').trim();
+            const key = memberOwnerKey(m);
+            if (key === '__unassigned__') return 'Unassigned (Legacy)';
+            const name = String(m?.custom?.created_by_name || '').trim();
+            return name && name.toLowerCase() !== key ? `${name} (${key})` : key;
         }
         function isMemberUnsubscribed(m) {
             return m?.custom?.unsubscribed === true;
@@ -436,8 +450,17 @@
             const sel = document.getElementById('admin-owner-filter');
             if (!sel) return;
             const prev = sel.value || 'all';
-            const owners = [...new Set((STATE.members || []).map(memberOwner))].sort((a, b) => a.localeCompare(b));
-            sel.innerHTML = `<option value="all">All Users (Added By)</option>${owners.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}`;
+            const ownerMap = new Map();
+            for (const m of (STATE.members || [])) {
+                const key = memberOwnerKey(m);
+                if (!ownerMap.has(key)) ownerMap.set(key, memberOwner(m));
+            }
+            const entries = [...ownerMap.entries()].sort((a, b) => {
+                if (a[0] === '__unassigned__') return 1;
+                if (b[0] === '__unassigned__') return -1;
+                return a[1].localeCompare(b[1]);
+            });
+            sel.innerHTML = `<option value="all">All Users (Added By)</option>${entries.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('')}`;
             if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
         }
 
@@ -465,14 +488,14 @@
                 const unsub = isMemberUnsubscribed(m);
                 if (subFilter === 'subscribed' && unsub) return false;
                 if (subFilter === 'unsubscribed' && !unsub) return false;
-                if (ownerFilter !== 'all' && memberOwner(m) !== ownerFilter) return false;
+                if (ownerFilter !== 'all' && memberOwnerKey(m) !== ownerFilter) return false;
                 const matchG = groupFilter === 'all' || m.group === groupFilter;
-                const owner = memberOwner(m).toLowerCase();
+                const ownerText = memberOwner(m).toLowerCase();
                 const matchQ = !q ||
                     (m.name || '').toLowerCase().includes(q) ||
                     (m.email || '').toLowerCase().includes(q) ||
                     (m.college || '').toLowerCase().includes(q) ||
-                    owner.includes(q);
+                    ownerText.includes(q);
                 return matchQ && matchG;
             });
 
@@ -526,7 +549,12 @@
                     <div>${esc(m.college || '—')}</div>
                     <div>${esc(m.phone || '—')}</div>
                   </td>
-                  <td style="color:var(--text2);font-size:0.76rem;white-space:nowrap">${esc(memberOwner(m))}</td>
+                  <td style="color:var(--text2);font-size:0.76rem;white-space:nowrap">
+                    <div style="color:var(--text);font-weight:500">${esc(memberOwnerLabel(m))}</div>
+                    ${memberOwnerKey(m) !== '__unassigned__' && memberOwnerLabel(m).toLowerCase() !== memberOwnerKey(m)
+                      ? `<div style="font-size:0.7rem;color:var(--text2)">${esc(memberOwnerKey(m))}</div>`
+                      : ''}
+                  </td>
                   <td>${m.group ? `<span class="badge" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
                   <td>${statusBadge}</td>
                   <td style="position:sticky;right:0;background:var(--bg2);z-index:1;text-align:right">

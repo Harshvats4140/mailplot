@@ -614,7 +614,10 @@ async function checkAuth() {
     if (session) {
       if (_isAuthPage) return;
       setupRealtime();
-      localStorage.setItem('mf_session',JSON.stringify({user:{id:session.user.id,email:session.user.email}}));
+      const fullName = session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email.split('@')[0];
+      localStorage.setItem('mf_session', JSON.stringify({
+        user: { id: session.user.id, email: session.user.email, name: fullName }
+      }));
       if (_currentPage !== 'plans') {
         workspaceRequest('/api/subscription').then(updateSubscription).catch(error=>console.warn(error.message));
       }
@@ -1263,6 +1266,15 @@ window.getCurrentUserId = function() {
     const session = JSON.parse(localStorage.getItem('mf_session') || '{}');
     return session.user?.id || '';
   } catch(e) {
+    return '';
+  }
+};
+
+window.getCurrentUserName = function() {
+  try {
+    const session = JSON.parse(localStorage.getItem('mf_session') || '{}');
+    return session.user?.name || session.user?.email?.split('@')[0] || '';
+  } catch {
     return '';
   }
 };

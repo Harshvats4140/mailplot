@@ -633,7 +633,9 @@ function parseCSV(text) {
       if (!standardFields.includes(h.toLowerCase())) custom[h] = obj[h];
     });
     const userEmail = window.getCurrentUserEmail ? window.getCurrentUserEmail() : '';
-    custom.created_by = userEmail || 'unknown';
+    const userName = window.getCurrentUserName ? window.getCurrentUserName() : '';
+    if (userEmail) custom.created_by = userEmail.toLowerCase();
+    if (userName) custom.created_by_name = userName;
 
     return {
       name:    nameKey ? obj[nameKey] : '',
