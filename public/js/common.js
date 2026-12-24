@@ -3,7 +3,10 @@
    ══════════════════════════════════════════════════════════ */
 
 const livePreview = ['localhost','127.0.0.1'].includes(location.hostname) && ['5500','5501'].includes(location.port);
-window.API_BASE_URL = livePreview || location.protocol==='file:' ? 'http://127.0.0.1:3000' : location.origin;
+const isExternalVercel = /\.vercel\.app$/i.test(location.hostname);
+window.API_BASE_URL = livePreview || location.protocol === 'file:'
+  ? 'http://127.0.0.1:3000'
+  : (isExternalVercel ? 'https://mailpilot-studio.onrender.com' : location.origin);
 
 // ── SIDEBAR NAVIGATION SHELL ────────────────────────────────
 // Determine current page for active state
