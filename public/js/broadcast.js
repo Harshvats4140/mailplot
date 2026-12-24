@@ -72,7 +72,8 @@ async function loadSMTPConfigs() {
         const sanitized = { ...s };
         delete sanitized.smtpPass;
         localStorage.setItem('mf_settings', JSON.stringify(sanitized));
-        const configured = Boolean(s.smtpHost && s.smtpUser && s.smtpPass);
+        const configured = Boolean(s.gmailConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
+        window._gmailOAuthConnected = Boolean(s.gmailConnected);
         applySmtpUiState(configured, s);
         return;
       }
@@ -106,7 +107,11 @@ function applySmtpUiState(configured, s = {}) {
   if (configured) {
     setSmtpLocked(true);
     if (summary) summary.style.display = 'flex';
-    if (summaryText) summaryText.textContent = `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+    if (summaryText) {
+      summaryText.textContent = s.gmailConnected
+        ? `Connected via Gmail API · ${s.gmailEmail || s.fromEmail || 'Gmail'} (HTTPS port 443) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`
+        : `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+    }
     if (editBtn) editBtn.style.display = '';
     if (wrapper) wrapper.style.display = 'none';
     if (toggleText) toggleText.textContent = 'Show Details';
@@ -522,7 +527,7 @@ async function tick(audience) {
   const fromName = document.getElementById('smtp-from-name')?.value || '';
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
-  if (smtpPass) {
+  if (smtpPass || window._gmailOAuthConnected) {
     try {
       const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const response = await fetch(`${window.API_BASE_URL}/send`, {
@@ -546,7 +551,8 @@ async function tick(audience) {
 
       const result = await response.json();
       if (response.ok && result.success) {
-        addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (Real SMTP)`, 'ok');
+        const via = result.transport === 'gmail-api' ? 'Gmail API' : 'Real SMTP';
+        addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (${via})`, 'ok');
         const deliveredEl = document.getElementById('bc-delivered');
         if (deliveredEl) deliveredEl.textContent = parseInt(deliveredEl.textContent || '0') + 1;
         sentMemberIds.push(m.id); // ✔ track for post-broadcast modal
@@ -764,8 +770,8 @@ function resetBroadcast() {
 }
 
 async function confirmBroadcastStart() {
-  if (!document.getElementById('smtp-pass').value) {
-    showToast('Configure SMTP in Settings before sending.', 'warn');
+  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected) {
+    showToast('Connect Gmail or configure SMTP in Settings before sending.', 'warn');
     return;
   }
   let remainingQuota;

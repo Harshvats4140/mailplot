@@ -30,3 +30,11 @@ services:
         generateValue: true
       - key: PREFERENCE_SECRET
         generateValue: true
+      # Optional: 1-Click "Connect Gmail" (Google OAuth 2.0 + Gmail API over HTTPS port 443)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # Optional: defaults to <TRACKING_BASE_URL>/api/gmail/callback
+      # - key: GOOGLE_REDIRECT_URI
+      #   sync: false

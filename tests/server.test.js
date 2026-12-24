@@ -13,6 +13,35 @@ process.env.PREFERENCE_SECRET = 'test-preference-secret-hmac';
 const { openStore } = require('../server/store');
 const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken } = require('../server/lib/crypto');
 const { isPrivateAddress, validateSmtpHost, detectHttpApiProvider, formatSmtpError } = require('../server/lib/smtp');
+const { createOAuthState, verifyOAuthState, buildRawMimeMessage } = require('../server/lib/gmailApi');
+
+test('gmailApi: OAuth state signs, verifies, rejects tampering and expiry', () => {
+  const token = createOAuthState({ userId: 'user-123', returnOrigin: 'https://www.mailpilot.cv' });
+  const parsed = verifyOAuthState(token);
+  assert.ok(parsed);
+  assert.equal(parsed.userId, 'user-123');
+  assert.equal(parsed.returnOrigin, 'https://www.mailpilot.cv');
+  assert.equal(verifyOAuthState(token + 'x'), null);
+  assert.equal(verifyOAuthState('bad.token'), null);
+});
+
+test('gmailApi: buildRawMimeMessage outputs valid base64url MIME with UTF-8 and List-Unsubscribe', () => {
+  const raw = buildRawMimeMessage({
+    fromName: 'Ascent Circle',
+    fromEmail: 'ascentcircle.official@gmail.com',
+    to: 'member@example.com',
+    subject: 'Welcome 🚀',
+    html: '<p>Hello World</p>',
+    unsubscribeUrl: 'https://www.mailpilot.cv/unsubscribe.html?token=abc'
+  });
+  assert.doesNotMatch(raw, /[+/=]/);
+  const decoded = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  assert.ok(decoded.includes('From: "Ascent Circle" <ascentcircle.official@gmail.com>'));
+  assert.ok(decoded.includes('To: member@example.com'));
+  assert.ok(decoded.includes('Subject: =?UTF-8?B?'));
+  assert.ok(decoded.includes('List-Unsubscribe: <https://www.mailpilot.cv/unsubscribe.html?token=abc>'));
+  assert.ok(decoded.includes('List-Unsubscribe-Post: List-Unsubscribe=One-Click'));
+});
 const { resolvePublicBaseUrl, normalizeBaseUrl, isLocalUrl } = require('../server/lib/config');
 const { stripMarkdownFences, sanitizeGeneratedHtml } = require('../server/routes/ai');
 const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');

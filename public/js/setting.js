@@ -449,7 +449,10 @@
             document.getElementById('data-stat-size').textContent = (totalBytes / 1024).toFixed(1) + ' KB';
             const lastMod = localStorage.getItem('mf_last_modified');
             document.getElementById('data-stat-updated').textContent = lastMod ? new Date(parseInt(lastMod)).toLocaleDateString() : 'Today';
-            document.getElementById('smtp-status-dot').style.background = settings.smtpHost ? 'var(--green)' : 'var(--text2)';
+        }
+        function updateSmtpDot() {
+            const dot = document.getElementById('smtp-status-dot');
+            if (dot) dot.style.background = (settings.gmailConnected || settings.smtpHost) ? 'var(--green)' : 'var(--text2)';
         }
 
         document.getElementById('btn-export-backup').addEventListener('click', () => {
@@ -772,7 +775,23 @@
             (async () => {
                 await loadSettings();
                 populateForm();
-                if (location.hash === '#smtp') document.querySelector('[data-target="smtp"]').click();
+                const urlParams = new URLSearchParams(location.search);
+                if (urlParams.get('gmail')) {
+                    document.querySelector('[data-target="smtp"]')?.click();
+                    if (urlParams.get('gmail') === 'connected') {
+                        const em = urlParams.get('email') || '';
+                        showToast(em ? `Gmail connected: ${em}` : 'Gmail connected successfully!');
+                        if (typeof window.completeSetupStep === 'function') {
+                            window.completeSetupStep('smtp');
+                        }
+                    } else if (urlParams.get('gmail') === 'error') {
+                        showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
+                    }
+                    history.replaceState({}, '', location.pathname + '#smtp');
+                } else if (location.hash === '#smtp') {
+                    document.querySelector('[data-target="smtp"]')?.click();
+                }
+                renderGmailOAuthUI(settings);
                 bindFormListeners();
                 refreshDataStats();
                 updateSaveStatus();
@@ -1071,6 +1090,84 @@
                 setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
             } catch (err) {
                 showToast('Sign out failed: ' + (err.message || 'Unknown error'), 'err');
+            }
+        });
+
+        function renderGmailOAuthUI(s = {}) {
+            const statusText = document.getElementById('gmail-oauth-status-text');
+            const connectBtn = document.getElementById('btn-connect-gmail');
+            const disconnectBtn = document.getElementById('btn-disconnect-gmail');
+            const note = document.getElementById('gmail-oauth-note');
+            if (!statusText || !connectBtn || !disconnectBtn) return;
+
+            if (s.gmailConnected) {
+                statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.gmailEmail || 'Gmail account')}</strong> — sending directly via Gmail API (HTTPS port 443).`;
+                connectBtn.innerHTML = '<i class="fa-brands fa-google"></i> Reconnect';
+                connectBtn.classList.remove('btn-primary');
+                connectBtn.classList.add('btn-outline');
+                disconnectBtn.style.display = 'inline-flex';
+                if (note) note.style.display = 'none';
+            } else {
+                statusText.textContent = 'Send directly from your Gmail or Google Workspace account via HTTPS (port 443) — no App Password needed, works even on free hosting.';
+                connectBtn.innerHTML = '<i class="fa-brands fa-google"></i> Connect Gmail';
+                connectBtn.classList.add('btn-primary');
+                connectBtn.classList.remove('btn-outline');
+                disconnectBtn.style.display = 'none';
+                if (note) {
+                    if (s.gmailConfigured === false) {
+                        note.style.display = 'block';
+                        note.innerHTML = '<strong>Server setup needed:</strong> add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Render environment variables to enable 1-click Gmail OAuth.';
+                    } else {
+                        note.style.display = 'none';
+                    }
+                }
+            }
+            const dot = document.getElementById('smtp-status-dot');
+            if (dot) dot.style.background = (s.gmailConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
+        }
+
+        document.getElementById('btn-connect-gmail')?.addEventListener('click', async () => {
+            const btn = document.getElementById('btn-connect-gmail');
+            const prev = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Opening Google…';
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/gmail/connect?returnOrigin=${encodeURIComponent(location.origin)}`, { headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success || !data.url) {
+                    showToast(data.error || 'Google OAuth is not configured on the server yet.', 'err');
+                    btn.disabled = false;
+                    btn.innerHTML = prev;
+                    return;
+                }
+                location.href = data.url;
+            } catch (e) {
+                showToast('Network error starting Google sign-in.', 'err');
+                btn.disabled = false;
+                btn.innerHTML = prev;
+            }
+        });
+
+        document.getElementById('btn-disconnect-gmail')?.addEventListener('click', async () => {
+            if (!confirm('Disconnect your Gmail account from MailPilot?')) return;
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/gmail/disconnect`, { method: 'POST', headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || 'Failed to disconnect Gmail.', 'err');
+                    return;
+                }
+                settings.gmailConnected = false;
+                settings.gmailEmail = '';
+                const sanitized = { ...settings };
+                delete sanitized.smtpPass;
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
+                renderGmailOAuthUI(settings);
+                showToast('Gmail disconnected.');
+            } catch {
+                showToast('Network error disconnecting Gmail.', 'err');
             }
         });
 

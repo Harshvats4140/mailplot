@@ -4,11 +4,22 @@ const { encrypt, decrypt } = require('../lib/crypto');
 const { validateSmtpHost, createVerifyTransporter, detectHttpApiProvider, formatSmtpError } = require('../lib/smtp');
 const { serviceHeaders } = require('../middleware/auth');
 
+const { isGmailOAuthConfigured } = require('../lib/gmailApi');
+
 function publicSettings(settings) {
-  const { aiApiKey, aiProvider, aiModel, aiBaseUrl, ...rest } = settings;
+  const {
+    aiApiKey, aiProvider, aiModel, aiBaseUrl,
+    gmailAccessToken, gmailRefreshToken, gmailTokenExpiry,
+    ...rest
+  } = settings;
+  const gmailConnected = Boolean(gmailRefreshToken);
   return {
     ...rest,
-    smtpPass: settings.smtpPass ? '••••••••' : ''
+    smtpPass: settings.smtpPass ? '••••••••' : '',
+    gmailConnected,
+    gmailConfigured: isGmailOAuthConfigured(),
+    gmailEmail: gmailConnected ? (settings.gmailEmail || '') : '',
+    gmailConnectedAt: gmailConnected ? (settings.gmailConnectedAt || '') : ''
   };
 }
 
@@ -48,6 +59,12 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
         return res.status(400).json({ success: false, error: 'Invalid settings.' });
       }
       const saved = { ...current, ...next };
+      // Never allow client POST /api/settings to tamper with server-managed Gmail OAuth tokens
+      saved.gmailAccessToken = current.gmailAccessToken;
+      saved.gmailRefreshToken = current.gmailRefreshToken;
+      saved.gmailTokenExpiry = current.gmailTokenExpiry;
+      saved.gmailEmail = current.gmailEmail;
+      saved.gmailConnectedAt = current.gmailConnectedAt;
       if (next.smtpPass === undefined || next.smtpPass === '••••••••') saved.smtpPass = current.smtpPass;
       else saved.smtpPass = encrypt(next.smtpPass);
       if (next.smtpPass && !saved.smtpPass) {
@@ -63,9 +80,18 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
   router.post('/api/settings/test', requireAuth, sendLimiter, async (req, res) => {
     let transporter = null;
     try {
+      const savedSettings = await accountSettings(req);
       const { host, port, user, pass, secure } = req.body;
       let decryptedPass = pass;
-      if (pass === '••••••••') decryptedPass = decrypt((await accountSettings(req)).smtpPass);
+      if (pass === '••••••••') decryptedPass = decrypt(savedSettings.smtpPass);
+
+      if ((!host || !user || !decryptedPass) && savedSettings.gmailRefreshToken) {
+        return res.json({
+          success: true,
+          mode: 'gmail-oauth',
+          message: `Connected via Gmail API (${savedSettings.gmailEmail || 'Gmail'}) over HTTPS port 443.`
+        });
+      }
 
       if (!host || !user || !decryptedPass) {
         return res.status(400).json({ success: false, error: 'Missing SMTP credentials' });

@@ -1457,15 +1457,42 @@
             <!-- ═══════════ SMTP CONNECTION ═══════════ -->
             <section class="settings-section" id="sec-smtp">
                 <div class="section-head">
-                    <h1><i class="fa-solid fa-server" style="color:var(--text3)"></i> SMTP Connection</h1>
-                    <p>Configure the mail server used for broadcasting. These defaults populate the Broadcast tab
-                        automatically.</p>
+                    <h1><i class="fa-solid fa-server" style="color:var(--text3)"></i> Email &amp; SMTP Connection</h1>
+                    <p>Connect Gmail in 1 click (recommended — no App Password needed) or enter custom SMTP credentials below.</p>
+                </div>
+
+                <!-- 1-Click Connect Gmail (Google OAuth + Gmail API over HTTPS 443) -->
+                <div class="s-card" id="gmail-oauth-card" style="border:1px solid rgba(234,67,53,0.35);background:linear-gradient(135deg,rgba(234,67,53,0.06),var(--bg2) 60%)">
+                    <div class="s-card-head" style="flex-wrap:wrap;gap:0.75rem">
+                        <div style="display:flex;align-items:center;gap:0.75rem">
+                            <span style="width:40px;height:40px;border-radius:10px;background:rgba(234,67,53,0.12);color:#ea4335;display:inline-flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0">
+                                <i class="fa-brands fa-google"></i>
+                            </span>
+                            <div>
+                                <h3 style="margin:0;display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                                    Connect Gmail <span style="font-size:0.65rem;padding:2px 7px;border-radius:999px;background:#ffd641;color:#18181b;font-weight:700;text-transform:uppercase;letter-spacing:0.04em">Recommended</span>
+                                </h3>
+                                <p id="gmail-oauth-status-text" style="margin:2px 0 0;font-size:0.8rem;color:var(--text2)">
+                                    Send directly from your Gmail or Google Workspace account via HTTPS (port 443) — no App Password needed, works even on free hosting.
+                                </p>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;align-items:center">
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gmail">
+                                <i class="fa-brands fa-google"></i> Connect Gmail
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-disconnect-gmail" style="display:none;color:var(--red2);border-color:rgba(218,54,51,0.35)">
+                                Disconnect
+                            </button>
+                        </div>
+                    </div>
+                    <div id="gmail-oauth-note" style="display:none;font-size:0.78rem;color:var(--text2);padding-top:0.4rem;border-top:1px solid var(--border)"></div>
                 </div>
 
                 <div class="alert alert-info">
                     <i class="fa-solid fa-circle-info"></i>
-                    <div>Works with <strong>any</strong> SMTP-compatible provider — Gmail, Outlook, Zoho, SendGrid,
-                        Mailgun, Amazon SES, or your own mail server. Pick a quick preset below or enter custom values.
+                    <div>Or use <strong>any</strong> SMTP-compatible provider below — Gmail App Password, Outlook, Zoho, SendGrid,
+                        Mailgun, Brevo, Resend, or Amazon SES.
                     </div>
                 </div>
 

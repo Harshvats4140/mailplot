@@ -9,11 +9,11 @@
       num: 1,
       short: 'Connect email',
       title: 'Step 1: Connect your sending email',
-      desc: 'Add your Gmail, Zoho, or Outlook App Password once. MailPilot encrypts and saves it for future campaigns.',
+      desc: 'Click Connect Gmail (no App Password needed!) or add SMTP credentials once. MailPilot encrypts and saves it.',
       page: 'setting.html',
       cta: 'Connect email',
-      helpUrl: 'guide.html#app-password',
-      helpLabel: 'How to get App Password?'
+      helpUrl: 'setting.html#smtp',
+      helpLabel: '1-Click Gmail'
     },
     {
       id: 'members',
@@ -95,7 +95,7 @@
       try {
         const s = JSON.parse(localStorage.getItem('mf_settings') || '{}');
         const m = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
-        if ((s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
+        if (s.gmailConnected || (s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
           doneMap.smtp = true;
           changed = true;
         }

@@ -1,6 +1,7 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
-const { decrypt, createPreferenceToken } = require('../lib/crypto');
+const { encrypt, decrypt, createPreferenceToken } = require('../lib/crypto');
+const { sendGmailApi } = require('../lib/gmailApi');
 const {
   validateSmtpHost,
   getPooledTransporter,
@@ -145,19 +146,24 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       fromEmailVal = fromEmail || fromEmailVal;
     }
 
+    const hasGmailOAuth = Boolean(settings.gmailRefreshToken);
+    const useGmailApi = hasGmailOAuth && !(pass && pass !== '••••••••');
+
     if (passVal && (passVal.startsWith('enc:') || passVal.startsWith('gcm:'))) {
       passVal = decrypt(passVal);
     }
 
-    if (!passVal || passVal === '••••••••') {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing SMTP password. Ensure credentials are set on campaign or global settings.'
-      });
-    }
+    if (!useGmailApi) {
+      if (!passVal || passVal === '••••••••') {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing SMTP password. Connect Gmail in Settings or enter SMTP credentials.'
+        });
+      }
 
-    if (!hostVal || !userVal) {
-      return res.status(400).json({ success: false, error: 'Missing SMTP host or username.' });
+      if (!hostVal || !userVal) {
+        return res.status(400).json({ success: false, error: 'Missing SMTP host or username.' });
+      }
     }
 
     if (campaign) {
@@ -235,6 +241,36 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
       }
     };
+
+    // 0. 1-Click Gmail API (Google OAuth 2.0 over HTTPS port 443 — works on Render Free!)
+    if (useGmailApi) {
+      try {
+        const gmailFromEmail = settings.gmailEmail || fromEmailVal || userVal;
+        const info = await sendGmailApi({
+          accessToken: decrypt(settings.gmailAccessToken),
+          refreshToken: decrypt(settings.gmailRefreshToken),
+          expiresAt: settings.gmailTokenExpiry,
+          onTokenRefresh: ({ accessToken, expiresAt }) => {
+            const latest = store.read(req.user.id, 'settings') || {};
+            store.write(req.user.id, 'settings', {
+              ...latest,
+              gmailAccessToken: encrypt(accessToken),
+              gmailTokenExpiry: expiresAt
+            });
+          },
+          fromName: fromNameVal || settings.fromName || 'MailPilot Studio',
+          fromEmail: gmailFromEmail,
+          to,
+          subject,
+          html: trackedHtml,
+          unsubscribeUrl: optOut
+        });
+        return respond(200, { success: true, messageId: info.id, transport: 'gmail-api' });
+      } catch (error) {
+        console.error('Gmail API send failed:', error.message);
+        return respond(500, { success: false, error: error.message });
+      }
+    }
 
     // 1. HTTPS API providers (work on port 443 even when SMTP ports 587/465 are blocked, e.g. Render Free)
     const apiProvider = detectHttpApiProvider(passVal);
