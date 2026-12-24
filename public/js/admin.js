@@ -275,7 +275,7 @@
             const feed = document.getElementById('activity-feed');
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 if (response.ok) {
                     const result = await response.json();
                     if (result.success && result.data && result.data.length > 0) {
@@ -996,7 +996,7 @@
             
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 if (!response.ok) throw new Error('Failed to fetch logs');
                 const result = await response.json();
                 
@@ -1027,7 +1027,7 @@
         document.getElementById('btn-export-admin-logs').addEventListener('click', async () => {
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 const result = await response.json();
                 if (result.success && result.data) {
                     const txt = result.data.map(l => `[${l.timestamp}] (${l.actionType}) ${l.userName} (${l.userRole}): ${l.details}`).join('\n');

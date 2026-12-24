@@ -7,7 +7,8 @@ function createLogsRouter(requireAuth) {
 
   router.get('/api/logs', requireAuth, async (req, res) => {
     try {
-      const filter = isAdminUser(req) ? '' : '&userId=eq.' + encodeURIComponent(req.user.id);
+      const getAll = req.query.all === 'true' && isAdminUser(req);
+      const filter = getAll ? '' : '&userId=eq.' + encodeURIComponent(req.user.id);
       const response = await fetch(
         `${SUPABASE_URL}/rest/v1/auditlogs?select=*&order=timestamp.desc&limit=100${filter}`,
         { headers: serviceHeaders() }

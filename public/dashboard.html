@@ -343,7 +343,13 @@
         const result = await response.json();
 
         if (result.success && result.data && result.data.length > 0) {
-          const list = result.data.slice(0, 5); // display latest 5 logs
+          const myId = typeof getCurrentUserId === 'function' ? getCurrentUserId() : '';
+          const ownLogs = myId ? result.data.filter(l => !l.userId || l.userId === myId) : result.data;
+          const list = ownLogs.slice(0, 5); // display latest 5 logs for current user only
+          if (!list.length) {
+            timeline.innerHTML = `<div style="text-align:center;color:var(--text2);padding:1rem;font-size:0.75rem;">No activity recorded yet.</div>`;
+            return;
+          }
           timeline.innerHTML = list.map(l => {
             const time = new Date(l.timestamp).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
             let dotClass = 'primary';
@@ -380,12 +386,12 @@
       }
     }
 
-    // Realtime integration to refresh audit logs dynamically
+    // Realtime integration to refresh audit logs dynamically (current user only)
     window.refreshAuditLogs = function(newLog) {
-      // Re-fetch to pull and refresh log interface
+      const myId = typeof getCurrentUserId === 'function' ? getCurrentUserId() : '';
+      if (newLog?.userId && myId && newLog.userId !== myId) return;
       fetchAuditLogs();
-      // Show mini toast of activity
-      showToast(`Activity Logged: ${newLog.details}`, 'info');
+      if (newLog?.details) showToast(`Activity Logged: ${newLog.details}`, 'info');
     };
 
     // Render Calendar
