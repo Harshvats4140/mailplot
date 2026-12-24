@@ -456,10 +456,10 @@ async function deleteMemberFromDatabase(idOrEmail, hard = false) {
       method: 'DELETE',
       headers: headers
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.success) {
-      showToast('Member changes could not sync. Check the connection.', 'err');
-      console.error('Database delete failed:', result.error);
+      showToast(result.error || 'Member changes could not sync. Check the connection.', 'err');
+      console.error('Database delete failed:', response.status, result.error);
       return false;
     }
     return true;

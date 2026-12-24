@@ -52,22 +52,30 @@ function createCampaignsRouter(store, requireAuth) {
       }
 
       let existingCamps = [];
+      let allExistingIds = new Map();
       if (LOCAL_CAMPAIGNS) {
         existingCamps = store.campaigns(userId);
       } else {
         try {
-          const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?user_id=eq.${encodeURIComponent(userId)}`, {
+          const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,smtp_pass`, {
             headers: serviceHeaders()
           });
           if (!getRes.ok) throw new Error('Unavailable');
-          existingCamps = await getRes.json();
+          const rows = await getRes.json();
+          for (const r of rows) allExistingIds.set(r.id, r);
+          existingCamps = rows.filter(r => r.user_id === userId);
         } catch {
           return res.status(503).json({ success: false, error: 'Unable to verify campaign.' });
         }
       }
 
       const payload = campaigns.map(c => {
-        const id = c.id || 'camp_' + Math.random().toString(36).substring(2, 11);
+        let id = c.id || 'camp_' + Math.random().toString(36).substring(2, 11);
+        const ownerRow = allExistingIds.get(id);
+        // Prevent global primary-key collision on shared default IDs (e.g. camp_default) across users
+        if (!LOCAL_CAMPAIGNS && ownerRow && ownerRow.user_id !== userId) {
+          id = `${id}_${userId.slice(0, 8)}`;
+        }
         const existing = existingCamps.find(ex => ex.id === id);
 
         let passVal = c.smtp_pass;

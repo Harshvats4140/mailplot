@@ -3,6 +3,18 @@
         ══════════════════════════════════════════════════════════ */
 
         // ── UTILS ──────────────────────────────────────────────────
+        function saveMembersCache() {
+            try {
+                saveMembersCache();
+            } catch (err) {
+                console.warn('Skipping localStorage cache (storage full):', err.message);
+            }
+            const activeCount = (STATE.members || []).filter(m => !m.is_deleted).length;
+            const navBadge = document.getElementById('nav-member-count');
+            if (navBadge) navBadge.textContent = String(activeCount);
+            if (typeof updateMemberBadge === 'function') updateMemberBadge();
+        }
+
         function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
         function initials(name) { const p = (name || '?').trim().split(/\s+/); return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
         function timeAgo(iso) {
@@ -98,7 +110,7 @@
 
         // ── REFRESH ALL COMPONENTS ─────────────────────────────────
         async function refreshAll() {
-            const count = STATE.members ? STATE.members.length : 0;
+            const count = STATE.members ? STATE.members.filter(m => !m.is_deleted).length : 0;
             document.getElementById('nav-member-count').textContent = count;
             document.getElementById('nav-group-count').textContent = STATE.groups ? STATE.groups.length : 0;
             
@@ -574,62 +586,66 @@
         }
 
         window.adminRestoreMember = async function(id) {
-            const member = STATE.members.find(m => m.id === id);
+            const member = STATE.members.find(m => String(m.id) === String(id));
             if (!member) return;
-            member.is_deleted = false;
+            const restored = { ...member, is_deleted: false };
             try {
                 const table = getSupabaseTableName();
                 const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
                 const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
                     method: 'POST',
-                    headers: headers,
-                    body: JSON.stringify([member])
+                    headers,
+                    body: JSON.stringify([restored])
                 });
-                const result = await response.json();
-                if (result.success) {
-                    localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                const result = await response.json().catch(() => ({}));
+                if (response.ok && result.success) {
+                    member.is_deleted = false;
+                    saveMembersCache();
                     await logAudit('info', `Restored member ${member.email}`);
                     renderAdminMembersTable();
                     renderOverview();
                     showToast('Member restored');
                 } else {
-                    showToast('Failed to restore member', 'err');
+                    showToast(result.error || 'Failed to restore member', 'err');
                 }
-            } catch(e) {
+            } catch (e) {
                 console.error(e);
+                showToast('Network error restoring member', 'err');
             }
         };
 
         window.adminPurgeMember = function(id) {
-            const member = STATE.members.find(m => m.id === id);
+            const member = STATE.members.find(m => String(m.id) === String(id));
             if (!member) return;
-            openConfirm('Purge this member permanently?', `This will permanently delete ${member.name} from the Supabase database. This action CANNOT be undone.`, async () => {
-                await deleteMemberFromDatabase(id, true); // pass hard = true
-                STATE.members = STATE.members.filter(m => m.id !== id);
-                localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+            openConfirm('Purge this member permanently?', `This will permanently delete ${member.name} from the database. This action CANNOT be undone.`, async () => {
+                const ok = await deleteMemberFromDatabase(member.id, true);
+                if (!ok) return;
+                STATE.members = STATE.members.filter(m => String(m.id) !== String(member.id));
+                saveMembersCache();
                 await logAudit('danger', `Permanently purged member ${member.email} from database`);
                 renderAdminMembersTable();
                 renderOverview();
-                showToast('Member permanently purged');
+                showToast('Member permanently deleted');
             });
         };
 
         window.adminDeleteMember = function (id) {
-            const member = STATE.members.find(m => m.id === id);
+            const member = STATE.members.find(m => String(m.id) === String(id));
             if (!member) return;
-            openConfirm('Soft-delete this member?', `This will move ${member.name} to the trash.`, async () => {
-                await deleteMemberFromDatabase(id, false); // pass hard = false (soft-delete)
+            openConfirm('Move member to Trash?', `This will move ${member.name} to Deleted (Trash). You can restore or permanently delete them from the Trash filter.`, async () => {
+                const ok = await deleteMemberFromDatabase(member.id, false);
+                if (!ok) return;
                 member.is_deleted = true;
-                localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                saveMembersCache();
                 await logAudit('warning', `Soft-deleted member ${member.email}`);
                 renderAdminMembersTable();
                 renderOverview();
-                showToast('Member moved to trash');
+                showToast('Member moved to Trash');
             });
         };
 
         window.adminEditMember = function(id) {
-            const m = STATE.members.find(x => x.id === id);
+            const m = STATE.members.find(x => String(x.id) === String(id));
             if (!m) return;
             document.getElementById('admin-m-id').value = id;
             document.getElementById('admin-m-name').value = m.name;
@@ -659,7 +675,7 @@
             const dup = STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase() && m.id !== id);
             if (dup) { showToast('Another member already has this email', 'warn'); return; }
 
-            const idx = STATE.members.findIndex(m => m.id === id);
+            const idx = STATE.members.findIndex(m => String(m.id) === String(id));
             if (idx > -1) {
                 const updatedMember = { ...STATE.members[idx], name, email, college, phone, group };
                 try {
@@ -673,7 +689,7 @@
                     const result = await response.json().catch(() => ({}));
                     if (response.ok && result.success) {
                         STATE.members[idx] = result.data?.[0] || updatedMember;
-                        localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                        saveMembersCache();
                         await logAudit('info', `Edited member ${updatedMember.email}`);
                         renderAdminMembersTable();
                         renderOverview();
@@ -727,7 +743,7 @@
                             console.error('Bulk delete failed for', id, err);
                         }
                     }
-                    localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                    saveMembersCache();
                     await logAudit(hardMode ? 'danger' : 'warning', `${hardMode ? 'Purged' : 'Soft-deleted'} ${okCount} member(s)`);
                     renderAdminMembersTable();
                     renderOverview();

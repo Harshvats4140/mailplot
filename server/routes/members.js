@@ -86,14 +86,21 @@ async function changeLegacy(id, method, payload) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(id)}`, {
     method,
     headers: serviceHeaders({
-      'Content-Type': 'application/json',
+      ...(payload ? { 'Content-Type': 'application/json' } : {}),
       Prefer: 'return=representation'
     }),
     body: payload ? JSON.stringify(payload) : undefined
   });
-  if (!response.ok) throw new Error('Could not save legacy member.');
-  const [row] = await response.json();
-  if (!row) throw new Error('Missing member.');
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.error(`Supabase ${method} /users failed (${response.status}):`, detail.slice(0, 300));
+    throw new Error(`Database ${method} failed (HTTP ${response.status}).`);
+  }
+  if (response.status === 204) return { id };
+  const text = await response.text();
+  if (!text) return { id };
+  const [row] = JSON.parse(text);
+  if (!row) throw new Error('Member not found in database.');
   return publicMember(row);
 }
 
