@@ -49,7 +49,7 @@ const DEFAULT_SMTP_HOSTS = new Set([
   'email-smtp.us-east-1.amazonaws.com'
 ]);
 
-const FRONTEND_HTML = /^(?:admin|broadcast|composer|dashboard|guide|index|login|members|plans|profile|register|sample-email|setting|stats|template|unsubscribe)\.html$/;
+const FRONTEND_HTML = /^(?:admin|broadcast|composer|dashboard|guide|index|login|members|plans|privacy|profile|register|sample-email|setting|stats|template|terms|unsubscribe)\.html$/;
 
 function normalizeBaseUrl(raw) {
   const val = String(raw || '').trim().replace(/\/+$/, '');
