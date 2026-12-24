@@ -1,7 +1,48 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
-const { serviceHeaders, getSupabaseHeaders, isAdminUser } = require('../middleware/auth');
+const { serviceHeaders, isAdminUser, fetchAuthOwnerDirectory } = require('../middleware/auth');
+
+const GENERIC_CAMPAIGN_NAMES = new Set(['', 'default campaign', 'untitled campaign', 'new email draft']);
+
+function isGenericCampaignName(name) {
+  return GENERIC_CAMPAIGN_NAMES.has(String(name || '').trim().toLowerCase());
+}
+
+function cleanCampaignLabel(raw, maxLen = 80) {
+  const cleaned = String(raw || '')
+    .replace(/\{\{[^}]+\}\}/g, '')
+    .replace(/[|•·—–-]+\s*$/, '')
+    .replace(/^\s*[|•·—–-]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned.length > maxLen ? cleaned.slice(0, maxLen - 1).trimEnd() + '…' : cleaned;
+}
+
+function deriveCampaignName(name, subject, title, fallbackName = '') {
+  if (!isGenericCampaignName(name)) return String(name).trim().slice(0, 120);
+  const fromSubject = cleanCampaignLabel(subject);
+  if (fromSubject) return fromSubject;
+  const fromTitle = cleanCampaignLabel(title);
+  if (fromTitle) return fromTitle;
+  if (!isGenericCampaignName(fallbackName)) return String(fallbackName).trim().slice(0, 120);
+  return 'Untitled Campaign';
+}
+
+function enrichCampaign(c, byId = {}, currentUser = null) {
+  const copy = { ...c };
+  if (copy.smtp_pass) copy.smtp_pass = '••••••••';
+  const owner = copy.user_id && byId[copy.user_id] ? byId[copy.user_id] : null;
+  const isSelf = currentUser && copy.user_id === currentUser.id;
+  const selfName = isSelf
+    ? String(currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email.split('@')[0] || '').trim()
+    : '';
+  copy.created_by_email = owner?.email || (isSelf ? currentUser.email : '') || copy.created_by_email || '';
+  copy.created_by_name = owner?.name || selfName || copy.created_by_name || (copy.created_by_email ? copy.created_by_email.split('@')[0] : 'Unknown');
+  copy.name = deriveCampaignName(copy.name, copy.subject, copy.title);
+  return copy;
+}
 
 function createCampaignsRouter(store, requireAuth) {
   const router = express.Router();
@@ -11,9 +52,10 @@ function createCampaignsRouter(store, requireAuth) {
       const userId = req.user.id;
       const isAdmin = isAdminUser(req);
       const getAll = req.query.all === 'true' && isAdmin;
+      const dir = isAdmin ? await fetchAuthOwnerDirectory() : { byId: {} };
+
       if (LOCAL_CAMPAIGNS) {
-        const data = store.campaigns(getAll ? null : userId);
-        for (const c of data) if (c.smtp_pass) c.smtp_pass = '••••••••';
+        const data = store.campaigns(getAll ? null : userId).map(c => enrichCampaign(c, dir.byId, req.user));
         return res.json({ success: true, data });
       }
 
@@ -27,12 +69,8 @@ function createCampaignsRouter(store, requireAuth) {
         console.error(`Supabase REST campaigns error response: ${errorText}`);
         throw new Error(`Supabase REST error: ${response.status} ${response.statusText}`);
       }
-      const data = await response.json();
-      if (Array.isArray(data)) {
-        data.forEach(c => {
-          if (c.smtp_pass) c.smtp_pass = '••••••••';
-        });
-      }
+      const raw = await response.json();
+      const data = Array.isArray(raw) ? raw.map(c => enrichCampaign(c, dir.byId, req.user)) : [];
 
       res.json({ success: true, data });
     } catch (err) {
@@ -57,7 +95,7 @@ function createCampaignsRouter(store, requireAuth) {
         existingCamps = store.campaigns(userId);
       } else {
         try {
-          const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,smtp_pass`, {
+          const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,name,smtp_pass`, {
             headers: serviceHeaders()
           });
           if (!getRes.ok) throw new Error('Unavailable');
@@ -87,10 +125,12 @@ function createCampaignsRouter(store, requireAuth) {
           passVal = passVal === '••••••••' ? '' : passVal || '';
         }
 
+        const smartName = deriveCampaignName(c.name, c.subject, c.title, existing?.name || '');
+
         return {
           id,
           user_id: userId,
-          name: c.name || 'Untitled Campaign',
+          name: smartName,
           subject: c.subject || '',
           title: c.title || '',
           greeting: c.greeting || '',
@@ -143,7 +183,7 @@ function createCampaignsRouter(store, requireAuth) {
           c.created_at = existingCamps.find(old => old.id === c.id)?.created_at || c.updated_at;
           store.write(userId, 'campaign', c, c.id);
         }
-        return res.json({ success: true, count: payload.length });
+        return res.json({ success: true, count: payload.length, ids: payload.map(c => c.id), names: payload.map(c => c.name) });
       }
 
       const dedupedPayload = [...new Map(payload.map(item => [item.id, item])).values()];
@@ -165,7 +205,7 @@ function createCampaignsRouter(store, requireAuth) {
         });
       }
 
-      res.json({ success: true, count: dedupedPayload.length, ids: dedupedPayload.map(c => c.id) });
+      res.json({ success: true, count: dedupedPayload.length, ids: dedupedPayload.map(c => c.id), names: dedupedPayload.map(c => c.name) });
     } catch (err) {
       console.error('Error saving campaign:', err.message);
       res.status(500).json({ success: false, error: 'Unable to save campaign.' });
@@ -203,4 +243,4 @@ function createCampaignsRouter(store, requireAuth) {
   return router;
 }
 
-module.exports = { createCampaignsRouter };
+module.exports = { createCampaignsRouter, deriveCampaignName, isGenericCampaignName };

@@ -86,6 +86,9 @@ function initMembers() {
   document.getElementById('members-table-body').addEventListener('change', e => {
     if (e.target.classList.contains('row-cb')) updateSelectedCount();
   });
+
+  // Bulk delete selected members
+  document.getElementById('btn-delete-selected')?.addEventListener('click', bulkDeleteSelectedMembers);
   
   // Clear all
   document.getElementById('btn-clear-all-members')?.addEventListener('click', () => {
@@ -223,19 +226,91 @@ function updateMemberCounts() {
 }
 
 function updateSelectedCount() {
+  const showDeleted = document.getElementById('filter-deleted')?.checked || false;
   const rows = Array.from(document.querySelectorAll('.row-cb'));
   for (const cb of rows) {
-    if (cb.checked) STATE.selectedIds.add(cb.dataset.id);
-    else STATE.selectedIds.delete(cb.dataset.id);
+    if (cb.checked) STATE.selectedIds.add(String(cb.dataset.id));
+    else STATE.selectedIds.delete(String(cb.dataset.id));
   }
-  const activeIds = new Set(STATE.members.filter(m=>!m.is_deleted).map(m=>m.id));
-  STATE.selectedIds = new Set([...STATE.selectedIds].filter(id=>activeIds.has(id)));
+  const eligibleIds = new Set(
+    STATE.members
+      .filter(m => (showDeleted ? !!m.is_deleted : !m.is_deleted))
+      .map(m => String(m.id))
+  );
+  STATE.selectedIds = new Set([...STATE.selectedIds].map(String).filter(id => eligibleIds.has(id)));
   saveSelectedIds();
   const all = document.getElementById('select-all-cb');
-  all.checked = rows.length>0 && rows.every(cb=>cb.checked);
-  all.indeterminate = !all.checked && rows.some(cb=>cb.checked);
+  all.checked = rows.length > 0 && rows.every(cb => cb.checked);
+  all.indeterminate = !all.checked && rows.some(cb => cb.checked);
+  const count = STATE.selectedIds.size;
   const label = document.getElementById('selected-label');
-  label.textContent = STATE.selectedIds.size ? STATE.selectedIds.size+' selected' : '';
+  if (label) label.textContent = count ? `${count.toLocaleString()} selected` : '';
+  const delBtn = document.getElementById('btn-delete-selected');
+  if (delBtn) {
+    if (count > 0) {
+      const hardMode = showDeleted && isCurrentUserAdmin();
+      delBtn.style.display = 'inline-flex';
+      delBtn.innerHTML = hardMode
+        ? `<i class="fa-solid fa-trash-can"></i> Delete Permanently (${count.toLocaleString()})`
+        : `<i class="fa-solid fa-trash"></i> Delete Selected (${count.toLocaleString()})`;
+    } else {
+      delBtn.style.display = 'none';
+    }
+  }
+}
+
+async function bulkDeleteSelectedMembers() {
+  const showDeleted = document.getElementById('filter-deleted')?.checked || false;
+  const hardMode = showDeleted && isCurrentUserAdmin();
+  const ids = [...STATE.selectedIds].map(String).filter(Boolean);
+  if (!ids.length) return;
+  const msg = hardMode
+    ? `Permanently delete ${ids.length.toLocaleString()} selected member(s)? This cannot be undone.`
+    : `Delete ${ids.length.toLocaleString()} selected member(s)?`;
+  if (!confirm(msg)) return;
+
+  const delBtn = document.getElementById('btn-delete-selected');
+  if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting…'; }
+
+  try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    const res = await fetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ids, hard: hardMode })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      showToast(data.error || 'Failed to delete selected members.', 'err');
+      return;
+    }
+    const idSet = new Set(ids);
+    if (hardMode) {
+      STATE.members = STATE.members.filter(m => !idSet.has(String(m.id)));
+    } else {
+      for (const m of STATE.members) {
+        if (idSet.has(String(m.id))) m.is_deleted = true;
+      }
+    }
+    if (STATE.previewMemberId && idSet.has(String(STATE.previewMemberId))) {
+      STATE.previewMemberId = null;
+    }
+    STATE.selectedIds.clear();
+    saveSelectedIds();
+    if (typeof window.safeSaveMembersCache === 'function') {
+      window.safeSaveMembersCache(STATE.members);
+    } else {
+      try { localStorage.setItem('mf_members', JSON.stringify(STATE.members)); } catch {}
+    }
+    refreshAll();
+    showToast(`${hardMode ? 'Permanently deleted' : 'Deleted'} ${(data.deleted ?? ids.length).toLocaleString()} member(s)`);
+  } catch (err) {
+    console.error('Bulk delete failed:', err);
+    showToast(err.message || 'Network error while deleting members.', 'err');
+  } finally {
+    if (delBtn) delBtn.disabled = false;
+    updateSelectedCount();
+  }
 }
 
 STATE.sortCol = 'name';
@@ -305,13 +380,14 @@ function renderMemberTable(filter = '', group = 'all') {
       </tr>`;
     }
     document.getElementById("select-all-cb").checked = false;
+    updateSelectedCount();
     return;
   }
   body.innerHTML = list.map(m => {
     const isUnsubscribed = m.custom && m.custom.unsubscribed === true;
     return `
     <tr>
-      <td><input type="checkbox" aria-label="Select member" class="row-cb" data-id="${m.id}"></td>
+      <td><input type="checkbox" aria-label="Select member" class="row-cb" data-id="${esc(String(m.id))}"></td>
       <td><div class="td-avatar">
         <div class="member-avatar" style="background:${avatarColor(m.name)};width:28px;height:28px;font-size:0.68rem">${initials(m.name)}</div>
         <span>${esc(m.name)}</span>
@@ -337,7 +413,7 @@ function renderMemberTable(filter = '', group = 'all') {
       </div></td>
     </tr>`;
   }).join('');
-  for (const cb of body.querySelectorAll('.row-cb')) cb.checked = STATE.selectedIds.has(cb.dataset.id);
+  for (const cb of body.querySelectorAll('.row-cb')) cb.checked = STATE.selectedIds.has(String(cb.dataset.id));
   updateSelectedCount();
 }
 
@@ -484,14 +560,20 @@ async function saveMember() {
   if (!name || !email) { showToast('Name and Email are required', 'warn'); return; }
   if (!isValidEmail(email)) { showToast('Invalid email address format', 'warn'); return; }
 
-  const existingMember = editId ? STATE.members.find(m => m.id === editId) : null;
-  const createdBy = (existingMember && existingMember.custom && existingMember.custom.created_by) || (window.getCurrentUserEmail ? window.getCurrentUserEmail() : '') || 'unknown';
+  const existingMember = editId ? STATE.members.find(m => String(m.id) === String(editId)) : null;
+  const createdBy = (existingMember && existingMember.custom && existingMember.custom.created_by && existingMember.custom.created_by.toLowerCase() !== 'unknown')
+    ? existingMember.custom.created_by
+    : (window.getCurrentUserEmail ? window.getCurrentUserEmail().toLowerCase() : '');
+  const createdByName = (existingMember && existingMember.custom && existingMember.custom.created_by_name)
+    ? existingMember.custom.created_by_name
+    : (window.getCurrentUserName ? window.getCurrentUserName() : '');
   
   const custom = {};
   if (existingMember && existingMember.custom && existingMember.custom.unsubscribed) {
     custom.unsubscribed = true;
   }
-  custom.created_by = createdBy;
+  if (createdBy) custom.created_by = createdBy;
+  if (createdByName) custom.created_by_name = createdByName;
   if (cKey) {
     custom[cKey] = cVal;
   }
@@ -543,8 +625,12 @@ async function saveMember() {
   }
 
   clearMemberForm();
-  localStorage.setItem('mf_members', JSON.stringify(STATE.members));
-  localStorage.setItem('mf_groups', JSON.stringify(STATE.groups));
+  if (typeof window.safeSaveMembersCache === 'function') {
+    window.safeSaveMembersCache(STATE.members);
+  } else {
+    try { localStorage.setItem('mf_members', JSON.stringify(STATE.members)); } catch {}
+  }
+  try { localStorage.setItem('mf_groups', JSON.stringify(STATE.groups)); } catch {}
   refreshAll();
 }
 

@@ -111,6 +111,45 @@ async function lookupAuditProfile(user) {
   return { userName, userRole };
 }
 
+const OWNER_CACHE_TTL_MS = 5 * 60 * 1000;
+let _authDirCache = { byEmail: {}, byId: {}, expiresAt: 0 };
+
+async function fetchAuthOwnerDirectory() {
+  if (_authDirCache.expiresAt > Date.now()) {
+    return { byEmail: _authDirCache.byEmail, byId: _authDirCache.byId };
+  }
+  const byEmail = {};
+  const byId = {};
+  try {
+    let page = 1;
+    while (page <= 10) {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`, {
+        headers: serviceHeaders()
+      });
+      if (!res.ok) break;
+      const body = await res.json();
+      const users = Array.isArray(body?.users) ? body.users : [];
+      for (const u of users) {
+        const email = String(u?.email || '').trim().toLowerCase();
+        const id = String(u?.id || '').trim();
+        const name = String(
+          u?.user_metadata?.full_name ||
+          u?.user_metadata?.name ||
+          (email ? email.split('@')[0] : '')
+        ).trim();
+        if (email && name) byEmail[email] = name;
+        if (id) byId[id] = { email, name: name || email || 'Unknown' };
+      }
+      if (users.length < 200) break;
+      page++;
+    }
+  } catch (err) {
+    console.warn('Could not load Supabase auth owner directory:', err.message);
+  }
+  _authDirCache = { byEmail, byId, expiresAt: Date.now() + OWNER_CACHE_TTL_MS };
+  return { byEmail, byId };
+}
+
 async function insertAuditLog(req, actionType, details) {
   try {
     const user = req.user;
@@ -145,5 +184,6 @@ module.exports = {
   isAdminEmail,
   isAdminUser,
   lookupAuditProfile,
+  fetchAuthOwnerDirectory,
   insertAuditLog
 };

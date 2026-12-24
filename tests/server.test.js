@@ -17,6 +17,19 @@ const { resolvePublicBaseUrl, normalizeBaseUrl, isLocalUrl } = require('../serve
 const { stripMarkdownFences, sanitizeGeneratedHtml } = require('../server/routes/ai');
 const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
 const { attachAdminStore, isAdminEmail, isProtectedAdminEmail } = require('../server/middleware/auth');
+const { deriveCampaignName, isGenericCampaignName } = require('../server/routes/campaigns');
+
+test('campaigns: deriveCampaignName replaces generic defaults using subject or title', () => {
+  assert.equal(isGenericCampaignName('Default Campaign'), true);
+  assert.equal(isGenericCampaignName('Untitled Campaign'), true);
+  assert.equal(isGenericCampaignName('Hackathon Invite'), false);
+
+  assert.equal(deriveCampaignName('Default Campaign', 'Welcome {{Name}} | Ascent Circle', 'Ignored Title'), 'Welcome | Ascent Circle');
+  assert.equal(deriveCampaignName('', '', 'Annual Tech Fest 2026'), 'Annual Tech Fest 2026');
+  assert.equal(deriveCampaignName('Default Campaign', '', '', 'Custom Saved Name'), 'Custom Saved Name');
+  assert.equal(deriveCampaignName('My Custom Campaign', 'Different Subject', 'Title'), 'My Custom Campaign');
+  assert.equal(deriveCampaignName('', '', ''), 'Untitled Campaign');
+});
 
 test('auth: dynamic admin emails work alongside protected ADMIN_EMAILS', () => {
   const store = openStore(':memory:');

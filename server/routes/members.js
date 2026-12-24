@@ -4,39 +4,9 @@ const {
   serviceHeaders,
   isAdminUser,
   isAdminEmail,
+  fetchAuthOwnerDirectory,
   insertAuditLog
 } = require('../middleware/auth');
-
-const OWNER_CACHE_TTL_MS = 5 * 60 * 1000;
-let _ownerNameCache = { map: {}, expiresAt: 0 };
-
-async function fetchAuthOwnerNames() {
-  if (_ownerNameCache.expiresAt > Date.now()) return _ownerNameCache.map;
-  const map = {};
-  try {
-    let page = 1;
-    while (page <= 10) {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`, {
-        headers: serviceHeaders()
-      });
-      if (!res.ok) break;
-      const body = await res.json();
-      const users = Array.isArray(body?.users) ? body.users : [];
-      for (const u of users) {
-        const email = String(u?.email || '').trim().toLowerCase();
-        if (!email) continue;
-        const name = String(u.user_metadata?.full_name || u.user_metadata?.name || '').trim();
-        if (name) map[email] = name;
-      }
-      if (users.length < 200) break;
-      page++;
-    }
-  } catch (err) {
-    console.warn('Could not load Supabase owner display names:', err.message);
-  }
-  _ownerNameCache = { map, expiresAt: Date.now() + OWNER_CACHE_TTL_MS };
-  return map;
-}
 
 function publicMember(row, ownerNames = {}) {
   const custom = { ...row.custom };
@@ -123,7 +93,7 @@ function createMembersRouter(store, requireAuth) {
     }
     try {
       const admin = isAdminUser(req);
-      const ownerNames = admin ? await fetchAuthOwnerNames() : {};
+      const ownerNames = admin ? (await fetchAuthOwnerDirectory()).byEmail : {};
       const contacts = store.contacts(req.user, admin).map(row => publicMember(row, ownerNames));
       let legacy = [];
       let warning;

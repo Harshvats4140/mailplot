@@ -242,6 +242,15 @@ const STATE = {
   codeEdited: false,
 };
 
+function safeSaveMembersCache(members) {
+  try {
+    localStorage.setItem('mf_members', JSON.stringify(members));
+  } catch (e) {
+    console.warn('Skipped localStorage member cache (quota limit):', e.message);
+  }
+}
+window.safeSaveMembersCache = safeSaveMembersCache;
+
 // ── PERSISTENCE ────────────────────────────────────────────
 function save() {
   updateMemberBadge();
@@ -250,12 +259,12 @@ function save() {
     const oldM = localStorage.getItem('mf_members');
     if (oldM) {
       const oldMembers = JSON.parse(oldM);
-      const newIds = new Set(STATE.members.map(m => m.id));
+      const newIds = new Set(STATE.members.map(m => String(m.id)));
       const deletedIds = JSON.parse(localStorage.getItem('mf_deleted_ids') || '[]');
       const deletedSet = new Set(deletedIds);
       
       oldMembers.forEach(m => {
-        if (m.id && !newIds.has(m.id)) {
+        if (m.id && !newIds.has(String(m.id))) {
           deletedSet.add(m.id);
         }
       });
@@ -270,13 +279,17 @@ function save() {
       localStorage.setItem('mf_deleted_ids', JSON.stringify(Array.from(deletedSet)));
     }
   } catch (e) {
-    console.error("Error tracking deleted members: ", e);
+    console.warn("Error tracking deleted members: ", e);
   }
 
-  // 2. Save current state to local storage cache
-  localStorage.setItem('mf_members', JSON.stringify(STATE.members));
-  localStorage.setItem('mf_groups', JSON.stringify(STATE.groups));
-  localStorage.setItem('mf_last_modified', Date.now().toString());
+  // 2. Save current state to local storage cache (safe for 2,800+ contacts)
+  safeSaveMembersCache(STATE.members);
+  try {
+    localStorage.setItem('mf_groups', JSON.stringify(STATE.groups));
+    localStorage.setItem('mf_last_modified', Date.now().toString());
+  } catch (e) {
+    console.warn('Skipped localStorage metadata cache:', e.message);
+  }
 
   // 3. Asynchronously sync to remote database
   syncWithDatabase();
@@ -372,7 +385,7 @@ async function syncWithDatabase() {
         }
         return m;
       });
-      localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+      safeSaveMembersCache(STATE.members);
       if (typeof window.refreshAll === 'function') window.refreshAll();
     }
   } catch (e) {
@@ -427,8 +440,8 @@ async function fetchMembersFromSupabase() {
       if (!groups.includes('General')) groups.unshift('General');
       STATE.groups = groups;
 
-      localStorage.setItem('mf_members', JSON.stringify(STATE.members));
-      localStorage.setItem('mf_groups', JSON.stringify(STATE.groups));
+      safeSaveMembersCache(STATE.members);
+      try { localStorage.setItem('mf_groups', JSON.stringify(STATE.groups)); } catch {}
 
       updateMemberBadge();
       if (typeof refreshComposerMembers === 'function') refreshComposerMembers();
@@ -838,6 +851,30 @@ function saveCampaignsToLocalStorage() {
 // Guard flag to prevent circular: initActiveCampaign → loadComposer → load → loadCampaignsFromLocalStorage → initActiveCampaign
 let _initActiveCampaignRunning = false;
 
+const _GENERIC_CAMPAIGN_NAMES = new Set(['', 'default campaign', 'untitled campaign', 'new email draft']);
+function isGenericCampaignName(name) {
+  return _GENERIC_CAMPAIGN_NAMES.has(String(name || '').trim().toLowerCase());
+}
+function cleanCampaignLabel(raw, maxLen = 80) {
+  const cleaned = String(raw || '')
+    .replace(/\{\{[^}]+\}\}/g, '')
+    .replace(/[|•·—–-]+\s*$/, '')
+    .replace(/^\s*[|•·—–-]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned.length > maxLen ? cleaned.slice(0, maxLen - 1).trimEnd() + '…' : cleaned;
+}
+function deriveCampaignName(metaOrCamp = {}, fallback = 'New Email Draft') {
+  const subject = cleanCampaignLabel(metaOrCamp.subject);
+  if (subject) return subject;
+  const title = cleanCampaignLabel(metaOrCamp.title);
+  if (title) return title;
+  return fallback;
+}
+window.deriveCampaignName = deriveCampaignName;
+window.isGenericCampaignName = isGenericCampaignName;
+
 function initActiveCampaign(remoteLoaded = false) {
   if (_initActiveCampaignRunning) return; // prevent re-entrant call
   _initActiveCampaignRunning = true;
@@ -853,7 +890,7 @@ function initActiveCampaign(remoteLoaded = false) {
       const defaultMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
       active = {
         id: 'camp_default',
-        name: 'Default Campaign',
+        name: deriveCampaignName(defaultMeta, 'New Email Draft'),
         status: 'draft',
         progress_index: 0,
         total_members: 0,
@@ -965,6 +1002,16 @@ async function saveCampaignRemote(campaign) {
       showToast('Campaign saved locally. Server sync failed.', 'err');
       return false;
     }
+    const result = await response.json().catch(() => ({}));
+    if (Array.isArray(result?.ids) && result.ids[0] && result.ids[0] !== campaign.id) {
+      campaign.id = result.ids[0];
+      if (STATE.activeCampaign === campaign) localStorage.setItem('mf_active_campaign_id', campaign.id);
+    }
+    if (Array.isArray(result?.names) && result.names[0] && result.names[0] !== campaign.name) {
+      campaign.name = result.names[0];
+      saveCampaignsToLocalStorage();
+      updateTopbarCampaignSelect();
+    }
     return true;
   } catch (e) {
     showToast('Campaign sync failed. Check the connection.', 'err');
@@ -1052,6 +1099,13 @@ function mapMetaToCampaign(meta, campaign) {
   campaign.smtp_batch_pause = meta.smtpBatchPause || '10';
   campaign.audience_filter = meta.audienceFilter || 'all';
   campaign.audience_group = meta.audienceGroup || '';
+  if (isGenericCampaignName(campaign.name)) {
+    const derived = deriveCampaignName(meta, '');
+    if (derived) {
+      campaign.name = derived;
+      if (typeof updateTopbarCampaignSelect === 'function') updateTopbarCampaignSelect();
+    }
+  }
   return campaign;
 }
 
@@ -1069,7 +1123,7 @@ function injectCampaignModal() {
       </div>
       <div class="modal-body" style="padding:1.5rem;max-height:400px;overflow-y:auto;">
         <div style="display:flex;gap:0.5rem;margin-bottom:1.25rem;">
-          <input type="text" id="new-campaign-name" placeholder="Enter new campaign name..." class="form-control" style="flex:1;padding:0.5rem;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);">
+          <input type="text" id="new-campaign-name" placeholder="Campaign name (e.g. Tech Meetup Invite)..." class="form-control" style="flex:1;padding:0.5rem;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);">
           <button class="btn btn-gradient" id="btn-create-campaign" style="padding:0.5rem 1rem;display:flex;align-items:center;gap:0.4rem;background:var(--accent);border:none;color:#fff;border-radius:6px;cursor:pointer;"><i class="fa-solid fa-plus"></i> Create</button>
         </div>
         <div id="campaigns-list-container" style="display:flex;flex-direction:column;gap:0.75rem;">
@@ -1090,10 +1144,12 @@ function injectCampaignModal() {
 
   document.getElementById('btn-create-campaign').addEventListener('click', async () => {
     const input = document.getElementById('new-campaign-name');
-    const name = input.value.trim();
+    let name = input.value.trim();
     if (!name) {
-      alert('Please enter a campaign name.');
-      return;
+      const suggested = deriveCampaignName(STATE.activeCampaign || {}, '');
+      const entered = prompt('Enter a name for this campaign:', suggested);
+      if (!entered || !entered.trim()) return;
+      name = entered.trim();
     }
     
     const newCamp = {

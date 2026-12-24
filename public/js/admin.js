@@ -332,7 +332,7 @@
 
         async function renderCampaignsTable() {
             const body = document.getElementById('campaigns-table-body');
-            body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text2)">Loading campaigns...</td></tr>`;
+            body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text2)">Loading campaigns...</td></tr>`;
             
             try {
                 const headers = await getAuthHeaders();
@@ -342,12 +342,17 @@
                 const campaigns = result.data || [];
                 
                 if (!campaigns.length) {
-                    body.innerHTML = `<tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-inbox"></i><p>No campaigns recorded yet.</p></div></td></tr>`;
+                    body.innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="fa-solid fa-inbox"></i><p>No campaigns recorded yet.</p></div></td></tr>`;
                     return;
                 }
                 
                 body.innerHTML = campaigns.map(c => {
                     const aud = c.audience_filter === 'group' ? `Group: ${c.audience_group}` : (c.audience_filter === 'selected' ? 'Selected Members' : 'All Members');
+                    const displayName = (window.isGenericCampaignName && window.isGenericCampaignName(c.name))
+                        ? (window.deriveCampaignName ? window.deriveCampaignName(c, c.name || 'Untitled Campaign') : (c.subject || c.title || 'Untitled Campaign'))
+                        : (c.name || c.subject || 'Untitled Campaign');
+                    const creatorName = c.created_by_name || (c.created_by_email ? c.created_by_email.split('@')[0] : 'Unknown');
+                    const creatorEmail = c.created_by_email || '';
                     
                     let statusBadge = '<span class="badge badge-gray">Draft</span>';
                     if (c.status === 'completed') statusBadge = '<span class="badge badge-green">Completed</span>';
@@ -358,8 +363,12 @@
                     
                     return `<tr>
                         <td>
-                            <strong>${esc(c.name)}</strong>
-                            ${c.subject ? `<div style="font-size:0.75rem;color:var(--text2);margin-top:2px;">${esc(c.subject)}</div>` : ''}
+                            <strong>${esc(displayName)}</strong>
+                            ${c.subject && c.subject !== displayName ? `<div style="font-size:0.75rem;color:var(--text2);margin-top:2px;">${esc(c.subject)}</div>` : ''}
+                        </td>
+                        <td>
+                            <div style="font-weight:600;font-size:0.8rem">${esc(creatorName)}</div>
+                            ${creatorEmail ? `<div style="font-size:0.72rem;color:var(--text2)">${esc(creatorEmail)}</div>` : ''}
                         </td>
                         <td>${esc(aud)}</td>
                         <td>${(c.sent_count || 0) + (c.failed_count || 0)}</td>
@@ -376,7 +385,7 @@
                 }).join('');
             } catch (e) {
                 console.error(e);
-                body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--red2)">Failed to load campaign records.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--red2)">Failed to load campaign records.</td></tr>`;
             }
         }
 
@@ -388,10 +397,12 @@
                 const result = await response.json();
                 const campaigns = result.data || [];
                 if (!campaigns.length) { showToast('No campaigns to export', 'warn'); return; }
-                const rows = [['name', 'subject', 'audience', 'sent', 'failed', 'status', 'date'],
+                const rows = [['name', 'subject', 'created_by_name', 'created_by_email', 'audience', 'sent', 'failed', 'status', 'date'],
                 ...campaigns.map(c => [
                     c.name || '',
                     c.subject || '',
+                    c.created_by_name || '',
+                    c.created_by_email || '',
                     c.audience_filter === 'group' ? `Group: ${c.audience_group}` : (c.audience_filter === 'selected' ? 'Selected' : 'All'),
                     c.sent_count || 0,
                     c.failed_count || 0,
