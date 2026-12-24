@@ -155,11 +155,135 @@ function sendMailercloudREST(apiKey, payload) {
   });
 }
 
+function detectHttpApiProvider(passVal) {
+  const key = String(passVal || '').trim();
+  if (key.startsWith('uFUEB-')) return 'mailercloud';
+  if (key.startsWith('xkeysib-')) return 'brevo';
+  if (key.startsWith('re_')) return 'resend';
+  if (key.startsWith('SG.')) return 'sendgrid';
+  return null;
+}
+
+function formatSmtpError(err) {
+  const msg = String(err?.message || 'SMTP send failed.');
+  const isTimeout = err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKET' || /connection timeout|greeting never received|timed out/i.test(msg);
+  if (isTimeout) {
+    return `${msg} — Note: Render Free web services block outbound SMTP ports 25, 465, and 587. Use a free HTTPS API key (Brevo "xkeysib-…", Resend "re_…", SendGrid "SG.…", or Mailercloud) in SMTP Password to send over port 443, or run on a paid/self-hosted server.`;
+  }
+  return msg;
+}
+
+function postJsonHttps({ hostname, path, headers, payload, providerName, timeoutMs = 15000 }) {
+  return new Promise((resolve, reject) => {
+    const dataString = JSON.stringify(payload);
+    const req = https.request({
+      hostname,
+      port: 443,
+      path,
+      method: 'POST',
+      timeout: timeoutMs,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(dataString),
+        ...headers
+      }
+    }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        let parsed = {};
+        try { parsed = body ? JSON.parse(body) : {}; } catch { /* leave empty */ }
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(parsed);
+        } else {
+          const errDetail = parsed.message || parsed.errors || parsed.error || body.slice(0, 200) || `HTTP ${res.statusCode}`;
+          reject(new Error(`${providerName} API Error (${res.statusCode}): ${typeof errDetail === 'string' ? errDetail : JSON.stringify(errDetail)}`));
+        }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error(`${providerName} API request timed out.`)));
+    req.on('error', reject);
+    req.write(dataString);
+    req.end();
+  });
+}
+
+function sendBrevoREST(apiKey, { fromName, fromEmail, to, subject, html, unsubscribeUrl }) {
+  const payload = {
+    sender: { name: fromName || 'MailPilot Studio', email: fromEmail },
+    to: [{ email: to }],
+    subject,
+    htmlContent: html,
+    ...(unsubscribeUrl ? {
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+      }
+    } : {})
+  };
+  return postJsonHttps({
+    hostname: 'api.brevo.com',
+    path: '/v3/smtp/email',
+    headers: { 'api-key': apiKey, Accept: 'application/json' },
+    payload,
+    providerName: 'Brevo'
+  });
+}
+
+function sendResendREST(apiKey, { fromName, fromEmail, to, subject, html, unsubscribeUrl }) {
+  const payload = {
+    from: fromName ? `${fromName} <${fromEmail}>` : fromEmail,
+    to: [to],
+    subject,
+    html,
+    ...(unsubscribeUrl ? {
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+      }
+    } : {})
+  };
+  return postJsonHttps({
+    hostname: 'api.resend.com',
+    path: '/emails',
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+    payload,
+    providerName: 'Resend'
+  });
+}
+
+function sendSendGridREST(apiKey, { fromName, fromEmail, to, subject, html, unsubscribeUrl }) {
+  const payload = {
+    personalizations: [{ to: [{ email: to }] }],
+    from: { email: fromEmail, ...(fromName ? { name: fromName } : {}) },
+    subject,
+    content: [{ type: 'text/html', value: html }],
+    ...(unsubscribeUrl ? {
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+      }
+    } : {})
+  };
+  return postJsonHttps({
+    hostname: 'api.sendgrid.com',
+    path: '/v3/mail/send',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    payload,
+    providerName: 'SendGrid'
+  });
+}
+
 module.exports = {
   isPrivateAddress,
   validateSmtpHost,
   getPooledTransporter,
   createVerifyTransporter,
   closeTransporters,
-  sendMailercloudREST
+  detectHttpApiProvider,
+  formatSmtpError,
+  sendMailercloudREST,
+  sendBrevoREST,
+  sendResendREST,
+  sendSendGridREST
 };

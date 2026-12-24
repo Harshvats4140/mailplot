@@ -300,7 +300,7 @@
       </div>
       <div class="mp-setup-bar-actions">
         ${step.helpUrl ? `<a href="${step.helpUrl}" class="btn btn-outline btn-sm">${step.helpLabel}</a>` : ''}
-        ${nextStep ? `<button type="button" class="btn btn-primary btn-sm" id="mp-bar-next">Next: ${nextStep.short} →</button>` : ''}
+        ${nextStep ? `<button type="button" class="btn btn-primary btn-sm" id="mp-bar-next">${nextStep.num < step.num ? `← Step ${nextStep.num}: ${nextStep.short}` : `Next: ${nextStep.short} →`}</button>` : ''}
         <button type="button" class="mp-setup-bar-close" id="mp-bar-dismiss" title="Hide setup bar" aria-label="Hide setup bar">✕</button>
       </div>
     `;
@@ -308,9 +308,11 @@
     topbar.insertAdjacentElement('afterend', bar);
 
     bar.querySelector('#mp-bar-next')?.addEventListener('click', () => {
-      const map = loadDoneMap();
-      map[step.id] = true;
-      saveDoneMap(map);
+      if (nextStep.num > step.num) {
+        const map = loadDoneMap();
+        map[step.id] = true;
+        saveDoneMap(map);
+      }
       location.href = nextStep.page;
     });
     bar.querySelector('#mp-bar-dismiss')?.addEventListener('click', () => {

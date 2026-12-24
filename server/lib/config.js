@@ -44,6 +44,8 @@ const DEFAULT_SMTP_HOSTS = new Set([
   'smtp.sendgrid.net',
   'smtp.mailgun.org',
   'smtp.mailercloud.com',
+  'smtp-relay.brevo.com',
+  'smtp.resend.com',
   'email-smtp.us-east-1.amazonaws.com'
 ]);
 

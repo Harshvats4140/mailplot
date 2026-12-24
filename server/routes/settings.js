@@ -1,7 +1,7 @@
 const express = require('express');
 const { SUPABASE_URL } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
-const { validateSmtpHost, createVerifyTransporter } = require('../lib/smtp');
+const { validateSmtpHost, createVerifyTransporter, detectHttpApiProvider, formatSmtpError } = require('../lib/smtp');
 const { serviceHeaders } = require('../middleware/auth');
 
 function publicSettings(settings) {
@@ -70,6 +70,15 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       if (!host || !user || !decryptedPass) {
         return res.status(400).json({ success: false, error: 'Missing SMTP credentials' });
       }
+      const apiProvider = detectHttpApiProvider(decryptedPass);
+      if (apiProvider) {
+        return res.json({
+          success: true,
+          mode: 'https-api',
+          provider: apiProvider,
+          message: `Detected ${apiProvider} HTTPS API key (port 443 — bypasses SMTP port blocks).`
+        });
+      }
       await validateSmtpHost(host);
 
       transporter = createVerifyTransporter({ host, port, secure, user, pass: decryptedPass });
@@ -78,7 +87,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
     } catch (err) {
       console.error('SMTP test failed:', err.message);
       const isValidation = /SMTP host|Missing SMTP/.test(err.message);
-      res.status(isValidation ? 400 : 500).json({ success: false, error: err.message });
+      res.status(isValidation ? 400 : 500).json({ success: false, error: isValidation ? err.message : formatSmtpError(err) });
     } finally {
       if (transporter) {
         try { transporter.close(); } catch { /* ignore */ }

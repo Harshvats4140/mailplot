@@ -1,7 +1,16 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
 const { decrypt, createPreferenceToken } = require('../lib/crypto');
-const { validateSmtpHost, getPooledTransporter, sendMailercloudREST } = require('../lib/smtp');
+const {
+  validateSmtpHost,
+  getPooledTransporter,
+  detectHttpApiProvider,
+  formatSmtpError,
+  sendMailercloudREST,
+  sendBrevoREST,
+  sendResendREST,
+  sendSendGridREST
+} = require('../lib/smtp');
 const { getSupabaseHeaders, isAdminUser } = require('../middleware/auth');
 const { legacyMembers } = require('./members');
 
@@ -227,8 +236,59 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       }
     };
 
-    // 1. Mailercloud REST API key (starts with uFUEB-)
-    if (passVal.startsWith('uFUEB-')) {
+    // 1. HTTPS API providers (work on port 443 even when SMTP ports 587/465 are blocked, e.g. Render Free)
+    const apiProvider = detectHttpApiProvider(passVal);
+    if (apiProvider === 'brevo') {
+      try {
+        const info = await sendBrevoREST(passVal.trim(), {
+          fromName: fromNameVal || 'MailPilot Studio',
+          fromEmail: fromEmailVal || userVal,
+          to,
+          subject,
+          html: trackedHtml,
+          unsubscribeUrl: optOut
+        });
+        return respond(200, { success: true, messageId: info.messageId || 'Brevo-API' });
+      } catch (error) {
+        console.error('Brevo API dispatch failed:', error.message);
+        return respond(500, { success: false, error: error.message });
+      }
+    }
+    if (apiProvider === 'resend') {
+      try {
+        const info = await sendResendREST(passVal.trim(), {
+          fromName: fromNameVal || 'MailPilot Studio',
+          fromEmail: fromEmailVal || userVal,
+          to,
+          subject,
+          html: trackedHtml,
+          unsubscribeUrl: optOut
+        });
+        return respond(200, { success: true, messageId: info.id || 'Resend-API' });
+      } catch (error) {
+        console.error('Resend API dispatch failed:', error.message);
+        return respond(500, { success: false, error: error.message });
+      }
+    }
+    if (apiProvider === 'sendgrid') {
+      try {
+        await sendSendGridREST(passVal.trim(), {
+          fromName: fromNameVal || 'MailPilot Studio',
+          fromEmail: fromEmailVal || userVal,
+          to,
+          subject,
+          html: trackedHtml,
+          unsubscribeUrl: optOut
+        });
+        return respond(200, { success: true, messageId: 'SendGrid-API' });
+      } catch (error) {
+        console.error('SendGrid API dispatch failed:', error.message);
+        return respond(500, { success: false, error: error.message });
+      }
+    }
+
+    // 2. Mailercloud REST API key (starts with uFUEB-)
+    if (apiProvider === 'mailercloud') {
       try {
         const payload = {
           from: fromEmailVal || userVal,
@@ -259,14 +319,14 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           console.error('Mailercloud SMTP fallback failed:', smtpError.message);
           return respond(500, {
             success: false,
-            error: `Mailercloud dispatch failed: ${smtpError.message}`,
+            error: `Mailercloud dispatch failed: ${formatSmtpError(smtpError)}`,
             code: smtpError.code
           });
         }
       }
     }
 
-    // 2. Standard pooled SMTP
+    // 3. Standard pooled SMTP
     try {
       await validateSmtpHost(hostVal);
       const transporter = getPooledTransporter({
@@ -282,7 +342,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       const isValidation = /SMTP host|Missing SMTP/.test(error.message);
       return respond(isValidation ? 400 : 500, {
         success: false,
-        error: error.message,
+        error: isValidation ? error.message : formatSmtpError(error),
         code: error.code
       });
     }

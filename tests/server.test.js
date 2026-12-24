@@ -12,7 +12,7 @@ process.env.PREFERENCE_SECRET = 'test-preference-secret-hmac';
 
 const { openStore } = require('../server/store');
 const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken } = require('../server/lib/crypto');
-const { isPrivateAddress, validateSmtpHost } = require('../server/lib/smtp');
+const { isPrivateAddress, validateSmtpHost, detectHttpApiProvider, formatSmtpError } = require('../server/lib/smtp');
 const { resolvePublicBaseUrl, normalizeBaseUrl, isLocalUrl } = require('../server/lib/config');
 const { stripMarkdownFences, sanitizeGeneratedHtml } = require('../server/routes/ai');
 const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
@@ -175,6 +175,19 @@ test('smtp: isPrivateAddress blocks private, loopback and link-local ranges', ()
   assert.equal(isPrivateAddress('::ffff:127.0.0.1'), true);
   assert.equal(isPrivateAddress('8.8.8.8'), false);
   assert.equal(isPrivateAddress('142.250.190.108'), false);
+});
+
+test('smtp: detectHttpApiProvider and formatSmtpError handle HTTPS APIs and Render timeouts', () => {
+  assert.equal(detectHttpApiProvider('xkeysib-12345'), 'brevo');
+  assert.equal(detectHttpApiProvider('re_abcdef'), 'resend');
+  assert.equal(detectHttpApiProvider('SG.xyz'), 'sendgrid');
+  assert.equal(detectHttpApiProvider('uFUEB-abc'), 'mailercloud');
+  assert.equal(detectHttpApiProvider('abcd efgh ijkl mnop'), null);
+
+  const hint = formatSmtpError({ code: 'ETIMEDOUT', message: 'Connection timeout' });
+  assert.ok(hint.includes('Render Free'));
+  assert.ok(hint.includes('443'));
+  assert.equal(formatSmtpError({ message: 'Invalid login: 535' }), 'Invalid login: 535');
 });
 
 test('smtp: validateSmtpHost enforces allowlist and rejects invalid hostnames', async () => {
