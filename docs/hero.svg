@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" role="img" aria-label="MailPilot Studio animated banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111311"/>
+      <stop offset="55%" stop-color="#181b18"/>
+      <stop offset="100%" stop-color="#221e10"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#ffd641" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#ffd641" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffd641" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffd641" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ffd641" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ffd641" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M 38 0 L 0 0 0 38" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+    <path id="flightPath" d="M 650 230 C 760 80, 930 250, 1110 92"/>
+  </defs>
+
+  <style>
+    .pulse { animation: pulse 2.2s ease-in-out infinite; transform-origin: center; }
+    .float { animation: float 4.5s ease-in-out infinite; }
+    .dash { stroke-dasharray: 8 10; animation: dash 18s linear infinite; }
+    .shimmer { animation: shimmer 4.2s ease-in-out infinite; }
+    .fade1 { animation: fadeIn .9s ease-out both; }
+    .fade2 { animation: fadeIn 1.2s .15s ease-out both; }
+    .fade3 { animation: fadeIn 1.4s .3s ease-out both; }
+    @keyframes pulse { 0%,100%{opacity:1;r:4.5} 50%{opacity:.45;r:6} }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+    @keyframes dash { to { stroke-dashoffset: -180; } }
+    @keyframes shimmer { 0%,100%{opacity:.35} 50%{opacity:1} }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+
+  <!-- Base -->
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#grid)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glow)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="318.5" rx="19.5" fill="none" stroke="#ffd641" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- Top animated shimmer line -->
+  <rect class="shimmer" x="80" y="0" width="1040" height="3" fill="url(#goldLine)"/>
+
+  <!-- Flight path & animated paper plane -->
+  <use href="#flightPath" fill="none" stroke="#ffd641" stroke-opacity="0.45" stroke-width="2.5" class="dash"/>
+  <circle r="4.5" fill="#ffd641" opacity="0.9">
+    <animateMotion dur="5.5s" repeatCount="indefinite" rotate="auto">
+      <mpath href="#flightPath"/>
+    </animateMotion>
+  </circle>
+  <g>
+    <animateMotion dur="5.5s" repeatCount="indefinite" rotate="auto">
+      <mpath href="#flightPath"/>
+    </animateMotion>
+    <path d="M-16,-10 L18,0 L-16,10 L-9,0 Z" fill="#ffd641"/>
+    <path d="M-9,0 L18,0 L-16,10 Z" fill="#d9ad14"/>
+  </g>
+
+  <!-- Floating envelope card preview on right -->
+  <g class="float" transform="translate(835, 130)">
+    <rect x="0" y="0" width="240" height="122" rx="14" fill="#1e211d" stroke="#ffd641" stroke-opacity="0.35"/>
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#ffd641"/>
+    <rect x="20" y="24" width="90" height="10" rx="5" fill="#ffd641" opacity="0.85"/>
+    <rect x="20" y="44" width="188" height="8" rx="4" fill="#ffffff" opacity="0.22"/>
+    <rect x="20" y="60" width="160" height="8" rx="4" fill="#ffffff" opacity="0.16"/>
+    <rect x="20" y="84" width="84" height="22" rx="7" fill="#ffd641"/>
+    <text x="62" y="99" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="700" fill="#181b19">SEND NOW</text>
+    <circle cx="206" cy="95" r="10" fill="#12805a" opacity="0.25"/>
+    <path d="M201 95 l3.5 3.5 l7 -7" fill="none" stroke="#55d7a2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Brand mark + status pill -->
+  <g class="fade1" transform="translate(64, 52)">
+    <rect width="232" height="30" rx="15" fill="#ffd641" fill-opacity="0.12" stroke="#ffd641" stroke-opacity="0.4"/>
+    <circle class="pulse" cx="18" cy="15" r="4.5" fill="#55d7a2"/>
+    <text x="32" y="19.5" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600" fill="#f6f6f0" letter-spacing="0.02em">DEPLOY-READY · SELF-HOSTED</text>
+  </g>
+
+  <!-- Main Title -->
+  <g class="fade2">
+    <text x="64" y="152" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="60" font-weight="800" fill="#f6f6f0" letter-spacing="-0.035em">
+      Mail<tspan fill="#ffd641">Pilot</tspan>
+      <tspan font-size="22" font-weight="700" fill="#b0b3ab" dx="8" dy="-16">STUDIO</tspan>
+    </text>
+  </g>
+
+  <!-- Subtitle -->
+  <g class="fade3">
+    <text x="64" y="194" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="19" fill="#c8c9c0">
+      Self-hosted HTML email campaigns, SMTP relay, org signatures
+    </text>
+    <text x="64" y="220" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="19" fill="#c8c9c0">
+      &amp; free built-in HTML Agent — built for speed and security.
+    </text>
+  </g>
+
+  <!-- Feature pills -->
+  <g class="fade3" transform="translate(64, 248)" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="600">
+    <rect x="0" y="0" width="136" height="32" rx="8" fill="#252824" stroke="#393b37"/>
+    <text x="68" y="20.5" text-anchor="middle" fill="#ffd641">AES-256-GCM</text>
+
+    <rect x="148" y="0" width="150" height="32" rx="8" fill="#252824" stroke="#393b37"/>
+    <text x="223" y="20.5" text-anchor="middle" fill="#55d7a2">Zero-API Agent</text>
+
+    <rect x="310" y="0" width="148" height="32" rx="8" fill="#252824" stroke="#393b37"/>
+    <text x="384" y="20.5" text-anchor="middle" fill="#f6f6f0">1-Click Unsub</text>
+
+    <rect x="470" y="0" width="132" height="32" rx="8" fill="#252824" stroke="#393b37"/>
+    <text x="536" y="20.5" text-anchor="middle" fill="#c8acff">Node + SQLite</text>
+  </g>
+</svg>

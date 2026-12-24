@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 170" width="100%" role="img" aria-label="MailPilot Studio animated campaign pipeline">
+  <defs>
+    <linearGradient id="track" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffd641" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#ffd641" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#55d7a2" stop-opacity="0.9"/>
+    </linearGradient>
+    <path id="pipe" d="M 105 68 L 995 68"/>
+  </defs>
+  <style>
+    .dot { animation: glow 2.4s ease-in-out infinite; }
+    @keyframes glow { 0%,100%{opacity:.95} 50%{opacity:.4} }
+  </style>
+
+  <rect width="1100" height="170" rx="16" fill="#161816" stroke="#333632"/>
+  <line x1="105" y1="68" x2="995" y2="68" stroke="url(#track)" stroke-width="3" stroke-dasharray="6 8"/>
+
+  <!-- Moving packet -->
+  <circle r="6" fill="#ffd641">
+    <animateMotion dur="4.2s" repeatCount="indefinite">
+      <mpath href="#pipe"/>
+    </animateMotion>
+  </circle>
+  <circle r="11" fill="#ffd641" opacity="0.22">
+    <animateMotion dur="4.2s" repeatCount="indefinite">
+      <mpath href="#pipe"/>
+    </animateMotion>
+  </circle>
+
+  <!-- Step 1 -->
+  <g transform="translate(105,68)">
+    <circle r="28" fill="#1e201e" stroke="#ffd641" stroke-width="2"/>
+    <text y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#ffd641" font-weight="800">1</text>
+    <text y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#f6f6f0">Import Audience</text>
+    <text y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#b0b3ab">CSV · XLSX · Groups</text>
+  </g>
+  <!-- Step 2 -->
+  <g transform="translate(327,68)">
+    <circle r="28" fill="#1e201e" stroke="#ffd641" stroke-width="2"/>
+    <text y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#ffd641" font-weight="800">2</text>
+    <text y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#f6f6f0">Compose / AI Agent</text>
+    <text y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#b0b3ab">Templates · Merge Tags</text>
+  </g>
+  <!-- Step 3 -->
+  <g transform="translate(550,68)">
+    <circle r="28" fill="#1e201e" stroke="#ffd641" stroke-width="2"/>
+    <text y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#ffd641" font-weight="800">3</text>
+    <text y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#f6f6f0">Brand Signature</text>
+    <text y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#b0b3ab">Logo · Socials · Layouts</text>
+  </g>
+  <!-- Step 4 -->
+  <g transform="translate(772,68)">
+    <circle r="28" fill="#1e201e" stroke="#ffd641" stroke-width="2"/>
+    <text y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#ffd641" font-weight="800">4</text>
+    <text y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#f6f6f0">Pooled SMTP Relay</text>
+    <text y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#b0b3ab">Batches · Quotas · Pixel</text>
+  </g>
+  <!-- Step 5 -->
+  <g transform="translate(995,68)">
+    <circle class="dot" r="28" fill="#1e201e" stroke="#55d7a2" stroke-width="2.5"/>
+    <text y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#55d7a2" font-weight="800">5</text>
+    <text y="52" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#f6f6f0">Track &amp; Respect</text>
+    <text y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#b0b3ab">Opens · 1-Click Unsub</text>
+  </g>
+</svg>

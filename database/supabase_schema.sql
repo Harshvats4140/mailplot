@@ -47,19 +47,24 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DE
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
--- Create policies for client and service_role access
+-- Create policies for client and service_role access (idempotent)
+DROP POLICY IF EXISTS "Allow read access for authenticated users" ON public.users;
 CREATE POLICY "Allow read access for authenticated users" ON public.users 
   FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "Allow insert access for authenticated users" ON public.users;
 CREATE POLICY "Allow insert access for authenticated users" ON public.users 
   FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow update access for authenticated users" ON public.users;
 CREATE POLICY "Allow update access for authenticated users" ON public.users 
   FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow delete access for authenticated users" ON public.users;
 CREATE POLICY "Allow delete access for authenticated users" ON public.users 
   FOR DELETE TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "Allow service_role full access users" ON public.users;
 CREATE POLICY "Allow service_role full access users" ON public.users 
   TO service_role USING (true) WITH CHECK (true);
 
@@ -77,6 +82,7 @@ CREATE TABLE IF NOT EXISTS public.auditLogs (
 -- Enable Row Level Security (RLS) on auditLogs
 ALTER TABLE public.auditLogs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Allow service_role full access auditLogs" ON public.auditLogs;
 CREATE POLICY "Allow service_role full access auditLogs" ON public.auditLogs 
   TO service_role USING (true) WITH CHECK (true);
 
@@ -145,17 +151,22 @@ CREATE TABLE IF NOT EXISTS public.campaigns (
 ALTER TABLE public.campaigns ENABLE ROW LEVEL SECURITY;
 
 -- Create policies for owner-only access (user_id matching auth.uid()::text)
+DROP POLICY IF EXISTS "Allow read access for owners" ON public.campaigns;
 CREATE POLICY "Allow read access for owners" ON public.campaigns 
   FOR SELECT TO authenticated USING (user_id = auth.uid()::text);
 
+DROP POLICY IF EXISTS "Allow insert access for owners" ON public.campaigns;
 CREATE POLICY "Allow insert access for owners" ON public.campaigns 
   FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid()::text);
 
+DROP POLICY IF EXISTS "Allow update access for owners" ON public.campaigns;
 CREATE POLICY "Allow update access for owners" ON public.campaigns 
   FOR UPDATE TO authenticated USING (user_id = auth.uid()::text) WITH CHECK (user_id = auth.uid()::text);
 
+DROP POLICY IF EXISTS "Allow delete access for owners" ON public.campaigns;
 CREATE POLICY "Allow delete access for owners" ON public.campaigns 
   FOR DELETE TO authenticated USING (user_id = auth.uid()::text);
 
+DROP POLICY IF EXISTS "Allow service_role full access campaigns" ON public.campaigns;
 CREATE POLICY "Allow service_role full access campaigns" ON public.campaigns 
   TO service_role USING (true) WITH CHECK (true);
