@@ -1069,38 +1069,59 @@
 
                 <div class="a-card">
                     <div class="a-card-head">
-                        <h3><i class="fa-solid fa-filter"></i> Filters</h3>
+                        <h3><i class="fa-solid fa-filter"></i> Filters &amp; Sorting</h3>
+                        <button class="btn btn-red btn-sm" id="btn-admin-delete-selected" style="display:none"><i class="fa-solid fa-trash"></i> Delete Selected (<span id="admin-selected-count">0</span>)</button>
                     </div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
-                        <div class="search-box" style="width:240px"><i class="fa-solid fa-magnifying-glass"></i><input
-                                type="text" id="admin-member-search" placeholder="Search by name, email, college…">
+                        <div class="search-box" style="width:220px"><i class="fa-solid fa-magnifying-glass"></i><input
+                                type="text" id="admin-member-search" placeholder="Search name, email, org…">
                         </div>
-                        <select id="admin-group-filter"
+                        <select id="admin-owner-filter" aria-label="Filter by user"
+                            style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Users (Added By)</option>
+                        </select>
+                        <select id="admin-sub-filter" aria-label="Filter by subscription status"
+                            style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Subscriptions</option>
+                            <option value="subscribed">Subscribed Only</option>
+                            <option value="unsubscribed">Unsubscribed Only</option>
+                        </select>
+                        <select id="admin-group-filter" aria-label="Filter by group"
                             style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
                             <option value="all">All Groups</option>
                         </select>
-                        <select id="admin-deleted-filter"
+                        <select id="admin-deleted-filter" aria-label="Filter by active or deleted"
                             style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
                             <option value="active">Active Members</option>
                             <option value="deleted">Deleted (Trash)</option>
-                            <option value="all">All Statuses</option>
+                            <option value="all">Active + Trash</option>
+                        </select>
+                        <select id="admin-sort-filter" aria-label="Sort members"
+                            style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="name-asc">Sort: Name (A–Z)</option>
+                            <option value="name-desc">Sort: Name (Z–A)</option>
+                            <option value="email-asc">Sort: Email (A–Z)</option>
+                            <option value="owner-asc">Sort: User (Added By)</option>
+                            <option value="sub-first">Sort: Subscribed First</option>
+                            <option value="unsub-first">Sort: Unsubscribed First</option>
+                            <option value="group-asc">Sort: Group (A–Z)</option>
                         </select>
                         <span class="badge badge-blue" id="admin-filtered-count">0 members</span>
                     </div>
                 </div>
 
-                <div class="a-card" style="padding:0">
-                    <div class="tbl-scroll" style="max-height:560px">
-                        <table>
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="tbl-scroll" style="max-height:560px;overflow:auto">
+                        <table style="min-width:780px">
                             <thead>
                                 <tr>
-                                    <th><input type="checkbox" id="admin-select-all"></th>
-                                    <th>Name</th>
-                                    <th>Email</th>
-                                    <th>College / Org</th>
-                                    <th>Phone</th>
+                                    <th style="width:36px"><input type="checkbox" id="admin-select-all" aria-label="Select all visible members"></th>
+                                    <th>Member</th>
+                                    <th>Org / Phone</th>
+                                    <th>Added By</th>
                                     <th>Group</th>
-                                    <th>Actions</th>
+                                    <th>Status</th>
+                                    <th style="position:sticky;right:0;background:var(--bg2);z-index:2;text-align:right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-members-table"></tbody>

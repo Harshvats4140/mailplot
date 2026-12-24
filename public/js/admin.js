@@ -416,50 +416,133 @@
         }
 
         // ── MEMBERS OVERSIGHT ────────────────────────────────────────
+        function memberOwner(m) {
+            return String(m?.custom?.created_by || 'Unknown').trim();
+        }
+        function isMemberUnsubscribed(m) {
+            return m?.custom?.unsubscribed === true;
+        }
+
         function populateGroupFilter() {
             const groups = STATE.groups || [];
             const sel = document.getElementById('admin-group-filter');
+            const prev = sel.value || 'all';
             sel.innerHTML = `<option value="all">All Groups</option>${groups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}`;
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+            populateOwnerFilter();
+        }
+
+        function populateOwnerFilter() {
+            const sel = document.getElementById('admin-owner-filter');
+            if (!sel) return;
+            const prev = sel.value || 'all';
+            const owners = [...new Set((STATE.members || []).map(memberOwner))].sort((a, b) => a.localeCompare(b));
+            sel.innerHTML = `<option value="all">All Users (Added By)</option>${owners.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}`;
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+        }
+
+        function updateAdminSelectedUI() {
+            const checked = document.querySelectorAll('.admin-row-cb:checked').length;
+            const btn = document.getElementById('btn-admin-delete-selected');
+            const countEl = document.getElementById('admin-selected-count');
+            if (countEl) countEl.textContent = String(checked);
+            if (btn) btn.style.display = checked > 0 ? '' : 'none';
         }
 
         function renderAdminMembersTable() {
             const members = STATE.members || [];
-            const q = (document.getElementById('admin-member-search').value || '').toLowerCase();
-            const groupFilter = document.getElementById('admin-group-filter').value;
-            const deletedFilter = document.getElementById('admin-deleted-filter').value;
+            populateOwnerFilter();
+            const q = (document.getElementById('admin-member-search')?.value || '').toLowerCase();
+            const ownerFilter = document.getElementById('admin-owner-filter')?.value || 'all';
+            const subFilter = document.getElementById('admin-sub-filter')?.value || 'all';
+            const groupFilter = document.getElementById('admin-group-filter')?.value || 'all';
+            const deletedFilter = document.getElementById('admin-deleted-filter')?.value || 'active';
+            const sortBy = document.getElementById('admin-sort-filter')?.value || 'name-asc';
 
             const filtered = members.filter(m => {
                 if (deletedFilter === 'active' && m.is_deleted) return false;
                 if (deletedFilter === 'deleted' && !m.is_deleted) return false;
-
-                const matchQ = !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.college || '').toLowerCase().includes(q);
+                const unsub = isMemberUnsubscribed(m);
+                if (subFilter === 'subscribed' && unsub) return false;
+                if (subFilter === 'unsubscribed' && !unsub) return false;
+                if (ownerFilter !== 'all' && memberOwner(m) !== ownerFilter) return false;
                 const matchG = groupFilter === 'all' || m.group === groupFilter;
+                const owner = memberOwner(m).toLowerCase();
+                const matchQ = !q ||
+                    (m.name || '').toLowerCase().includes(q) ||
+                    (m.email || '').toLowerCase().includes(q) ||
+                    (m.college || '').toLowerCase().includes(q) ||
+                    owner.includes(q);
                 return matchQ && matchG;
             });
+
+            filtered.sort((a, b) => {
+                switch (sortBy) {
+                    case 'name-desc': return (b.name || '').localeCompare(a.name || '');
+                    case 'email-asc': return (a.email || '').localeCompare(b.email || '');
+                    case 'owner-asc': return memberOwner(a).localeCompare(memberOwner(b)) || (a.name || '').localeCompare(b.name || '');
+                    case 'sub-first': return Number(isMemberUnsubscribed(a)) - Number(isMemberUnsubscribed(b)) || (a.name || '').localeCompare(b.name || '');
+                    case 'unsub-first': return Number(isMemberUnsubscribed(b)) - Number(isMemberUnsubscribed(a)) || (a.name || '').localeCompare(b.name || '');
+                    case 'group-asc': return (a.group || '').localeCompare(b.group || '') || (a.name || '').localeCompare(b.name || '');
+                    default: return (a.name || '').localeCompare(b.name || '');
+                }
+            });
+
             document.getElementById('admin-filtered-count').textContent = `${filtered.length} member${filtered.length !== 1 ? 's' : ''}`;
+            const selectAll = document.getElementById('admin-select-all');
+            if (selectAll) selectAll.checked = false;
             const body = document.getElementById('admin-members-table');
             if (!filtered.length) {
-                body.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-users-slash"></i><p>No members match your filters.</p></div></td></tr>`;
+                body.innerHTML = '<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-users-slash"></i><p>No members match your filters.</p></div></td></tr>';
+                updateAdminSelectedUI();
                 return;
             }
-            body.innerHTML = filtered.map(m => `
-            <tr>
-              <td><input type="checkbox" class="admin-row-cb" data-id="${m.id}"></td>
-              <td><div class="td-avatar"><div class="row-avatar" style="background:${avatarColor(m.name)}">${initials(m.name)}</div><span>${esc(m.name)}</span></div></td>
-              <td style="color:var(--text2)">${esc(m.email)}</td>
-              <td style="color:var(--text2)">${esc(m.college || '—')}</td>
-              <td style="color:var(--text2)">${esc(m.phone || '—')}</td>
-              <td>${m.group ? `<span class="badge" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
-              <td><div class="td-actions">
-                ${m.is_deleted ? `
-                  <button class="tbl-btn edit" data-action="restore-member" data-id="${esc(m.id)}" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
-                  <button class="tbl-btn del" data-action="purge-member" data-id="${esc(m.id)}" title="Purge Permanently"><i class="fa-solid fa-trash-can" style="color:var(--red)"></i></button>
-                ` : `
-                  <button class="tbl-btn edit" data-action="edit-member" data-id="${esc(m.id)}" title="Edit Member"><i class="fa-solid fa-pen"></i></button>
-                  <button class="tbl-btn del" data-action="delete-member" data-id="${esc(m.id)}" title="Delete"><i class="fa-solid fa-trash"></i></button>
-                `}
-              </div></td>
-            </tr>`).join('');
+            const MAX_RENDER = 300;
+            const shown = filtered.slice(0, MAX_RENDER);
+            const overflowNote = filtered.length > MAX_RENDER
+                ? `<tr><td colspan="7" style="text-align:center;padding:0.9rem;color:var(--text2);font-size:0.78rem">Showing first ${MAX_RENDER} of ${filtered.length} members — use search or filters to narrow results.</td></tr>`
+                : '';
+
+            body.innerHTML = shown.map(m => {
+                const unsub = isMemberUnsubscribed(m);
+                const statusBadge = m.is_deleted
+                    ? '<span class="badge badge-red">Trash</span>'
+                    : unsub
+                        ? '<span class="badge badge-gold">Unsubscribed</span>'
+                        : '<span class="badge badge-green">Subscribed</span>';
+                return `
+                <tr>
+                  <td><input type="checkbox" class="admin-row-cb" data-id="${esc(m.id)}"></td>
+                  <td>
+                    <div class="td-avatar">
+                      <div class="row-avatar" style="background:${avatarColor(m.name)}">${initials(m.name)}</div>
+                      <div style="min-width:0">
+                        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px">${esc(m.name)}</div>
+                        <div style="color:var(--text2);font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px">${esc(m.email)}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style="color:var(--text2);font-size:0.78rem">
+                    <div>${esc(m.college || '—')}</div>
+                    <div>${esc(m.phone || '—')}</div>
+                  </td>
+                  <td style="color:var(--text2);font-size:0.76rem;white-space:nowrap">${esc(memberOwner(m))}</td>
+                  <td>${m.group ? `<span class="badge" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
+                  <td>${statusBadge}</td>
+                  <td style="position:sticky;right:0;background:var(--bg2);z-index:1;text-align:right">
+                    <div class="td-actions" style="justify-content:flex-end">
+                      ${m.is_deleted ? `
+                        <button class="tbl-btn edit" data-action="restore-member" data-id="${esc(m.id)}" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+                        <button class="tbl-btn del" data-action="purge-member" data-id="${esc(m.id)}" title="Delete Permanently"><i class="fa-solid fa-trash-can" style="color:var(--red)"></i></button>
+                      ` : `
+                        <button class="tbl-btn edit" data-action="edit-member" data-id="${esc(m.id)}" title="Edit Member"><i class="fa-solid fa-pen"></i></button>
+                        <button class="tbl-btn del" data-action="delete-member" data-id="${esc(m.id)}" title="Delete Member"><i class="fa-solid fa-trash"></i></button>
+                      `}
+                    </div>
+                  </td>
+                </tr>`;
+            }).join('') + overflowNote;
+            updateAdminSelectedUI();
         }
 
         window.adminRestoreMember = async function(id) {
@@ -579,10 +662,50 @@
         });
 
         document.getElementById('admin-member-search').addEventListener('input', renderAdminMembersTable);
+        document.getElementById('admin-owner-filter')?.addEventListener('change', renderAdminMembersTable);
+        document.getElementById('admin-sub-filter')?.addEventListener('change', renderAdminMembersTable);
         document.getElementById('admin-group-filter').addEventListener('change', renderAdminMembersTable);
         document.getElementById('admin-deleted-filter').addEventListener('change', renderAdminMembersTable);
+        document.getElementById('admin-sort-filter')?.addEventListener('change', renderAdminMembersTable);
         document.getElementById('admin-select-all').addEventListener('change', function () {
-            document.querySelectorAll('.admin-row-cb').forEach(cb => cb.checked = this.checked);
+            document.querySelectorAll('.admin-row-cb').forEach(cb => { cb.checked = this.checked; });
+            updateAdminSelectedUI();
+        });
+        document.getElementById('admin-members-table')?.addEventListener('change', (e) => {
+            if (e.target.classList.contains('admin-row-cb')) updateAdminSelectedUI();
+        });
+        document.getElementById('btn-admin-delete-selected')?.addEventListener('click', () => {
+            const ids = [...document.querySelectorAll('.admin-row-cb:checked')].map(cb => cb.dataset.id).filter(Boolean);
+            if (!ids.length) return;
+            const hardMode = document.getElementById('admin-deleted-filter')?.value === 'deleted';
+            openConfirm(
+                hardMode ? `Permanently delete ${ids.length} member(s)?` : `Delete ${ids.length} selected member(s)?`,
+                hardMode
+                    ? 'This permanently removes the selected members from the database and cannot be undone.'
+                    : 'Selected members will be moved to Trash (you can restore or permanently purge them later).',
+                async () => {
+                    let okCount = 0;
+                    for (const id of ids) {
+                        try {
+                            const ok = await deleteMemberFromDatabase(id, hardMode);
+                            if (!ok) continue;
+                            if (hardMode) STATE.members = STATE.members.filter(m => m.id !== id);
+                            else {
+                                const m = STATE.members.find(x => x.id === id);
+                                if (m) m.is_deleted = true;
+                            }
+                            okCount++;
+                        } catch (err) {
+                            console.error('Bulk delete failed for', id, err);
+                        }
+                    }
+                    localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                    await logAudit(hardMode ? 'danger' : 'warning', `${hardMode ? 'Purged' : 'Soft-deleted'} ${okCount} member(s)`);
+                    renderAdminMembersTable();
+                    renderOverview();
+                    showToast(`${hardMode ? 'Permanently deleted' : 'Moved to trash:'} ${okCount} member(s)`);
+                }
+            );
         });
 
         document.getElementById('btn-export-members-admin').addEventListener('click', () => {
