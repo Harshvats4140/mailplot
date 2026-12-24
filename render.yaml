@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: mailpilot-studio
+    runtime: node
+    plan: starter
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: mailpilot-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAILPILOT_DB
+        value: /var/data/mailpilot.sqlite
+      - key: CAMPAIGN_STORAGE
+        value: sqlite
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: TRACKING_BASE_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: PREFERENCE_SECRET
+        generateValue: true

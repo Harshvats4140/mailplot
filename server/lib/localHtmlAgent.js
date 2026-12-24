@@ -1,0 +1,294 @@
+/**
+ * Free, zero-API built-in HTML Email Agent.
+ * Generates responsive, table-based, inline-CSS email HTML locally
+ * when no external LLM API key is configured.
+ */
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeColor(raw, fallback = '#ffd641') {
+  const val = String(raw || '').trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(val) ? val : fallback;
+}
+
+function safeHref(raw, fallback = '#') {
+  const val = String(raw || '').trim();
+  if (!val) return fallback;
+  if (/^(?:https?:\/\/|mailto:|tel:|\{\{unsubscribe_url\}\})/i.test(val)) return val;
+  return fallback;
+}
+
+function isLightHex(hex) {
+  const clean = safeColor(hex, '#1f6feb').slice(1);
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+}
+
+function isDarkThemeRequested(prompt, tone = '') {
+  return /\b(?:dark|black|night|midnight|obsidian|charcoal|amoled|noir|slate)\b/i.test(`${tone} ${prompt}`);
+}
+
+function isLightThemeRequested(prompt, tone = '') {
+  return /\b(?:light|white|bright|clean white|day)\b/i.test(`${tone} ${prompt}`);
+}
+
+function detectTemplateType(prompt) {
+  const p = prompt.toLowerCase();
+  if (/(hackathon|workshop|webinar|invite|event|conference|meetup|summit|rsvp|seminar)/.test(p)) return 'event';
+  if (/(newsletter|digest|roundup|monthly|weekly|recap)/.test(p)) return 'newsletter';
+  if (/(welcome|onboard|joined|getting started|glad you)/.test(p)) return 'welcome';
+  if (/(promo|discount|offer|sale|coupon|deal|launch|% off)/.test(p)) return 'promotion';
+  if (/(remind|deadline|follow[\s-]?up|thank you|thanks|last chance|don't miss)/.test(p)) return 'reminder';
+  if (/(announce|update|important|notice|release|news)/.test(p)) return 'announcement';
+  if (/\b(?:hi|hello|hey|greet|greetings|check[\s-]?in|saying hi)\b/.test(p)) return 'greeting';
+  return 'general';
+}
+
+function extractColorFromPrompt(prompt, fallback) {
+  const hex = prompt.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i);
+  if (hex) return hex[0];
+  const map = {
+    yellow: '#ffd641', gold: '#eab308', blue: '#2563eb', indigo: '#4f46e5',
+    purple: '#7c3aed', green: '#16a34a', emerald: '#10b981', teal: '#0d9488',
+    red: '#dc2626', rose: '#e11d48', orange: '#ea580c', pink: '#db2777'
+  };
+  const p = prompt.toLowerCase();
+  for (const [name, value] of Object.entries(map)) {
+    if (new RegExp(`\\b${name}\\b`).test(p)) return value;
+  }
+  return safeColor(fallback, '#ffd641');
+}
+
+function extractUrlFromPrompt(prompt, fallback) {
+  const m = prompt.match(/https?:\/\/[^\s"'<>)]+/i);
+  return m ? m[0] : safeHref(fallback, 'https://example.com');
+}
+
+function extractDetail(prompt, labelRegex) {
+  const m = prompt.match(labelRegex);
+  return m ? m[1].trim().replace(/[.,;]+$/, '') : '';
+}
+
+function buildSectionContent(type, { prompt, orgName, accent, textMain, textSub, cardBg, border }) {
+  const dateText = extractDetail(prompt, /\bdate\s*[:\-]\s*([^\n.;]+)/i);
+  const timeText = extractDetail(prompt, /\btime\s*[:\-]\s*([^\n.;]+)/i);
+  const venueText = extractDetail(prompt, /\b(?:venue|location|where)\s*[:\-]\s*([^\n.;]+)/i);
+
+  const labelByType = {
+    event: { badge: 'EVENT INVITATION', headline: "You're Invited to Join Us", cta: 'Reserve Your Spot' },
+    newsletter: { badge: 'MONTHLY DIGEST', headline: `${orgName} Newsletter`, cta: 'Read Full Update' },
+    welcome: { badge: 'WELCOME', headline: `Welcome to ${orgName}!`, cta: 'Get Started' },
+    promotion: { badge: 'SPECIAL OFFER', headline: 'An Exclusive Offer for You', cta: 'Claim Offer Now' },
+    reminder: { badge: 'FRIENDLY REMINDER', headline: 'Quick Follow-Up & Reminder', cta: 'Take Action Now' },
+    announcement: { badge: 'ANNOUNCEMENT', headline: `Important Update from ${orgName}`, cta: 'Learn More', body: '' },
+    greeting: {
+      badge: 'HELLO',
+      headline: `Just Saying Hi from ${orgName}!`,
+      cta: `Visit ${orgName}`,
+      body: `We wanted to drop a quick note to say hello and thank you for being part of ${orgName}. We're excited about what's coming next and would love to hear how things are going on your end — feel free to reply anytime!`
+    },
+    general: { badge: 'MESSAGE', headline: `Update from ${orgName}`, cta: 'View Details', body: '' }
+  };
+
+  const meta = labelByType[type] || labelByType.general;
+  const ctaOverride = extractDetail(prompt, /\b(?:button|cta)\s*[:\-]?\s*["']([^"']+)["']/i);
+  if (ctaOverride) meta.cta = ctaOverride;
+
+  let extraBlock = '';
+  if (type === 'event') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border:1px solid ${border};border-radius:10px">
+        <tr><td style="padding:18px 20px">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:${accent};text-transform:uppercase;margin-bottom:10px">Event Details</div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.7">
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Date</strong></td><td style="padding:3px 0">${esc(dateText || 'TBA — Add event date')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Time</strong></td><td style="padding:3px 0">${esc(timeText || 'TBA — Add start & end time')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Location</strong></td><td style="padding:3px 0">${esc(venueText || 'TBA — Venue or meeting link')}</td></tr>
+          </table>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid ${border};font-size:13px;color:${textSub};line-height:1.6">
+            <strong style="color:${textMain}">Agenda:</strong><br>
+            &bull; Welcome &amp; Registration<br>
+            &bull; Main Session / Keynote<br>
+            &bull; Q&amp;A &amp; Networking
+          </div>
+        </td></tr>
+      </table>`;
+  } else if (type === 'newsletter') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0">
+        <tr>
+          <td width="48%" valign="top" style="background:${cardBg};border:1px solid ${border};border-radius:10px;padding:16px">
+            <div style="font-size:11px;font-weight:700;color:${accent};letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px">Highlight 01</div>
+            <div style="font-size:15px;font-weight:700;color:${textMain};margin-bottom:6px">Key Milestone</div>
+            <div style="font-size:13px;color:${textSub};line-height:1.55">Share your top win, announcement, or feature update from this cycle.</div>
+          </td>
+          <td width="4%">&nbsp;</td>
+          <td width="48%" valign="top" style="background:${cardBg};border:1px solid ${border};border-radius:10px;padding:16px">
+            <div style="font-size:11px;font-weight:700;color:${accent};letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px">Highlight 02</div>
+            <div style="font-size:15px;font-weight:700;color:${textMain};margin-bottom:6px">Coming Up Next</div>
+            <div style="font-size:13px;color:${textSub};line-height:1.55">Preview upcoming events, resources, or opportunities for your members.</div>
+          </td>
+        </tr>
+      </table>`;
+  } else if (type === 'welcome') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border:1px solid ${border};border-radius:10px">
+        <tr><td style="padding:18px 20px;font-size:14px;color:${textSub};line-height:1.8">
+          <div style="font-size:11px;font-weight:700;color:${accent};letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px">3 Quick Next Steps</div>
+          <strong style="color:${textMain}">1.</strong> Complete your profile and preferences.<br>
+          <strong style="color:${textMain}">2.</strong> Explore our latest resources and community updates.<br>
+          <strong style="color:${textMain}">3.</strong> Reply anytime if you have questions — we're happy to help.
+        </td></tr>
+      </table>`;
+  } else if (type === 'announcement' || type === 'promotion') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border-left:4px solid ${accent};border-radius:8px">
+        <tr><td style="padding:16px 18px;font-size:14px;color:${textMain};line-height:1.6">
+          <strong>Key Summary:</strong> ${esc(prompt.trim().slice(0, 260))}
+        </td></tr>
+      </table>`;
+  }
+
+  return { ...meta, extraBlock };
+}
+
+function refineExistingHtml({ currentHtml, prompt, tone = '', accentColor, includeSignature, signatureHtml, includeUnsubscribe }) {
+  let html = String(currentHtml || '');
+  const wantDark = isDarkThemeRequested(prompt, tone) && !isLightThemeRequested(prompt, '');
+  const wantLight = isLightThemeRequested(prompt, tone) && !isDarkThemeRequested(prompt, '');
+
+  // Swap theme to dark/black if requested
+  if (wantDark) {
+    html = html
+      .replace(/background(?:-color)?:\s*#(?:ffffff|fff|f2f3f5|f4f5f7|f6f8fa|f7f7f5|f7f8fa|f8f9fc|eef2ff)/gi, 'background:#111111')
+      .replace(/background(?:-color)?:\s*#e8ecf0/gi, 'background:#000000')
+      .replace(/border(?:-top|-left|-right|-bottom)?:\s*1px\s+solid\s+#(?:e3e6ea|e8ecf0|e1e4e0|d6d8d4)/gi, 'border:1px solid #2b2b2b')
+      .replace(/color:\s*#(?:1a1a2e|181b19|111827|191b19|000000|000)/gi, 'color:#f5f5f5')
+      .replace(/color:\s*#(?:555|555555|4f5450|6e736f|666963)/gi, 'color:#b8bcc2');
+  } else if (wantLight) {
+    html = html
+      .replace(/background(?:-color)?:\s*#(?:000000|000|0d1117)/gi, 'background:#f2f3f5')
+      .replace(/background(?:-color)?:\s*#(?:111111|111|161b22|1f2630)/gi, 'background:#ffffff')
+      .replace(/color:\s*#(?:f5f5f5|f0f3f6|e6edf3)/gi, 'color:#181b19')
+      .replace(/color:\s*#(?:b8bcc2|b4bcc6)/gi, 'color:#4f5450');
+  }
+
+  // Update CTA / accent color if explicitly mentioned
+  const newColor = extractColorFromPrompt(prompt, '');
+  if (newColor) {
+    const oldAccent = safeColor(accentColor, '#1f6feb');
+    if (oldAccent && oldAccent.toLowerCase() !== newColor.toLowerCase()) {
+      html = html.replace(new RegExp(oldAccent.replace('#', '#'), 'gi'), newColor);
+    }
+  }
+
+  // Ensure signature is embedded when requested
+  if (includeSignature && signatureHtml && !html.includes('Organization Signature')) {
+    if (html.includes('</body>')) {
+      html = html.replace('</body>', `<div style="padding:16px 32px">${signatureHtml}</div></body>`);
+    } else {
+      html += `\n${signatureHtml}`;
+    }
+  }
+
+  // Ensure unsubscribe placeholder exists when requested
+  if (includeUnsubscribe && !/\{\{unsubscribe_url\}\}/i.test(html)) {
+    const unsub = '<p style="margin:12px 0;text-align:center;font-size:11px;color:#7b8189"><a href="{{unsubscribe_url}}" style="color:#7b8189">Unsubscribe</a></p>';
+    html = html.includes('</body>') ? html.replace('</body>', `${unsub}</body>`) : `${html}\n${unsub}`;
+  }
+
+  return html;
+}
+
+function generateLocalEmailHtml({
+  prompt,
+  currentHtml = '',
+  tone = 'modern clean',
+  subject = '',
+  includeSignature = true,
+  signatureHtml = '',
+  includeUnsubscribe = true,
+  orgName = 'Your Organization',
+  orgUrl = 'https://example.com',
+  accentColor = '#ffd641'
+}) {
+  const isThemeOrStyleEdit = /\b(?:dark|black|light|white|color|accent|unsubscribe|signature|swap|change|update|make it|switch)\b/i.test(prompt);
+  const isNewIntent = /\b(?:say hi|hello|hey|write|create|draft|build|generate)\b/i.test(prompt);
+  if (currentHtml && currentHtml.trim() && isThemeOrStyleEdit && !isNewIntent) {
+    return refineExistingHtml({ currentHtml, prompt, tone, accentColor, includeSignature, signatureHtml, includeUnsubscribe });
+  }
+
+  const cleanOrg = String(orgName || 'Your Organization').trim();
+  const cleanOrgUrl = safeHref(orgUrl, '#');
+  const type = detectTemplateType(prompt);
+  const dark = isDarkThemeRequested(prompt, tone);
+  const pureBlack = /\b(?:black|amoled|noir)\b/i.test(prompt);
+  const accent = extractColorFromPrompt(prompt, accentColor);
+  const ctaUrl = extractUrlFromPrompt(prompt, cleanOrgUrl);
+  const ctaTextColor = isLightHex(accent) ? '#181b19' : '#ffffff';
+
+  const outerBg = dark ? (pureBlack ? '#000000' : '#0d1117') : '#f2f3f5';
+  const cardBg = dark ? (pureBlack ? '#111111' : '#161b22') : '#ffffff';
+  const softBg = dark ? (pureBlack ? '#1a1a1a' : '#1f2630') : '#f7f8fa';
+  const textMain = dark ? '#f5f5f5' : '#181b19';
+  const textSub = dark ? '#b8bcc2' : '#4f5450';
+  const border = dark ? (pureBlack ? '#2a2a2a' : '#30363d') : '#e3e6ea';
+
+  const section = buildSectionContent(type, {
+    prompt, orgName: cleanOrg, accent, textMain, textSub, cardBg: softBg, border
+  });
+  const displayHeadline = subject && !/\{\{/.test(subject) ? subject.trim() : section.headline;
+  const bodyCopy = section.body || prompt.trim();
+  const sigBlock = includeSignature && signatureHtml ? `<div style="margin-top:26px">${signatureHtml}</div>` : '';
+  const unsubHtml = includeUnsubscribe
+    ? `<p style="margin:8px 0 0;font-size:11px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub};text-decoration:underline">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${esc(cleanOrgUrl)}" style="color:${textSub};text-decoration:none">${esc(cleanOrg)}</a></p>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(displayHeadline)}</title>
+</head>
+<body style="margin:0;padding:0;background:${outerBg};font-family:Arial,'Helvetica Neue',Helvetica,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${outerBg};padding:28px 12px">
+    <tr><td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:${cardBg};border:1px solid ${border};border-radius:14px;overflow:hidden">
+        <tr><td style="height:5px;background:${accent};font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td style="padding:32px 36px 10px">
+          <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:${softBg};border:1px solid ${border};color:${accent};font-size:11px;font-weight:700;letter-spacing:0.08em">${section.badge}</div>
+          <h1 style="margin:14px 0 12px;font-size:26px;line-height:1.25;color:${textMain};font-weight:700">${esc(displayHeadline)}</h1>
+          <p style="margin:0 0 12px;font-size:15px;color:${textMain};font-weight:600">Hi {{Name}},</p>
+          <p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:${textSub}">${esc(bodyCopy)}</p>
+          ${section.extraBlock}
+          <table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
+            <tr><td style="background:${accent};border-radius:9px">
+              <a href="${esc(ctaUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaTextColor};font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.01em">${esc(section.cta)}</a>
+            </td></tr>
+          </table>
+          ${sigBlock}
+        </td></tr>
+        <tr><td style="padding:20px 36px 26px;background:${softBg};border-top:1px solid ${border};text-align:center">
+          <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${textMain}"><a href="${esc(cleanOrgUrl)}" style="color:${accent};text-decoration:none">${esc(cleanOrg)}</a></p>
+          <p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">Sent to {{Email}} &middot; Generated with MailPilot HTML Agent</p>
+          ${unsubHtml}
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+module.exports = { generateLocalEmailHtml };

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MailPilot Studio — Sign In</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="account login">
+  <main class="form-panel">
+    <a class="wordmark" href="index.html"><img src="assets/mark.svg" alt="" width="40" height="40">MailPilot<span>Studio</span></a>
+    <div class="account-card">
+
+      <div class="card-header" id="standard-header">
+        <h1>Welcome back</h1>
+        <p>Sign in to your MailPilot account.</p>
+      </div>
+
+      <div class="card-header" id="recovery-header" style="display: none;">
+        <h2>Choose a new password</h2>
+        <p>Enter a secure password for your account</p>
+      </div>
+
+      <!-- Google -->
+      <button class="oauth-btn" id="btn-google-login" onclick="handleGoogleLogin()">
+        <img src="assets/google.svg" alt="">
+        Continue with Google
+      </button>
+
+      <div class="divider" id="login-divider">or sign in with email</div>
+
+      <!-- Recovery Form -->
+      <form class="login-form" id="recovery-form" style="display: none;" onsubmit="event.preventDefault(); handleRecoverySubmit();">
+        <div class="field">
+          <label for="recovery-password">New Password</label>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
+            <input type="password" id="recovery-password" required placeholder="••••••••" autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="recovery-confirm-password">Confirm password</label>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
+            <input type="password" id="recovery-confirm-password" required placeholder="••••••••" autocomplete="new-password">
+          </div>
+        </div>
+
+        <button type="submit" class="submit-btn" id="btn-recovery-submit">
+          <i class="fa-solid fa-key"></i>
+          Update Password
+        </button>
+      </form>
+
+      <form class="login-form" id="login-form" onsubmit="event.preventDefault(); handleLoginSubmit();">
+        <div class="field">
+          <label for="login-email">Email address</label>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg>
+            <input type="email" id="login-email" required placeholder="you@example.com" autocomplete="email">
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <label for="login-password" style="margin: 0;">Password</label>
+            <a class="forgot-link" href="#" onclick="handleForgotPassword(event)">Forgot password?</a>
+          </div>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
+            <input type="password" id="login-password" required placeholder="Enter your password" autocomplete="current-password">
+          </div>
+        </div>
+
+        <button type="submit" class="submit-btn" id="btn-login-submit">
+          Sign in <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg>
+        </button>
+      </form>
+
+      <div class="register-link">
+        Don’t have an account? <a href="register.html">Create an account</a>
+      </div>
+
+    </div>
+    <footer>© 2026 MailPilot Studio &nbsp; · &nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></footer>
+  </main>
+
+  <aside class="stationery">
+    <img src="assets/pilot.png" width="1402" height="1122" alt="A goose in aviator goggles flying on a paper plane">
+    <h2>Give your emails <em>wings.</em></h2>
+    <p>Design emails, reach your audience, and track every campaign in one place.</p>
+  </aside>
+
+  <!-- Toast -->
+  <div id="toast" role="status" class="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg">Done!</span>
+  </div>
+
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    /* ── TOAST ─────────────────────────────── */
+    function showToastLocal(msg, type = 'ok') {
+      const t = document.getElementById('toast');
+      t.querySelector('#toast-msg').textContent = msg;
+      t.querySelector('i').className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
+      t.className = `toast show ${type}`;
+      clearTimeout(t._t);
+      t._t = setTimeout(() => { t.className = 'toast'; }, 3500);
+    }
+
+    /* ── LOGIN SUBMIT ───────────────────────── */
+    async function handleLoginSubmit() {
+      const email  = document.getElementById('login-email').value.trim();
+      const pw     = document.getElementById('login-password').value;
+      const btn    = document.getElementById('btn-login-submit');
+
+      if (!email || !pw) { showToastLocal('Please fill in all fields', 'err'); return; }
+
+      // Ensure Supabase config is loaded
+      await loadSupabaseConfig();
+
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in...';
+
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
+        const { data, error } = await client.auth.signInWithPassword({
+          email,
+          password: pw
+        });
+        if (error) throw error;
+
+        showToastLocal('Welcome back! Redirecting...', 'ok');
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 1000);
+      } catch (err) {
+        showToastLocal(err.message || 'Sign in failed', 'err');
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    /* ── GOOGLE LOGIN ───────────────────────── */
+    async function handleGoogleLogin() {
+      const btn = document.getElementById('btn-google-login');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting...';
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + '/dashboard.html' }
+        });
+        if (error) throw error;
+      } catch (err) {
+        showToastLocal(err.message || 'Google sign-in failed', 'err');
+        btn.disabled = false;
+        btn.innerHTML = '<img src="assets/google.svg" alt=""> Continue with Google';
+      }
+    }
+
+    /* ── FORGOT PASSWORD ────────────────────── */
+    async function handleForgotPassword(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      if (!email) { showToastLocal('Enter your email above first', 'warn'); return; }
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + '/login.html'
+        });
+        if (error) throw error;
+        showToastLocal('Password reset link sent to your email', 'ok');
+      } catch (err) {
+        showToastLocal(err.message || 'Reset failed', 'err');
+      }
+    }
+
+    /* ── RECOVERY HANDLING ──────────────────── */
+    function showRecoveryUI() {
+      // Hide standard login fields
+      const stdHeader = document.getElementById('standard-header');
+      if (stdHeader) stdHeader.style.display = 'none';
+      
+      const gLogin = document.getElementById('btn-google-login');
+      if (gLogin) gLogin.style.display = 'none';
+      
+      const divider = document.getElementById('login-divider');
+      if (divider) divider.style.display = 'none';
+      
+      const lForm = document.getElementById('login-form');
+      if (lForm) lForm.style.display = 'none';
+      
+      const regLink = document.querySelector('.register-link');
+      if (regLink) regLink.style.display = 'none';
+
+      // Show recovery fields
+      const recHeader = document.getElementById('recovery-header');
+      if (recHeader) recHeader.style.display = 'block';
+      
+      const recForm = document.getElementById('recovery-form');
+      if (recForm) recForm.style.display = 'flex';
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const isRecovery = window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery');
+      if (isRecovery) {
+        showRecoveryUI();
+      }
+
+      await loadSupabaseConfig();
+      const client = initSupabaseClient();
+      if (client) {
+        client.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            showRecoveryUI();
+          }
+        });
+      }
+    });
+
+    async function handleRecoverySubmit() {
+      const password = document.getElementById('recovery-password').value;
+      const confirmPassword = document.getElementById('recovery-confirm-password').value;
+      const btn = document.getElementById('btn-recovery-submit');
+
+      if (!password || !confirmPassword) {
+        showToastLocal('Please enter all fields', 'err');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showToastLocal('Passwords do not match', 'err');
+        return;
+      }
+
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating...';
+
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Supabase client not initialized');
+
+        const { data, error } = await client.auth.updateUser({ password: password });
+        if (error) throw error;
+
+        showToastLocal('Password updated successfully! Redirecting...', 'ok');
+        setTimeout(() => {
+          window.location.href = 'dashboard.html';
+        }, 1500);
+      } catch (err) {
+        showToastLocal(err.message || 'Failed to update password', 'err');
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+  </script>
+
+</body>
+</html>

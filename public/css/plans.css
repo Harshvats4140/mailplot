@@ -1,0 +1,37 @@
+.plan-page { padding: var(--gutter); max-width: 1440px; margin: auto; }
+.plan-page > p, .plan-card p, .usage-card p, .plan-accounts p, .billing-note p, .plan-dialog p { color: var(--text2); line-height: 1.6; }
+#plan-status:not(:empty), .request-note { background: var(--tint); border-radius: 10px; padding: 12px 18px; margin: 14px 0; font-size: 14px; }
+.usage-card,.plan-card,.plan-accounts,.billing-note { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow3); padding: 24px; }
+.usage-card, .request-note, .account-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.usage-card { margin-top: 24px; }
+.usage-card h2 { font-size: 25px; margin: 5px 0; }
+.usage-card > div:last-child { width: min(100%,480px); }
+.usage-card progress { width: 100%; display: block; margin: 6px 0; accent-color: var(--green); }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 18px; margin: 22px 0; }
+.plan-card { display: flex; flex-direction: column; gap: 18px; overflow-wrap: anywhere; }
+.plan-card.featured { border-color: #e7bc23; background: linear-gradient(var(--tint),var(--bg2) 65%); }
+.plan-card h2 { font-size: 21px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.plan-card small { font: 650 12px var(--font); padding: 4px 8px; background: var(--sun); color: var(--ink); border-radius: 6px; letter-spacing: 0; }
+.plan-card p { flex: 1; }
+.plan-card strong { font-size: 14px; font-weight: 550; }
+.plan-card svg { margin-right: 8px; }
+.plan-price { font: 760 32px/1.3 var(--font-d); letter-spacing: -.04em; }
+.plan-price span { font: 450 14px var(--font); color: var(--text2); letter-spacing: normal; }
+.billing-note p, .plan-accounts p { margin: 10px 0; max-width: 860px; }
+.billing-note span { font-weight: 650; font-size: 13px; }
+.plan-accounts { min-width: 0; padding: 20px; }
+.subscription-table { overflow-x: auto; margin: 16px -20px -15px; }
+.subscription-table td { white-space: nowrap; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-dialog { margin: auto; background: var(--bg2); color: var(--text); padding: 24px; width: min(450px,94%); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.plan-dialog::backdrop { background: #12141070; }
+.plan-dialog form { display: grid; gap: 14px; }
+.plan-dialog label { display: block; font-weight: 600; }
+.plan-dialog :is(input:not([type=checkbox]),select,textarea), #plan-search {
+  display: block; padding: 9px 12px; margin-top: 5px; background: var(--bg2);
+  border: 1px solid var(--border2); border-radius: 8px; width: 100%; font-weight: 450;
+}
+#plan-search { width: min(100%,240px); }
+.plan-dialog [role=alert] { color: var(--red); }
+.plan-dialog [role=alert]:empty { display: none; }
+.plan-dialog .plan-actions { justify-content: end; }

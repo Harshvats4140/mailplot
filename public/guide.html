@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Getting Started Guide — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/guide.css">
+</head>
+<body class="view-guide">
+
+  <!-- ══ PAGE TOPBAR ══ -->
+  <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar">
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg>
+    </button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a>
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Getting started</span>
+    </div>
+    <div class="topbar-right">
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+  <main class="page-scroll">
+    <div class="guide-page">
+
+      <!-- ══ HERO ══ -->
+      <section class="guide-hero">
+        <div>
+          <h1>Welcome to MailPilot Studio</h1>
+          <p>Follow this step-by-step onboarding guide to learn what you can do, set up your email App Password &amp; SMTP safely, import your audience, design campaigns, and send your first broadcast.</p>
+          <div class="guide-hero-actions">
+            <a href="setting.html" class="btn btn-primary">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#settings"/></svg> Configure SMTP
+            </a>
+            <a href="members.html" class="btn btn-outline">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg> Add members
+            </a>
+            <a href="composer.html" class="btn btn-outline">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg> Open composer
+            </a>
+          </div>
+        </div>
+        <aside class="guide-progress-box" aria-label="Onboarding progress">
+          <div class="guide-progress-top">
+            <span>Setup checklist</span>
+            <span id="guide-progress-label">0% complete</span>
+          </div>
+          <progress id="guide-progress-bar" max="6" value="0"></progress>
+          <div class="guide-progress-meta">
+            <span id="guide-progress-count">0 of 6 steps done</span>
+            <button type="button" class="copy-btn" id="reset-checklist">Reset</button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- ══ QUICK JUMP ══ -->
+      <nav class="guide-toc" aria-label="Guide sections">
+        <a href="#checklist">Checklist</a>
+        <a href="#what-you-can-do">What you can do</a>
+        <a href="#procedure">Step-by-step procedure</a>
+        <a href="#app-password">App Password &amp; SMTP setup</a>
+        <a href="#merge-tags">Merge tags</a>
+        <a href="#troubleshooting">Troubleshooting &amp; tips</a>
+      </nav>
+
+      <!-- ══ CHECKLIST ══ -->
+      <section class="guide-section" id="checklist">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> New member checklist</h2>
+        <p class="guide-lead">Complete each step in order — once you tick a step off, the <strong>next step opens automatically</strong>. Your progress is saved in your browser.</p>
+        <div class="checklist" id="onboarding-checklist">
+          <div class="check-step" data-step-card="account">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="account" aria-label="Mark step 1 complete">
+              <span class="check-step-title">1. Verify your account &amp; update profile</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Confirm your email from the verification link, sign in, and set your display name and organization details in Profile &amp; Sender Identity.</p>
+              <div class="check-step-actions">
+                <a href="profile.html" class="btn btn-sm btn-primary">Open Profile →</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="account">Mark complete &amp; next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-step" data-step-card="app-pass">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="app-pass" aria-label="Mark step 2 complete">
+              <span class="check-step-title">2. Turn on 2-Step Verification &amp; create an App Password</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Generate a dedicated 16-character App Password (Gmail/Zoho/Outlook) or SMTP API key (SendGrid/Mailgun/Mailercloud). Never use your regular email login password.</p>
+              <div class="check-step-actions">
+                <a href="#app-password" class="btn btn-sm btn-primary">View App Password Steps →</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="app-pass">Mark complete &amp; next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-step" data-step-card="smtp">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="smtp" aria-label="Mark step 3 complete">
+              <span class="check-step-title">3. Save SMTP settings once &amp; verify connection</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Paste your host, port, sender email, and App Password in Settings (or directly on Broadcast) and save — MailPilot encrypts and remembers them for all future broadcasts.</p>
+              <div class="check-step-actions">
+                <a href="setting.html" class="btn btn-sm btn-primary">Open Settings →</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="smtp">Mark complete &amp; next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-step" data-step-card="members">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="members" aria-label="Mark step 4 complete">
+              <span class="check-step-title">4. Add or import your first audience members</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Add contacts manually or upload a CSV/Excel sheet in Members. Use the built-in <strong>Download Sample CSV / Sample Excel</strong> buttons inside the Import modal.</p>
+              <div class="check-step-actions">
+                <a href="members.html" class="btn btn-sm btn-primary">Open Members →</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="members">Mark complete &amp; next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-step" data-step-card="email">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="email" aria-label="Mark step 5 complete">
+              <span class="check-step-title">5. Build your HTML email &amp; customize signature</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Use the Composer, built-in AI HTML Agent, or download our ready-to-edit sample HTML email file. Personalize with <code>{{Name}}</code> and keep <code>{{unsubscribe_url}}</code> in the footer.</p>
+              <div class="check-step-actions">
+                <a href="composer.html" class="btn btn-sm btn-primary">Open Composer →</a>
+                <a href="sample-email.html" download="sample-email.html" class="btn btn-sm btn-outline">Download Sample HTML</a>
+                <a href="sample-email.html" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Preview Sample</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="email">Mark complete &amp; next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-step" data-step-card="send">
+            <div class="check-step-head">
+              <input type="checkbox" data-step="send" aria-label="Mark step 6 complete">
+              <span class="check-step-title">6. Send a test broadcast &amp; check Analytics</span>
+              <button type="button" class="check-step-toggle" aria-expanded="false">Open</button>
+            </div>
+            <div class="check-step-body">
+              <p>Send to a small test group first, confirm inbox delivery and formatting, then send to your full audience and monitor opens and monthly quota usage.</p>
+              <div class="check-step-actions">
+                <a href="broadcast.html" class="btn btn-sm btn-primary">Open Broadcast →</a>
+                <a href="stats.html" class="btn btn-sm btn-outline">View Analytics</a>
+                <button type="button" class="btn btn-sm btn-outline" data-complete-step="send">Finish checklist</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="guide-complete-banner" id="guide-complete-banner" role="status">
+          <span><strong>All 6 onboarding steps complete!</strong> You're ready to run campaigns with MailPilot Studio.</span>
+          <a href="broadcast.html" class="btn btn-sm btn-primary">Go to Broadcast →</a>
+        </div>
+      </section>
+
+      <!-- ══ WHAT YOU CAN DO ══ -->
+      <section class="guide-section" id="what-you-can-do">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg> What you can do in MailPilot Studio</h2>
+        <p class="guide-lead">Everything you need to manage your mailing list, design HTML emails, and run tracked campaigns in one place.</p>
+        <div class="feature-grid">
+          <a class="feature-card" href="dashboard.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg></span>
+            <h3>Dashboard</h3>
+            <p>See total members, campaigns, recent sends, daily dispatch chart, success rate, and workspace activity.</p>
+            <small>Open Dashboard →</small>
+          </a>
+          <a class="feature-card" href="members.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg></span>
+            <h3>Members</h3>
+            <p>Create, edit, search, group, soft-delete, and bulk-import contacts via CSV or Excel spreadsheets. Every user has an isolated private list.</p>
+            <small>Manage Members →</small>
+          </a>
+          <a class="feature-card" href="composer.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg></span>
+            <h3>Composer</h3>
+            <p>Build responsive HTML emails with banners, event details, CTAs, colors, fonts, live preview, merge tags, and direct HTML code editing.</p>
+            <small>Open Composer →</small>
+          </a>
+          <a class="feature-card" href="template.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layers"/></svg></span>
+            <h3>Templates</h3>
+            <p>Pick ready-made layouts for events, newsletters, announcements, welcomes, promotions, and reminders.</p>
+            <small>Browse Templates →</small>
+          </a>
+          <a class="feature-card" href="broadcast.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg></span>
+            <h3>Broadcast</h3>
+            <p>Send personalized campaigns to All members, a specific Group, or selected contacts with configurable delays and batch pauses.</p>
+            <small>Open Broadcast →</small>
+          </a>
+          <a class="feature-card" href="stats.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chart-no-axes-combined"/></svg></span>
+            <h3>Analytics</h3>
+            <p>Track sent counts, total opens, unique opens, open rate, and timestamped delivery logs for your campaigns.</p>
+            <small>View Analytics →</small>
+          </a>
+          <a class="feature-card" href="setting.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#settings"/></svg></span>
+            <h3>Settings</h3>
+            <p>Save your encrypted SMTP credentials, default sender name/email, and verify connectivity before sending.</p>
+            <small>Open Settings →</small>
+          </a>
+          <a class="feature-card" href="plans.html">
+            <span class="feature-icon"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#activity"/></svg></span>
+            <h3>Plans &amp; Quota</h3>
+            <p>Check your remaining monthly email allowance (resets on the 1st of each UTC month) and request a plan upgrade anytime.</p>
+            <small>View Plans →</small>
+          </a>
+        </div>
+      </section>
+
+      <!-- ══ STEP-BY-STEP PROCEDURE ══ -->
+      <section class="guide-section" id="procedure">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Step-by-step procedure</h2>
+        <p class="guide-lead">Recommended workflow from your very first sign-in to sending a successful campaign.</p>
+        <div class="steps-list">
+          <div class="step-row">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Sign up &amp; confirm your email</h3>
+              <p>Register using a real email address, click the confirmation link sent to your inbox, and sign in. Your workspace starts on the <strong>Free plan</strong> (500 emails/month) with your own private member list, campaigns, and encrypted settings.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Set up your SMTP App Password in Settings</h3>
+              <p>Before sending emails, connect a sender account in <a href="setting.html">Settings</a>. Never enter your regular email login password — use an <strong>App Password</strong> (or provider API key) as shown in the <a href="#app-password">provider guide below</a>. Passwords are stored encrypted with AES-256-GCM on the server and always masked as <code>••••••••</code>.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Import or add your audience</h3>
+              <p>Go to <a href="members.html">Members</a> to add individuals or bulk-import a spreadsheet (<code>.csv</code> or <code>.xlsx</code>). Recommended columns:</p>
+              <ul>
+                <li><code>name</code> — Recipient's display name (used for <code>{{Name}}</code>)</li>
+                <li><code>email</code> — Valid email address (required; duplicates per account are prevented)</li>
+                <li><code>group</code> — Segment name like <code>VIP</code>, <code>Students</code>, or <code>General</code></li>
+                <li><code>college</code> &amp; <code>phone</code> — Optional merge fields</li>
+              </ul>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">4</div>
+            <div>
+              <h3>Create &amp; save your campaign</h3>
+              <p>Choose a starting layout in <a href="template.html">Templates</a> or build from scratch in <a href="composer.html">Composer</a>. Add your subject line, content, CTA button, and keep <code>{{unsubscribe_url}}</code> in the footer so recipients can opt out cleanly with a signed one-click link. Save the campaign before broadcasting.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">5</div>
+            <div>
+              <h3>Test with yourself first</h3>
+              <p>Add your own email to a small group (e.g., <code>Test</code>) and run a test send in <a href="broadcast.html">Broadcast</a>. Check how the email looks on desktop &amp; mobile, verify every link works, and make sure it lands in the inbox rather than spam.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">6</div>
+            <div>
+              <h3>Send your broadcast safely</h3>
+              <p>Select your audience (<strong>All</strong>, <strong>Group</strong>, or <strong>Selected</strong>) and leave reasonable delays enabled (for Gmail, use a delay of at least <code>1000–2000 ms</code> and smaller batches like <code>25–50</code> to avoid provider throttling). Keep the tab open until the progress bar finishes.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">7</div>
+            <div>
+              <h3>Review Analytics &amp; manage unsubscribes</h3>
+              <p>Open <a href="stats.html">Analytics</a> to track sent emails, total opens, unique opens, and open rate. Members who click unsubscribe are automatically marked unsubscribed and skipped in future sends. Clearing stats hides the feed but does <strong>not</strong> refund your monthly quota.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ HOW TO GET APP PASSWORD & SMTP SETUP ══ -->
+      <section class="guide-section" id="app-password">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg> How to get an App Password &amp; configure SMTP</h2>
+        <p class="guide-lead">Choose your email provider below, copy the exact SMTP settings into <a href="setting.html">Settings</a>, and click <strong>Test Connection</strong>.</p>
+
+        <div class="provider-tabs" role="tablist" aria-label="Email providers">
+          <button type="button" class="provider-tab" role="tab" aria-selected="true" data-provider="gmail">Gmail</button>
+          <button type="button" class="provider-tab" role="tab" aria-selected="false" data-provider="outlook">Outlook / Office 365</button>
+          <button type="button" class="provider-tab" role="tab" aria-selected="false" data-provider="zoho">Zoho Mail</button>
+          <button type="button" class="provider-tab" role="tab" aria-selected="false" data-provider="relay">SendGrid / Mailgun / Mailercloud / SES</button>
+        </div>
+
+        <!-- Gmail -->
+        <div class="provider-panel active" data-panel="gmail" role="tabpanel">
+          <div class="smtp-grid">
+            <div class="smtp-kv"><div><small>SMTP Host</small><strong>smtp.gmail.com</strong></div><button type="button" class="copy-btn" data-copy="smtp.gmail.com">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (TLS)</small><strong>587</strong></div><button type="button" class="copy-btn" data-copy="587">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (SSL)</small><strong>465</strong></div><button type="button" class="copy-btn" data-copy="465">Copy</button></div>
+            <div class="smtp-kv"><div><small>Username</small><strong>Your full Gmail address</strong></div></div>
+          </div>
+          <ol class="provider-steps">
+            <li>Open your <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">Google Account Security page</a>.</li>
+            <li>Under <strong>How you sign in to Google</strong>, enable <strong>2-Step Verification</strong> (required — App Passwords do not appear without it).</li>
+            <li>Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Passwords</a> (or search “App passwords” in the top search bar of your Google Account).</li>
+            <li>Enter an app name like <strong>MailPilot Studio</strong> and click <strong>Create</strong>.</li>
+            <li>Google displays a <strong>16-character password</strong> (e.g., <code>abcd efgh ijkl mnop</code>). Copy it and paste it into MailPilot <strong>Settings → SMTP Password</strong> (remove spaces if needed).</li>
+            <li>Click <strong>Save Settings</strong>, then click <strong>Test Connection</strong>.</li>
+          </ol>
+          <div class="guide-callout warn">
+            <strong>Important for Gmail:</strong> Free personal Gmail accounts have a daily limit of ~500 recipients/day (Google Workspace: ~2,000/day). For larger newsletters, use a dedicated relay like SendGrid, Mailgun, Mailercloud, Zoho, or AWS SES.
+          </div>
+        </div>
+
+        <!-- Outlook / Office 365 -->
+        <div class="provider-panel" data-panel="outlook" role="tabpanel">
+          <div class="smtp-grid">
+            <div class="smtp-kv"><div><small>SMTP Host</small><strong>smtp.office365.com</strong></div><button type="button" class="copy-btn" data-copy="smtp.office365.com">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (STARTTLS)</small><strong>587</strong></div><button type="button" class="copy-btn" data-copy="587">Copy</button></div>
+            <div class="smtp-kv"><div><small>Encryption</small><strong>TLS / STARTTLS</strong></div></div>
+            <div class="smtp-kv"><div><small>Username</small><strong>Full Outlook/M365 email</strong></div></div>
+          </div>
+          <ol class="provider-steps">
+            <li>Open <a href="https://account.microsoft.com/security" target="_blank" rel="noopener">Microsoft Account Security</a> and turn on <strong>Two-step verification</strong>.</li>
+            <li>Under <strong>Advanced security options → App passwords</strong>, select <strong>Create a new app password</strong>.</li>
+            <li>Paste the generated password into <strong>Settings → SMTP Password</strong> along with your full email address as the username.</li>
+            <li>If using a work/school Microsoft 365 account, ask your IT admin to enable <strong>Authenticated SMTP (SMTP AUTH)</strong> for your mailbox in the Microsoft 365 Admin Center.</li>
+          </ol>
+          <div class="guide-callout">
+            <strong>Note:</strong> Personal Outlook/Hotmail accounts may restrict basic SMTP AUTH; if Microsoft blocks app passwords on your account, use Zoho, SendGrid, Mailgun, or Mailercloud instead.
+          </div>
+        </div>
+
+        <!-- Zoho Mail -->
+        <div class="provider-panel" data-panel="zoho" role="tabpanel">
+          <div class="smtp-grid">
+            <div class="smtp-kv"><div><small>SMTP Host (Global)</small><strong>smtp.zoho.com</strong></div><button type="button" class="copy-btn" data-copy="smtp.zoho.com">Copy</button></div>
+            <div class="smtp-kv"><div><small>SMTP Host (India)</small><strong>smtp.zoho.in</strong></div><button type="button" class="copy-btn" data-copy="smtp.zoho.in">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (SSL / TLS)</small><strong>465 / 587</strong></div><button type="button" class="copy-btn" data-copy="465">Copy</button></div>
+            <div class="smtp-kv"><div><small>Username</small><strong>Full Zoho email address</strong></div></div>
+          </div>
+          <ol class="provider-steps">
+            <li>Sign in to <a href="https://accounts.zoho.com" target="_blank" rel="noopener">Zoho Accounts</a> (or <code>accounts.zoho.in</code> for India data center).</li>
+            <li>Enable <strong>Multi-Factor Authentication (MFA)</strong> under <strong>Security → Multi-Factor Auth</strong>.</li>
+            <li>Go to <strong>Security → App Passwords → Generate New Password</strong>.</li>
+            <li>Name it <strong>MailPilot Studio</strong>, copy the generated password, and paste it into MailPilot <strong>Settings → SMTP Password</strong>.</li>
+            <li>Make sure your <strong>From Email</strong> matches your Zoho email or a verified alias.</li>
+          </ol>
+        </div>
+
+        <!-- Relay Providers -->
+        <div class="provider-panel" data-panel="relay" role="tabpanel">
+          <div class="smtp-grid">
+            <div class="smtp-kv"><div><small>SendGrid</small><strong>smtp.sendgrid.net</strong></div><button type="button" class="copy-btn" data-copy="smtp.sendgrid.net">Copy</button></div>
+            <div class="smtp-kv"><div><small>Mailgun</small><strong>smtp.mailgun.org</strong></div><button type="button" class="copy-btn" data-copy="smtp.mailgun.org">Copy</button></div>
+            <div class="smtp-kv"><div><small>Mailercloud</small><strong>smtp.mailercloud.com</strong></div><button type="button" class="copy-btn" data-copy="smtp.mailercloud.com">Copy</button></div>
+            <div class="smtp-kv"><div><small>AWS SES (us-east-1)</small><strong>email-smtp.us-east-1.amazonaws.com</strong></div><button type="button" class="copy-btn" data-copy="email-smtp.us-east-1.amazonaws.com">Copy</button></div>
+          </div>
+          <ol class="provider-steps">
+            <li><strong>Verify your sender domain</strong> (SPF, DKIM, and DMARC records) inside your provider dashboard for high inbox deliverability.</li>
+            <li><strong>SendGrid:</strong> Create an API Key with <em>Mail Send</em> permission. Use username <code>apikey</code>, port <code>587</code>, and your API Key as the SMTP Password.</li>
+            <li><strong>Mailgun:</strong> Open <em>Sending → Domain settings → SMTP credentials</em>, copy the SMTP login &amp; password, and use port <code>587</code>.</li>
+            <li><strong>Mailercloud:</strong> Paste your Mailercloud API key (starts with <code>uFUEB-</code>) as SMTP Password — MailPilot automatically uses the Mailercloud REST API with SMTP fallback.</li>
+            <li><strong>AWS SES:</strong> Generate SMTP credentials in the SES console (these differ from normal IAM keys). If using another AWS region, ask your server admin to add that host to <code>SMTP_ALLOWED_HOSTS</code> in <code>.env</code>.</li>
+          </ol>
+          <div class="guide-callout">
+            <strong>Security note:</strong> Never share your App Password or API key in chat or screenshots. If a key is ever exposed, revoke it immediately in your provider dashboard and update Settings.
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ MERGE TAGS ══ -->
+      <section class="guide-section" id="merge-tags">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#tags"/></svg> Personalization merge tags</h2>
+        <p class="guide-lead">Click any tag to copy it and paste it inside your subject line, greeting, or email body. MailPilot automatically replaces each tag per recipient.</p>
+        <div class="tag-grid">
+          <div class="tag-card"><div><code>{{Name}}</code><span>Recipient's full name</span></div><button type="button" class="copy-btn" data-copy="{{Name}}">Copy</button></div>
+          <div class="tag-card"><div><code>{{Email}}</code><span>Recipient's email address</span></div><button type="button" class="copy-btn" data-copy="{{Email}}">Copy</button></div>
+          <div class="tag-card"><div><code>{{College}}</code><span>Organization or college field</span></div><button type="button" class="copy-btn" data-copy="{{College}}">Copy</button></div>
+          <div class="tag-card"><div><code>{{Phone}}</code><span>Phone number field</span></div><button type="button" class="copy-btn" data-copy="{{Phone}}">Copy</button></div>
+          <div class="tag-card"><div><code>{{Group}}</code><span>Member's segment/group name</span></div><button type="button" class="copy-btn" data-copy="{{Group}}">Copy</button></div>
+          <div class="tag-card"><div><code>{{unsubscribe_url}}</code><span>Signed one-click unsubscribe link</span></div><button type="button" class="copy-btn" data-copy="{{unsubscribe_url}}">Copy</button></div>
+        </div>
+      </section>
+
+      <!-- ══ TROUBLESHOOTING ══ -->
+      <section class="guide-section" id="troubleshooting">
+        <h2><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#shield-check"/></svg> Troubleshooting &amp; deliverability tips</h2>
+        <p class="guide-lead">Quick fixes for the most common issues new members run into.</p>
+        <div class="faq-list">
+          <details>
+            <summary>Error: 535 / Username and Password not accepted</summary>
+            <p>You used your normal email login password instead of an App Password, or 2-Step Verification is turned off. Create a new App Password following the instructions above, make sure there are no leading/trailing spaces, and ensure Username is your full email address.</p>
+          </details>
+          <details>
+            <summary>Error: SMTP host is not allowed</summary>
+            <p>For security, MailPilot only allows public SMTP providers in its allowlist (Gmail, Outlook/Office 365, Zoho, Zoho India, SendGrid, Mailgun, Mailercloud, AWS SES us-east-1). If you use a custom mail server or another SES region, ask your administrator to add its hostname to <code>SMTP_ALLOWED_HOSTS</code> in <code>.env</code> and restart the server.</p>
+          </details>
+          <details>
+            <summary>Error: Monthly email limit reached (PLAN_LIMIT)</summary>
+            <p>Your account reached its monthly UTC quota. Check your current usage on <a href="plans.html">Plans</a> — quotas reset automatically on the 1st of every UTC month, or you can request a plan upgrade for admin approval.</p>
+          </details>
+          <details>
+            <summary>My emails are going to Spam</summary>
+            <p>Avoid all-caps subjects or excessive links, include a clear sender name and <code>{{unsubscribe_url}}</code> footer, test with a small group first, and configure SPF/DKIM/DMARC on your custom sending domain when using Zoho, SendGrid, Mailgun, or SES.</p>
+          </details>
+          <details>
+            <summary>Why are open counts sometimes lower or higher than expected?</summary>
+            <p>Open tracking uses a 1×1 pixel loaded when a recipient's email app fetches images. Some privacy-focused email clients block images (under-reporting opens), while Apple Mail Privacy Protection or scanners may preload pixels (over-reporting opens).</p>
+          </details>
+          <details>
+            <summary>I don't see the Admin panel in the sidebar</summary>
+            <p>The Admin panel is only visible to verified accounts authorized by the server administrator (via <code>ADMIN_EMAILS</code> or Supabase admin role). Regular members have full access to their own Dashboard, Members, Composer, Templates, Broadcast, Analytics, Plans, Profile, Settings, and this Guide.</p>
+          </details>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg">Success!</span>
+  </div>
+
+  <!-- Scripts -->
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/guide.js"></script>
+</body>
+</html>

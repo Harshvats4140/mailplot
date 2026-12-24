@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Templates — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+    <style>
+        /* ═══════════════════════════════════════════
+       TEMPLATES PAGE — LOCAL OVERRIDES
+    ═══════════════════════════════════════════ */
+
+        /* Full page scroll for templates */
+        .app-body {
+            overflow-y: auto;
+        }
+
+        #panel-templates {
+            flex-direction: column;
+            overflow: visible;
+            width: 100%;
+        }
+
+        /* ── PAGE HEADER ── */
+        .tpl-page-header {
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            padding: 1.6rem 2rem 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .tpl-page-header-inner {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .tpl-page-title h1 {
+            font-family: var(--font-d);
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 0.3rem;
+        }
+
+        .tpl-page-title h1 span {
+            color: var(--accent);
+        }
+
+        .tpl-page-title p {
+            font-size: 0.83rem;
+            color: var(--text2);
+        }
+
+        .tpl-page-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* ── FILTER BAR ── */
+        .tpl-filter-bar {
+            padding: 0.85rem 2rem;
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .filter-bar-inner {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Search */
+        .tpl-search {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 0.42rem 0.85rem;
+            transition: border 0.18s, box-shadow 0.18s;
+            min-width: 240px;
+        }
+
+        .tpl-search:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.1);
+        }
+
+        .tpl-search i {
+            color: var(--text2);
+            font-size: 0.77rem;
+        }
+
+        .tpl-search input {
+            flex: 1;
+            background: none;
+            border: none;
+            outline: none;
+            color: var(--text);
+            font-family: var(--font);
+            font-size: 0.81rem;
+        }
+
+        /* Category filters */
+        .cat-filters {
+            display: flex;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+
+        .cat-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.33rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: var(--bg3);
+            color: var(--text2);
+            font-family: var(--font);
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.18s;
+            white-space: nowrap;
+        }
+
+        .cat-btn i {
+            font-size: 0.7rem;
+        }
+
+        .cat-btn:hover {
+            border-color: var(--border2);
+            color: var(--text);
+            background: var(--surface);
+        }
+
+        .cat-btn.active {
+            border-color: var(--accent);
+            background: rgba(79, 142, 247, 0.1);
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Sort + view */
+        .filter-right {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .sort-select {
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            color: var(--text2);
+            font-family: var(--font);
+            font-size: 0.76rem;
+            padding: 0.35rem 0.7rem;
+            outline: none;
+            cursor: pointer;
+            transition: border 0.18s;
+        }
+
+        .sort-select:focus {
+            border-color: var(--accent);
+        }
+
+        .sort-select option {
+            background: var(--bg2);
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 2px;
+        }
+
+        .view-btn {
+            width: 30px;
+            height: 30px;
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            background: var(--bg3);
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.73rem;
+            transition: all 0.18s;
+        }
+
+        .view-btn.active {
+            background: var(--surface);
+            border-color: var(--border2);
+            color: var(--text);
+        }
+
+        .view-btn:hover:not(.active) {
+            background: var(--surface);
+        }
+
+        /* ── TEMPLATE GRID AREA ── */
+        .tpl-main {
+            flex: 1;
+            padding: 1.5rem 2rem 2rem;
+        }
+
+        .tpl-main-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Results count */
+        .results-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .results-count {
+            font-size: 0.77rem;
+            color: var(--text2);
+        }
+
+        .results-count strong {
+            color: var(--text);
+        }
+
+        /* Grid layout */
+        .templates-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.1rem;
+        }
+
+        .templates-grid.list-view {
+            grid-template-columns: 1fr;
+            gap: 0.6rem;
+        }
+
+        /* Template card */
+        .tpl-card-item {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: var(--r2);
+            overflow: hidden;
+            transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tpl-card-item:hover {
+            border-color: var(--border2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(79, 142, 247, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .tpl-card-item.selected {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(79, 142, 247, 0.2);
+        }
+
+        /* Card preview area */
+        .card-preview-wrap {
+            position: relative;
+            background: #e8ecf0;
+            height: 180px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .card-preview-wrap iframe {
+            width: 200%;
+            height: 200%;
+            border: none;
+            transform: scale(0.5);
+            transform-origin: top left;
+            pointer-events: none;
+        }
+
+        .card-preview-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: rgba(7, 16, 31, 0.65);
+            backdrop-filter: blur(2px);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .tpl-card-item:hover .card-preview-overlay {
+            opacity: 1;
+        }
+
+        .tpl-cat-badge {
+            position: absolute;
+            top: 0.6rem;
+            left: 0.6rem;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 0.15rem 0.5rem;
+            border-radius: 20px;
+            backdrop-filter: blur(6px);
+        }
+
+        .tpl-pro-badge {
+            position: absolute;
+            top: 0.6rem;
+            right: 0.6rem;
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 0.15rem 0.5rem;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--gold), #ff9a3c);
+            color: #000;
+        }
+
+        /* Card meta */
+        .card-meta {
+            padding: 0.85rem 1rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .card-meta-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.4rem;
+        }
+
+        .card-name {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text);
+            font-family: var(--font-d);
+            line-height: 1.2;
+        }
+
+        .card-desc {
+            font-size: 0.74rem;
+            color: var(--text2);
+            line-height: 1.5;
+            flex: 1;
+        }
+
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+            margin-top: 0.1rem;
+        }
+
+        .card-tag {
+            font-size: 0.62rem;
+            font-weight: 600;
+            padding: 0.1rem 0.42rem;
+            border-radius: 20px;
+            background: var(--surface2);
+            color: var(--text2);
+            border: 1px solid var(--border);
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.6rem 1rem;
+            border-top: 1px solid var(--border);
+            background: var(--bg);
+        }
+
+        .card-uses {
+            font-size: 0.69rem;
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            gap: 0.28rem;
+        }
+
+        .card-uses i {
+            font-size: 0.65rem;
+        }
+
+        /* Star rating */
+        .card-stars {
+            display: flex;
+            gap: 1px;
+            margin-left: auto;
+        }
+
+        .card-stars i {
+            font-size: 0.62rem;
+            color: var(--gold);
+        }
+
+        .card-stars i.empty {
+            color: var(--surface2);
+        }
+
+        /* Fav button */
+        .card-fav {
+            width: 26px;
+            height: 26px;
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            background: var(--surface);
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.72rem;
+            transition: all 0.18s;
+        }
+
+        .card-fav:hover,
+        .card-fav.active {
+            color: #ff6b6b;
+            border-color: rgba(255, 107, 107, 0.3);
+            background: rgba(255, 107, 107, 0.1);
+        }
+
+        /* ── LIST VIEW ── */
+        .tpl-card-item.list-mode {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .tpl-card-item.list-mode .card-preview-wrap {
+            width: 140px;
+            height: 90px;
+            flex-shrink: 0;
+            border-radius: 0;
+        }
+
+        .tpl-card-item.list-mode .card-meta {
+            flex-direction: row;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.7rem 1rem;
+        }
+
+        .tpl-card-item.list-mode .card-name {
+            min-width: 160px;
+        }
+
+        .tpl-card-item.list-mode .card-desc {
+            -webkit-line-clamp: 1;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .tpl-card-item.list-mode .card-tags {
+            flex-wrap: nowrap;
+            overflow: hidden;
+        }
+
+        .tpl-card-item.list-mode .card-footer {
+            border: none;
+            background: none;
+            padding: 0;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+
+        /* ── EMPTY STATE ── */
+        .tpl-empty {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text2);
+        }
+
+        .tpl-empty i {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 0.8rem;
+            opacity: 0.2;
+        }
+
+        .tpl-empty h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 0.3rem;
+        }
+
+        .tpl-empty p {
+            font-size: 0.82rem;
+        }
+
+        /* ── MODAL: FULL TEMPLATE PREVIEW ── */
+        .preview-modal .modal-box {
+            width: 900px;
+            max-width: 96vw;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .preview-modal-head {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 1rem 1.3rem;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .preview-modal-head h3 {
+            font-family: var(--font-d);
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .preview-modal-meta {
+            display: flex;
+            gap: 0.5rem;
+            margin-left: 0.3rem;
+        }
+
+        .preview-modal-body {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .preview-modal-frame-wrap {
+            flex: 1;
+            overflow-y: auto;
+            background: #e8ecf0;
+        }
+
+        #modal-preview-iframe {
+            width: 100%;
+            height: 600px;
+            border: none;
+            display: block;
+        }
+
+        .preview-modal-sidebar {
+            width: 240px;
+            border-left: 1px solid var(--border);
+            padding: 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .preview-modal-sidebar h4 {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--text2);
+            margin-bottom: 0.3rem;
+        }
+
+        .preview-modal-footer {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem 1.3rem;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        /* ── CUSTOM TEMPLATE CREATOR ── */
+        .create-tpl-card {
+            background: var(--bg2);
+            border: 2px dashed var(--border2);
+            border-radius: var(--r2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            padding: 2rem 1rem;
+            cursor: pointer;
+            transition: all 0.22s;
+            min-height: 280px;
+            text-align: center;
+        }
+
+        .create-tpl-card:hover {
+            border-color: var(--accent);
+            background: rgba(79, 142, 247, 0.04);
+        }
+
+        .create-tpl-card i {
+            font-size: 1.8rem;
+            color: var(--text2);
+            opacity: 0.5;
+        }
+
+        .create-tpl-card span {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text2);
+        }
+
+        .create-tpl-card small {
+            font-size: 0.71rem;
+            color: var(--text2);
+            opacity: 0.7;
+        }
+
+        /* ── SECTION LABELS ── */
+        .tpl-section-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--text2);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 1.4rem 0 0.8rem;
+        }
+
+        .tpl-section-label::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .tpl-section-label:first-child {
+            margin-top: 0;
+        }
+
+        /* ── POWERED STRIP ── */
+        .powered-strip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            padding: 0.32rem;
+            background: var(--bg);
+            border-top: 1px solid var(--border);
+            font-size: 0.63rem;
+            color: var(--text2);
+            flex-shrink: 0;
+        }
+
+        .powered-strip a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .powered-strip a:hover {
+            text-decoration: underline;
+        }
+
+        /* Skeleton loader */
+        .skeleton {
+            background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%);
+            background-size: 200% 100%;
+            animation: skelLoad 1.4s ease infinite;
+            border-radius: 4px;
+        }
+
+        @keyframes skelLoad {
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        /* Tooltip */
+        [data-tip] {
+            position: relative;
+        }
+
+        [data-tip]::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.25rem 0.55rem;
+            border-radius: 6px;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            box-shadow: var(--shadow2);
+            z-index: 100;
+        }
+
+        [data-tip]:hover::after {
+            opacity: 1;
+        }
+    </style>
+  <link rel="stylesheet" href="css/workspace.css">
+</head>
+
+<body class="view-template">
+
+    <!-- ══ TOPBAR ══ -->
+    <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Templates</span>
+    </div>
+    <div class="topbar-right">
+      <button hidden style="display:none" class="btn btn-outline" id="btn-export-csv" title="Export members as CSV"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#download"/></svg><span>Export CSV</span></button>
+      <button class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+    <!-- ══ APP BODY ══ -->
+    <div class="app-body" style="overflow-y:auto; flex-direction:column">
+
+        <div class="tab-panel active" id="panel-templates"
+            style="flex-direction:column; overflow:visible; min-height:100%">
+
+            <!-- PAGE HEADER -->
+            <div class="tpl-page-header">
+                <div class="tpl-page-header-inner">
+                    <div class="tpl-page-title">
+                        <h1>Email <span>Templates</span></h1>
+                        <p>Preview a design or import your own HTML to start a new draft.</p>
+                    </div>
+                    <div class="tpl-page-actions">
+                        <button class="btn btn-outline btn-sm" id="btn-import-tpl">
+                            <i class="fa-solid fa-file-import"></i> Import HTML
+                        </button>
+                        <button class="btn btn-gradient btn-sm" id="btn-create-tpl">
+                            <i class="fa-solid fa-plus"></i> Create Template
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FILTER BAR -->
+            <div class="tpl-filter-bar">
+                <div class="filter-bar-inner">
+                    <!-- Search -->
+                    <div class="tpl-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="tpl-search-input" placeholder="Search templates…">
+                    </div>
+
+                    <!-- Category filters -->
+                    <div class="cat-filters">
+                        <button class="cat-btn active" data-cat="all"><i class="fa-solid fa-grip"></i> All</button>
+                        <button class="cat-btn" data-cat="event"><i class="fa-solid fa-calendar-days"></i>
+                            Events</button>
+                        <button class="cat-btn" data-cat="newsletter"><i class="fa-solid fa-newspaper"></i>
+                            Newsletter</button>
+                        <button class="cat-btn" data-cat="announcement"><i class="fa-solid fa-bullhorn"></i>
+                            Announcement</button>
+                        <button class="cat-btn" data-cat="welcome"><i class="fa-solid fa-hand"></i>
+                            Welcome</button>
+                        <button class="cat-btn" data-cat="promotion"><i class="fa-solid fa-tag"></i> Promotion</button>
+                        <button class="cat-btn" data-cat="reminder"><i class="fa-solid fa-bell"></i> Reminder</button>
+                        <button class="cat-btn" data-cat="custom"><i class="fa-solid fa-user-pen"></i> My
+                            Templates</button>
+                    </div>
+
+                    <!-- Sort + View -->
+                    <div class="filter-right">
+                        <select class="sort-select" id="tpl-sort">
+                            <option value="popular">Featured</option>
+                            <option value="newest">Newest First</option>
+                            <option value="name">Name A–Z</option>
+                        </select>
+                        <div class="view-toggle">
+                            <button class="view-btn active" id="view-grid" data-tip="Grid view"><i
+                                    class="fa-solid fa-grip"></i></button>
+                            <button class="view-btn" id="view-list" data-tip="List view"><i
+                                    class="fa-solid fa-list"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TEMPLATE GRID -->
+            <div class="tpl-main">
+                <div class="tpl-main-inner">
+                    <div class="results-row">
+                        <div class="results-count"><strong id="result-count">0</strong> templates</div>
+                        <div style="font-size:0.72rem;color:var(--text2)">Click any template to preview &amp; load into
+                            Composer</div>
+                    </div>
+
+                    <div class="templates-grid" id="templates-grid">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /panel-templates -->
+
+    </div><!-- /app-body -->
+
+    <!-- Powered by -->
+
+    <!-- ══ PREVIEW MODAL ══ -->
+    <div class="modal-overlay preview-modal" id="modal-preview">
+        <div class="modal-box">
+            <div class="preview-modal-head">
+                <button class="modal-close" id="modal-close"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="modal-title">Template Preview</h3>
+                <div class="preview-modal-meta">
+                    <span class="badge badge-blue" id="modal-cat-badge"></span>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:0.4rem">
+                    <button class="btn btn-sm btn-outline" id="modal-copy-html"><i class="fa-solid fa-copy"></i> Copy
+                        HTML</button>
+                    <button class="btn btn-sm btn-gradient" id="modal-use-tpl"><i
+                            class="fa-solid fa-wand-magic-sparkles"></i> Use Template</button>
+                </div>
+            </div>
+
+            <div class="preview-modal-body">
+                <div class="preview-modal-frame-wrap">
+                    <iframe id="modal-preview-iframe" title="Template Preview"></iframe>
+                </div>
+                <div class="preview-modal-sidebar">
+                    <div>
+                        <h4>About</h4>
+                        <div style="font-size:0.79rem;color:var(--text2);line-height:1.55" id="modal-desc">—</div>
+                    </div>
+                    <div>
+                        <h4>Tags</h4>
+                        <div class="card-tags" id="modal-tags"></div>
+                    </div>
+                    <div>
+                        <h4>Details</h4>
+                        <div style="font-size:0.76rem;color:var(--text2);display:flex;flex-direction:column;gap:0.4rem"
+                            id="modal-details"></div>
+                    </div>
+                    <div>
+                        <h4>Viewport</h4>
+                        <div style="display:flex;gap:0.35rem">
+                            <button class="btn btn-sm btn-outline modal-vp-btn active" data-vp="desktop"><i
+                                    class="fa-solid fa-desktop"></i></button>
+                            <button class="btn btn-sm btn-outline modal-vp-btn" data-vp="mobile"><i
+                                    class="fa-solid fa-mobile-screen-button"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="preview-modal-footer">
+                <div style="font-size:0.72rem;color:var(--text2)">
+                    <i class="fa-solid fa-circle-info" style="color:var(--gold);margin-right:0.3rem"></i>
+                    Loading this template will replace your current Composer content.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ IMPORT HTML MODAL ══ -->
+    <div class="modal-overlay" id="modal-import">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3><i class="fa-solid fa-file-import" style="color:var(--accent);margin-right:0.4rem"></i>Import HTML
+                    Template</h3>
+                <button class="modal-close" id="import-modal-close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="field" style="margin-bottom:0.8rem">
+                <label>Template Name</label>
+                <input type="text" id="import-tpl-name" placeholder="My Custom Template">
+            </div>
+            <div style="margin-bottom:0.8rem">
+                <div class="csv-drop-zone" id="html-drop-zone"
+                    onclick="document.getElementById('html-file-input').click()">
+                    <i class="fa-solid fa-file-code"></i>
+                    <p>Drop your <strong>.html</strong> file here or click to browse</p>
+                    <p style="margin-top:0.3rem;font-size:0.7rem">Inline-styled HTML email files only</p>
+                </div>
+                <input type="file" id="html-file-input" accept=".html,.htm" style="display:none">
+            </div>
+            <div style="font-size:0.75rem;color:var(--text2);margin-bottom:1rem">
+                Or paste HTML directly:
+            </div>
+            <div class="field">
+                <textarea id="import-html-code" rows="6" placeholder="Paste your HTML here…"
+                    style="font-family:var(--font-m);font-size:0.74rem;resize:vertical"></textarea>
+            </div>
+            <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+                <button class="btn btn-ghost btn-sm" id="import-modal-cancel">Cancel</button>
+                <button class="btn btn-gradient btn-sm" id="btn-confirm-import">
+                    <i class="fa-solid fa-upload"></i> Save Template
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ TOAST ══ -->
+    <div class="toast" id="toast"><i class="fa-solid fa-circle-check"></i><span id="toast-msg"></span></div>
+
+    <script src="assets/supabase.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/template.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,209 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+
+// Ensure deterministic in-memory DB and test secrets before loading server modules
+process.env.MAILPILOT_DB = ':memory:';
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://example.supabase.co';
+process.env.SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'test-anon-key';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-service-role-key';
+process.env.ENCRYPTION_KEY = 'test-encryption-key-for-gcm';
+process.env.PREFERENCE_SECRET = 'test-preference-secret-hmac';
+
+const { openStore } = require('../server/store');
+const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken } = require('../server/lib/crypto');
+const { isPrivateAddress, validateSmtpHost } = require('../server/lib/smtp');
+const { resolvePublicBaseUrl, normalizeBaseUrl, isLocalUrl } = require('../server/lib/config');
+const { stripMarkdownFences, sanitizeGeneratedHtml } = require('../server/routes/ai');
+const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
+
+test('config: resolvePublicBaseUrl prefers public env/proxy URLs over localhost', () => {
+  assert.equal(normalizeBaseUrl('mail.example.com/'), 'https://mail.example.com');
+  assert.equal(normalizeBaseUrl('http://localhost:3000/'), 'http://localhost:3000');
+  assert.equal(isLocalUrl('http://localhost:3000'), true);
+  assert.equal(isLocalUrl('https://mail.example.com'), false);
+
+  const prevTracking = process.env.TRACKING_BASE_URL;
+  const prevRender = process.env.RENDER_EXTERNAL_URL;
+  const prevRailway = process.env.RAILWAY_PUBLIC_DOMAIN;
+  try {
+    delete process.env.TRACKING_BASE_URL;
+    delete process.env.RENDER_EXTERNAL_URL;
+    delete process.env.RAILWAY_PUBLIC_DOMAIN;
+
+    const proxiedReq = {
+      headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'app.ascentcircle.in' },
+      protocol: 'http',
+      get: () => 'localhost:3000'
+    };
+    assert.equal(resolvePublicBaseUrl(proxiedReq, 'http://localhost:3000'), 'https://app.ascentcircle.in');
+
+    process.env.RENDER_EXTERNAL_URL = 'https://mailpilot.onrender.com';
+    assert.equal(resolvePublicBaseUrl(proxiedReq), 'https://mailpilot.onrender.com');
+
+    process.env.TRACKING_BASE_URL = 'mail.ascentcircle.in/';
+    assert.equal(resolvePublicBaseUrl(proxiedReq), 'https://mail.ascentcircle.in');
+  } finally {
+    if (prevTracking === undefined) delete process.env.TRACKING_BASE_URL; else process.env.TRACKING_BASE_URL = prevTracking;
+    if (prevRender === undefined) delete process.env.RENDER_EXTERNAL_URL; else process.env.RENDER_EXTERNAL_URL = prevRender;
+    if (prevRailway === undefined) delete process.env.RAILWAY_PUBLIC_DOMAIN; else process.env.RAILWAY_PUBLIC_DOMAIN = prevRailway;
+  }
+});
+
+test('ai: generateLocalEmailHtml builds responsive HTML without any API key', () => {
+  const html = generateLocalEmailHtml({
+    prompt: 'Write a dark hackathon invite. Date: Jan 15. Venue: Main Hall. Button: "Join Now" https://example.com/join',
+    tone: 'bold dark',
+    orgName: 'Ascent Circle',
+    orgUrl: 'https://ascentcircle.in',
+    includeSignature: true,
+    signatureHtml: '<!-- Organization Signature --><div>Team Ascent</div>',
+    includeUnsubscribe: true
+  });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('EVENT INVITATION'));
+  assert.ok(html.includes('Jan 15'));
+  assert.ok(html.includes('Main Hall'));
+  assert.ok(html.includes('Join Now'));
+  assert.ok(html.includes('Team Ascent'));
+  assert.ok(html.includes('{{Name}}'));
+  assert.ok(html.includes('{{unsubscribe_url}}'));
+
+  const refined = generateLocalEmailHtml({
+    prompt: 'Switch to light theme with blue accent',
+    currentHtml: html,
+    accentColor: '#ffd641'
+  });
+  assert.ok(refined.includes('#2563eb'));
+
+  const blackHi = generateLocalEmailHtml({
+    prompt: 'black theme mail to say hi',
+    currentHtml: refined,
+    orgName: 'Ascent Circle'
+  });
+  assert.ok(blackHi.includes('background:#000000'));
+  assert.ok(blackHi.includes('Just Saying Hi from Ascent Circle'));
+  assert.ok(!blackHi.includes('>black theme mail to say hi<'));
+});
+
+test('ai: stripMarkdownFences and sanitizeGeneratedHtml clean model output', () => {
+  const raw = 'Here is your email:\n```html\n<!DOCTYPE html><html><body onclick="alert(1)"><script>evil()</script><p>Hi {{Name}}</p></body></html>\n```';
+  const cleaned = sanitizeGeneratedHtml(stripMarkdownFences(raw));
+  assert.ok(cleaned.startsWith('<!DOCTYPE html>'));
+  assert.ok(cleaned.includes('{{Name}}'));
+  assert.ok(!cleaned.includes('<script'));
+  assert.ok(!cleaned.includes('onclick='));
+  assert.ok(!cleaned.includes('```'));
+});
+
+test('crypto: AES-256-GCM encrypt/decrypt round-trip and tamper detection', () => {
+  const secret = 's3cr3t-smtp-p@ssword-🚀';
+  const encrypted = encrypt(secret);
+  assert.match(encrypted, /^gcm:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/);
+  assert.equal(decrypt(encrypted), secret);
+
+  // Flip last byte of ciphertext -> must fail auth tag check and return ''
+  const tampered = encrypted.slice(0, -1) + (encrypted.endsWith('0') ? '1' : '0');
+  assert.equal(decrypt(tampered), '');
+});
+
+test('crypto: decrypt remains backwards-compatible with legacy enc: AES-256-CBC values', () => {
+  const key = crypto.createHash('sha256').update(process.env.SUPABASE_SERVICE_ROLE_KEY).digest();
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
+  let enc = cipher.update('legacy-password', 'utf8', 'hex');
+  enc += cipher.final('hex');
+  const legacy = `enc:${iv.toString('hex')}:${enc}`;
+
+  assert.equal(decrypt(legacy), 'legacy-password');
+});
+
+test('crypto: preference token sign, verify, tamper and action mismatch', () => {
+  const token = createPreferenceToken('User@Example.COM', 'mp_123', 'unsubscribe');
+  const data = verifyPreferenceToken(token, 'unsubscribe');
+  assert.ok(data);
+  assert.equal(data.email, 'user@example.com');
+  assert.equal(data.id, 'mp_123');
+  assert.equal(verifyPreferenceToken(token, 'other-action'), null);
+  assert.equal(verifyPreferenceToken(token + 'x', 'unsubscribe'), null);
+});
+
+test('smtp: isPrivateAddress blocks private, loopback and link-local ranges', () => {
+  assert.equal(isPrivateAddress('127.0.0.1'), true);
+  assert.equal(isPrivateAddress('10.0.0.5'), true);
+  assert.equal(isPrivateAddress('192.168.1.10'), true);
+  assert.equal(isPrivateAddress('169.254.169.254'), true);
+  assert.equal(isPrivateAddress('172.16.0.1'), true);
+  assert.equal(isPrivateAddress('::1'), true);
+  assert.equal(isPrivateAddress('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateAddress('8.8.8.8'), false);
+  assert.equal(isPrivateAddress('142.250.190.108'), false);
+});
+
+test('smtp: validateSmtpHost enforces allowlist and rejects invalid hostnames', async () => {
+  await assert.rejects(() => validateSmtpHost(''), /Missing SMTP host/);
+  await assert.rejects(() => validateSmtpHost('evil.example.com'), /not allowed/);
+  await assert.rejects(() => validateSmtpHost('smtp.gmail.com/path'), /Invalid SMTP host/);
+});
+
+test('store: contact isolation, unsubscribe preference, quotas and opens', () => {
+  const store = openStore(':memory:');
+  try {
+    const alice = { id: 'u1', email: 'alice@example.com' };
+    const bob = { id: 'u2', email: 'bob@example.com' };
+    store.identify(alice);
+    store.identify(bob);
+
+    const [aliceContact] = store.saveContacts(alice, false, [
+      { email: 'lead@example.com', name: 'Lead One', group: 'VIP' }
+    ]);
+    assert.ok(aliceContact.id.startsWith('mp_'));
+
+    // Bob cannot see Alice's contacts
+    assert.equal(store.contacts(alice, false).length, 1);
+    assert.equal(store.contacts(bob, false).length, 0);
+    // Admin sees all contacts
+    assert.equal(store.contacts(bob, true).length, 1);
+
+    // Unsubscribe and resubscribe
+    assert.equal(store.setPreference('lead@example.com', true, aliceContact.id), 1);
+    assert.equal(store.recipient(alice, false, 'lead@example.com', aliceContact.id).custom.unsubscribed, true);
+    assert.equal(store.setPreference('lead@example.com', false, aliceContact.id), 1);
+    assert.equal(store.recipient(alice, false, 'lead@example.com', aliceContact.id).custom.unsubscribed, undefined);
+
+    // Quota reservation, send completion, open tracking, and clear never refunds quota
+    const eventId = store.reserve(alice.id, 'lead@example.com', 'Hello');
+    assert.ok(eventId);
+    store.finish(eventId, true);
+    store.open(eventId);
+
+    const logs = store.logs(alice.id);
+    assert.equal(logs.filter(l => l.type === 'sent').length, 1);
+    assert.equal(logs.filter(l => l.type === 'open').length, 1);
+    assert.equal(store.subscription(alice.id).used, 1);
+
+    store.clear(alice.id);
+    assert.equal(store.logs(alice.id).length, 0);
+    assert.equal(store.subscription(alice.id).used, 1);
+
+    // Failed sends must NOT consume monthly quota
+    const failedEvent = store.reserve(alice.id, 'lead@example.com', 'Will fail');
+    assert.equal(store.subscription(alice.id).used, 2);
+    store.finish(failedEvent, false);
+    assert.equal(store.subscription(alice.id).used, 1);
+
+    // Plan update & assignment
+    const customId = store.updatePlan(alice.id, {
+      name: 'Starter',
+      description: 'Test plan',
+      price: 199,
+      quota: 2000,
+      active: true
+    });
+    store.request(alice.id, customId);
+    store.assign(bob.id, alice.id, { action: 'approve', plan: customId });
+    assert.equal(store.subscription(alice.id).current.plan, customId);
+  } finally {
+    store.close();
+  }
+});

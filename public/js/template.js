@@ -1,0 +1,710 @@
+        /* ══════════════════════════════════════════════════════════
+           TEMPLATES PAGE LOGIC
+           ══════════════════════════════════════════════════════════ */
+
+        // ── BUILT-IN TEMPLATE DEFINITIONS ──────────────────────────
+        const BUILTIN_TEMPLATES = [
+            {
+                id: 'tpl_event_001',
+                name: 'Event Invite — Classic',
+                category: 'event',
+                tags: ['event', 'invite', 'formal'],
+                desc: 'A polished event invitation with date, time, venue, agenda, and a prominent CTA button. Best for college fests, corporate meetups, or community gatherings.',
+                uses: 1284,
+                stars: 5,
+                pro: false,
+                accent: '#4f8ef7',
+                btn: '#4f8ef7',
+                bg: '#ffffff',
+                font: 'Arial, sans-serif',
+                title: "You're Invited to Something Special",
+                greeting: 'Hi {{Name}},',
+                body: "We're thrilled to invite you to an exclusive event. Join us for an unforgettable experience filled with learning, networking, and innovation.\n\nThis is a unique opportunity to connect with like-minded individuals and grow together.",
+                btnText: 'Reserve Your Spot Now',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'With excitement, Ascent Circle Team',
+                footer: "You're receiving this because you're part of our community.",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: true,
+                eDate: 'Saturday, July 12, 2026',
+                eTime: '6:00 PM – 9:00 PM',
+                eLoc: 'Main Hall, City Convention Centre',
+                agenda: '6:00 PM — Doors Open\n7:00 PM — Keynote Address\n8:30 PM — Networking',
+                banner: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=600',
+                createdAt: '2026-05-10',
+            },
+            {
+                id: 'tpl_newsletter_001',
+                name: 'Monthly Newsletter',
+                category: 'newsletter',
+                tags: ['newsletter', 'monthly', 'digest'],
+                desc: 'A clean, readable newsletter layout with a warm greeting, content body, and subtle footer. Ideal for community updates, club journals, and digest emails.',
+                uses: 874,
+                stars: 4,
+                pro: false,
+                accent: '#22d3a3',
+                btn: '#22d3a3',
+                bg: '#f6f8fa',
+                font: 'Georgia, serif',
+                title: 'This Month at Ascent Circle',
+                greeting: 'Hello {{Name}},',
+                body: "Here's what's been happening across our community this month — highlights, wins, and what's coming up next.\n\nWe've seen incredible growth in participation and can't wait to share it all with you.",
+                btnText: 'Read More Online',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Warm regards, The Ascent Circle Team',
+                footer: "You're subscribed to our monthly newsletter. {{Email}}",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=600',
+                createdAt: '2026-04-22',
+            },
+            {
+                id: 'tpl_announcement_001',
+                name: 'Important Announcement',
+                category: 'announcement',
+                tags: ['announcement', 'official', 'urgent'],
+                desc: 'A bold, attention-grabbing announcement template with high contrast. Use for results declarations, policy changes, or critical community updates.',
+                uses: 612,
+                stars: 4,
+                pro: false,
+                accent: '#f5a623',
+                btn: '#f5a623',
+                bg: '#ffffff',
+                font: 'Arial, sans-serif',
+                title: 'Important Announcement for Our Community',
+                greeting: 'Dear {{Name}},',
+                body: 'We have an important update to share with all members. Please read this message carefully and take the required action before the deadline.\n\nThank you for being a valued part of our community.',
+                btnText: 'Learn More',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Sincerely, Ascent Circle Leadership',
+                footer: 'This is an official communication from Ascent Circle. {{Email}}',
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: false,
+                banner: 'none',
+                createdAt: '2026-04-01',
+            },
+            {
+                id: 'tpl_welcome_001',
+                name: 'New Member Welcome',
+                category: 'welcome',
+                tags: ['welcome', 'onboarding', 'friendly'],
+                desc: 'A warm, conversational welcome email for new members. Sets the tone for the relationship and guides them to take their first action.',
+                uses: 2341,
+                stars: 5,
+                pro: false,
+                accent: '#a78bfa',
+                btn: '#a78bfa',
+                bg: '#ffffff',
+                font: "'Trebuchet MS', sans-serif",
+                title: 'Welcome to the Community, {{Name}}!',
+                greeting: 'Hi {{Name}}! 👋',
+                body: "We're so glad you've joined Ascent Circle. You're now part of a growing community of ambitious students, leaders, and changemakers.\n\nHere's what you can do next — explore our events, join a team, and connect with fellow members.",
+                btnText: 'Explore Now',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Excited to have you, Ascent Circle Team',
+                footer: "You're receiving this because you recently joined Ascent Circle.",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=600',
+                createdAt: '2026-03-15',
+            },
+            {
+                id: 'tpl_promo_001',
+                name: 'Exclusive Offer',
+                category: 'promotion',
+                tags: ['promotion', 'offer', 'limited'],
+                desc: 'A vibrant promotion email designed to create urgency. Features a strong headline, personalized offer text, and a prominent call-to-action.',
+                uses: 445,
+                stars: 4,
+                pro: true,
+                accent: '#22d3ee',
+                btn: '#22d3ee',
+                bg: '#fdf6ec',
+                font: 'Arial, sans-serif',
+                title: 'Exclusive Offer Just for You, {{Name}}',
+                greeting: 'Hey {{Name}},',
+                body: "We have something special lined up exclusively for you. This offer is available for a limited time only — don't let it slip by!\n\nAs a valued member of our community, you get early access before anyone else.",
+                btnText: 'Claim Your Offer',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Cheers, Ascent Circle Team',
+                footer: "You're getting this exclusive offer as an Ascent Circle member. {{Email}}",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1495592822108-9e6261896da8?q=80&w=600',
+                createdAt: '2026-05-02',
+            },
+            {
+                id: 'tpl_reminder_001',
+                name: 'Event Reminder',
+                category: 'reminder',
+                tags: ['reminder', 'deadline', 'follow-up'],
+                desc: 'A friendly but firm reminder email. Perfect for last-minute registrations, payment deadlines, or event day reminders.',
+                uses: 987,
+                stars: 4,
+                pro: false,
+                accent: '#f25c6e',
+                btn: '#f25c6e',
+                bg: '#ffffff',
+                font: 'Verdana, sans-serif',
+                title: "Friendly Reminder: Don't Miss Out!",
+                greeting: 'Hi {{Name}},',
+                body: "Just a quick reminder that the deadline is approaching fast. We'd hate for you to miss this!\n\nPlease take a moment to complete your registration or confirm your attendance before time runs out.",
+                btnText: 'Take Action Now',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Warmly, Ascent Circle Team',
+                footer: "You're receiving this reminder as part of the Ascent Circle community. {{Email}}",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: true,
+                eDate: 'Sunday, July 20, 2026',
+                eTime: 'Deadline: 11:59 PM',
+                eLoc: 'Online — Check your dashboard',
+                agenda: '',
+                banner: 'none',
+                createdAt: '2026-04-18',
+            },
+            {
+                id: 'tpl_dark_001',
+                name: 'Dark Mode Invite',
+                category: 'event',
+                tags: ['dark', 'modern', 'premium'],
+                desc: 'A sleek dark-themed invite email that feels like a premium product launch. Ideal for tech events, hackathons, and high-energy activations.',
+                uses: 763,
+                stars: 5,
+                pro: true,
+                accent: '#4f8ef7',
+                btn: '#6366f1',
+                bg: '#0d1117',
+                font: 'Arial, sans-serif',
+                title: 'Join Us for an Exclusive Experience',
+                greeting: 'Hi {{Name}},',
+                body: "You've been selected for an exclusive invite to our most ambitious event yet. Expect cutting-edge talks, live demos, and a community of builders who think beyond the ordinary.",
+                btnText: 'Secure Your Seat',
+                btnUrl: 'https://ascentcircle.in',
+                sig: '— Ascent Circle Core Team',
+                footer: 'This invite was sent exclusively to Ascent Circle members.',
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: true,
+                eDate: 'Friday, August 8, 2026',
+                eTime: '7:00 PM Onwards',
+                eLoc: 'Auditorium Block A, Chandigarh University',
+                agenda: "7:00 PM — Welcome & Networking\n7:30 PM — Keynote\n9:00 PM — Afterparty",
+                banner: 'https://images.unsplash.com/photo-1531297484001-80022131f5a1?q=80&w=600',
+                createdAt: '2026-05-20',
+            },
+            {
+                id: 'tpl_newsletter_002',
+                name: 'Skills Digest',
+                category: 'newsletter',
+                tags: ['skills', 'learning', 'weekly'],
+                desc: 'A structured digest for sharing curated resources, event recaps, and member spotlights. Great for weekly community roundups.',
+                uses: 391,
+                stars: 4,
+                pro: false,
+                accent: '#22d3a3',
+                btn: '#238636',
+                bg: '#eef2ff',
+                font: 'Arial, sans-serif',
+                title: 'Your Weekly Skills Digest ✨',
+                greeting: 'Hello {{Name}},',
+                body: "This week was packed — from workshops to wins. Here's your curated digest of everything worth knowing in the Ascent Circle community.\n\nDive in and keep growing!",
+                btnText: 'View Full Digest',
+                btnUrl: 'https://ascentcircle.in',
+                sig: 'Keep learning, Ascent Circle',
+                footer: "You're subscribed to Ascent Circle's weekly digest. {{Email}}",
+                org: 'Ascent Circle',
+                orgUrl: 'https://ascentcircle.in',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?q=80&w=600',
+                createdAt: '2026-05-28',
+            },
+        ];
+
+        // ── STATE ──────────────────────────────────────────────────
+        let activeFilter = 'all';
+        let viewMode = 'grid';
+        let searchQuery = '';
+        let sortMode = 'popular';
+        let favorites = new Set(JSON.parse(localStorage.getItem('mf_tpl_favs') || '[]'));
+        let customTemplates = JSON.parse(localStorage.getItem('mf_custom_templates') || '[]');
+        let activeTplId = null;
+
+        // ── HELPERS ────────────────────────────────────────────────
+        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+        function showToast(msg, type = 'ok') {
+            const t = document.getElementById('toast');
+            t.querySelector('#toast-msg').textContent = msg;
+            const ic = t.querySelector('i');
+            ic.className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
+            t.className = `toast show ${type}`;
+            clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 3000);
+        }
+
+        function saveFavs() { localStorage.setItem('mf_tpl_favs', JSON.stringify([...favorites])); }
+
+        function buildEmailHTML(tpl, memberName) {
+            const name = memberName || 'Friend';
+            const merge = s => (s || '').replace(/\{\{Name\}\}/gi, name).replace(/\{\{Email\}\}/gi, 'member@example.com').replace(/\{\{College\}\}/gi, 'Chandigarh University');
+
+            const hasBanner = tpl.banner && tpl.banner !== 'none';
+            const isDark = tpl.bg === '#0d1117';
+            const textMain = isDark ? '#e6edf3' : '#1a1a2e';
+            const textSub = isDark ? '#8b949e' : '#555';
+            const cardBg = isDark ? '#161b22' : '#f8f9fc';
+            const borderC = isDark ? '#30363d' : '#e8ecf0';
+            const w = 600;
+
+            const agendaItems = (tpl.agenda || '').split('\n').filter(x => x.trim()).map(a =>
+                `<tr><td style="padding:5px 0;color:${textSub};font-size:14px;border-bottom:1px solid ${borderC}">• ${esc(a.trim())}</td></tr>`
+            ).join('');
+
+            return `<!DOCTYPE html><h` + `tml><h` + `ead><meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  </h` + `ead>
+  <b` + `ody style="margin:0;padding:0;background:#e8ecf0;font-family:${esc(tpl.font)}">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#e8ecf0;padding:20px 0">
+  <tr><td align="center">
+  <table width="${w}" cellpadding="0" cellspacing="0" style="max-width:${w}px;width:100%;background:${tpl.bg};border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10)">
+  <tr><td style="background:linear-gradient(90deg,${tpl.accent},${tpl.btn});height:4px;line-height:4px;font-size:4px">&nbsp;</td></tr>
+  ${hasBanner ? `<tr><td style="padding:0;line-height:0"><img src="${esc(tpl.banner)}" width="${w}" alt="Banner" style="display:block;width:100%;max-height:220px;object-fit:cover"></td></tr>` : ''}
+  <tr><td style="padding:36px 40px 28px;background:${tpl.bg}">
+  <h1 style="margin:0 0 18px;font-size:26px;font-weight:700;color:${textMain};line-height:1.2">${esc(merge(tpl.title))}</h1>
+  <p style="margin:0 0 12px;font-size:16px;color:${textMain};font-weight:600">${esc(merge(tpl.greeting))}</p>
+  <p style="margin:0 0 22px;font-size:15px;color:${textSub};line-height:1.7">${merge(tpl.body).replace(/\n/g, '<br>')}</p>
+  ${tpl.showEvent && (tpl.eDate || tpl.eLoc) ? `
+  <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:22px;background:${cardBg};border-radius:8px;border:1px solid ${borderC}">
+  <tr><td style="padding:18px 20px">
+  <p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tpl.accent}">Event Details</p>
+  ${tpl.eDate ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px"><tr><td width="24" style="vertical-align:top;padding-top:2px"><span style="color:${tpl.accent}">📅</span></td><td style="font-size:14px;color:${textMain};font-weight:600">${esc(tpl.eDate)}${tpl.eTime ? ` &nbsp;·&nbsp; <span style="font-weight:400;color:${textSub}">${esc(tpl.eTime)}</span>` : ''}</td></tr></table>` : ''}
+  ${tpl.eLoc ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px"><tr><td width="24" style="vertical-align:top"><span style="color:${tpl.accent}">📍</span></td><td style="font-size:14px;color:${textMain}">${esc(tpl.eLoc)}</td></tr></table>` : ''}
+  ${agendaItems ? `<p style="margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${textSub}">Agenda</p><table width="100%" cellpadding="0" cellspacing="0">${agendaItems}</table>` : ''}
+  </td></tr></table>` : ''}
+  ${tpl.btnUrl ? `<table cellpadding="0" cellspacing="0" style="margin-bottom:26px"><tr><td style="border-radius:8px;background:${tpl.btn}"><a href="${esc(tpl.btnUrl)}" target="_blank" style="display:inline-block;padding:14px 32px;color:#fff;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px">${esc(merge(tpl.btnText))}</a></td></tr></table>` : ''}
+  <p style="margin:0 0 4px;font-size:14px;color:${textSub}">${esc(tpl.sig)}</p>
+  </td></tr>
+  <tr><td style="background:${cardBg};border-top:1px solid ${borderC};padding:18px 40px;text-align:center">
+  <p style="margin:0 0 5px;font-size:13px;font-weight:600"><a href="${esc(tpl.orgUrl)}" style="color:${tpl.accent};text-decoration:none">${esc(tpl.org)}</a></p>
+  <p style="margin:0;font-size:11px;color:${textSub}">${merge(tpl.footer)}</p>
+  <p style="margin:7px 0 0;font-size:10px;color:${textSub}"><a href="#" style="color:${textSub}">Unsubscribe</a> &nbsp;·&nbsp; <a href="${esc(tpl.orgUrl)}" style="color:${textSub}">${esc(tpl.org)}</a></p>
+  </td></tr>
+  <tr><td style="background:linear-gradient(90deg,${tpl.btn},${tpl.accent});height:3px;line-height:3px;font-size:3px">&nbsp;</td></tr>
+  </table>
+  </td></tr>
+  </table>
+  </b` + `ody></h` + `tml>`;
+        }
+
+        // ── CATEGORY BADGE COLORS ──────────────────────────────────
+        const CAT_COLORS = {
+            event: { bg: 'rgba(79,142,247,0.18)', color: '#4f8ef7' },
+            newsletter: { bg: 'rgba(34,211,163,0.18)', color: '#22d3a3' },
+            announcement: { bg: 'rgba(245,166,35,0.18)', color: '#f5a623' },
+            welcome: { bg: 'rgba(167,139,250,0.18)', color: '#a78bfa' },
+            promotion: { bg: 'rgba(34,211,238,0.18)', color: '#22d3ee' },
+            reminder: { bg: 'rgba(242,92,110,0.18)', color: '#f25c6e' },
+            custom: { bg: 'rgba(251,133,0,0.18)', color: '#fb8500' },
+        };
+
+        function catStyle(cat) {
+            const c = CAT_COLORS[cat] || { bg: 'rgba(255,255,255,0.1)', color: '#aaa' };
+            return `background:${c.bg};color:${c.color}`;
+        }
+
+        // ── RENDER ─────────────────────────────────────────────────
+        function allTemplates() {
+            return [...BUILTIN_TEMPLATES, ...customTemplates];
+        }
+
+        function filteredTemplates() {
+            let list = allTemplates();
+
+            if (activeFilter !== 'all') {
+                list = list.filter(t => t.category === activeFilter);
+            }
+
+            if (searchQuery) {
+                const q = searchQuery.toLowerCase();
+                list = list.filter(t =>
+                    t.name.toLowerCase().includes(q) ||
+                    t.desc.toLowerCase().includes(q) ||
+                    (t.tags || []).some(g => g.toLowerCase().includes(q))
+                );
+            }
+
+            if (sortMode === 'newest') list.sort((a, b) => (b.createdAt || '') > (a.createdAt || '') ? 1 : -1);
+            else if (sortMode === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+            else list.sort((a, b) => (b.uses || 0) - (a.uses || 0));
+
+            return list;
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('templates-grid');
+            const list = filteredTemplates();
+            const isList = viewMode === 'list';
+
+            document.getElementById('result-count').textContent = list.length;
+
+            if (!list.length) {
+                grid.innerHTML = `<div class="tpl-empty" style="grid-column:1/-1">
+      <i class="fa-solid fa-layer-group"></i>
+      <h3>No templates found</h3>
+      <p>Try a different search or category filter.</p>
+    </div>`;
+                return;
+            }
+
+            let html = list.map(tpl => {
+                const isFav = favorites.has(tpl.id);
+                const isCustom = customTemplates.some(c => c.id === tpl.id);
+                const catC = CAT_COLORS[tpl.category] || { color: '#aaa' };
+
+                return `
+    <div class="tpl-card-item ${isList ? 'list-mode' : ''}" data-id="${tpl.id}">
+      <div class="card-preview-wrap">
+        <div class="tpl-cat-badge" style="${catStyle(tpl.category)}">${tpl.category}</div>
+        <div class="card-preview-overlay">
+          <button class="btn btn-sm btn-outline" onclick="openPreview('${tpl.id}');event.stopPropagation()">
+            <i class="fa-solid fa-eye"></i> Preview
+          </button>
+          <button class="btn btn-sm btn-gradient" onclick="useTemplate('${tpl.id}');event.stopPropagation()">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Use
+          </button>
+        </div>
+        <div style="background:#e8ecf0;height:100%;overflow:hidden" id="card-preview-${tpl.id}"></div>
+      </div>
+      <div class="card-meta">
+        <div class="card-meta-top">
+          <div class="card-name">${esc(tpl.name)}</div>
+          <button class="card-fav ${isFav ? 'active' : ''}" data-fav="${tpl.id}" title="Favourite" onclick="toggleFav('${tpl.id}');event.stopPropagation()">
+            <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
+          </button>
+        </div>
+        <div class="card-desc">${esc(tpl.desc)}</div>
+        <div class="card-tags">
+          ${(tpl.tags || []).map(t => `<span class="card-tag">${esc(t)}</span>`).join('')}
+          ${isCustom ? '<span class="card-tag" style="color:var(--gold);border-color:rgba(245,166,35,0.3)">custom</span>' : ''}
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="card-uses">Preview template ↗</span>
+        ${isCustom ? `<button class="tbl-btn del" title="Delete" onclick="deleteCustomTemplate('${tpl.id}');event.stopPropagation()"><i class="fa-solid fa-trash"></i></button>` : ''}
+      </div>
+    </div>`;
+            }).join('');
+
+            // Add "Create New" card at end
+            html += `
+  <div class="create-tpl-card" id="create-tpl-card" onclick="openImportModal()">
+    <i class="fa-solid fa-plus"></i>
+    <span>Import Custom Template</span>
+    <small>Upload .html or paste inline HTML</small>
+  </div>`;
+
+            grid.innerHTML = html;
+            grid.className = `templates-grid${isList ? ' list-view' : ''}`;
+
+            // Render mini previews (lazy, just for first 6)
+            list.slice(0, 8).forEach(tpl => {
+                setTimeout(() => renderCardPreview(tpl), 50);
+            });
+        }
+
+        function renderCardPreview(tpl) {
+            const wrap = document.getElementById(`card-preview-${tpl.id}`);
+            if (!wrap) return;
+
+            // Use raw imported HTML if available, otherwise build from template fields
+            const html = tpl.customHtml ? tpl.customHtml : buildEmailHTML(tpl, 'Preview');
+
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'width:200%;height:200%;border:none;transform:scale(0.5);transform-origin:top left;pointer-events:none';
+            iframe.src = 'about:blank';
+            wrap.innerHTML = '';
+            wrap.appendChild(iframe);
+            iframe.title = tpl.name;
+            iframe.setAttribute('sandbox','');
+            iframe.srcdoc = html;
+        }
+
+        // ── PREVIEW MODAL ──────────────────────────────────────────
+        function openPreview(id) {
+            const tpl = allTemplates().find(t => t.id === id);
+            if (!tpl) return;
+            activeTplId = id;
+
+            document.getElementById('modal-title').textContent = tpl.name;
+            document.getElementById('modal-cat-badge').textContent = tpl.category;
+            document.getElementById('modal-cat-badge').style = catStyle(tpl.category);
+            document.getElementById('modal-desc').textContent = tpl.desc;
+
+            const tagsEl = document.getElementById('modal-tags');
+            tagsEl.innerHTML = (tpl.tags || []).map(t => `<span class="card-tag">${esc(t)}</span>`).join('');
+
+            document.getElementById('modal-details').innerHTML = `
+    <div><i class="fa-solid fa-calendar" style="color:var(--text2);width:14px;text-align:center;margin-right:4px"></i> Added ${tpl.createdAt || '—'}</div>
+    <div><i class="fa-solid fa-font" style="color:var(--text2);width:14px;text-align:center;margin-right:4px"></i> ${esc(tpl.font)}</div>
+  `;
+
+            const iframe = document.getElementById('modal-preview-iframe');
+            const html = tpl.customHtml ? tpl.customHtml : buildEmailHTML(tpl, 'Preview');
+            iframe.setAttribute('sandbox','');
+            iframe.srcdoc = html;
+            iframe.style.width = '100%';
+
+            document.getElementById('modal-preview').classList.add('open');
+        }
+
+        async function useTemplate(id) {
+            const tpl = allTemplates().find(t => t.id === id);
+            if (!tpl) return;
+
+            // For custom imported HTML templates, store raw HTML for the composer
+            const existing = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+            const updated = {
+                ...existing,
+                title: tpl.title || tpl.name || '',
+                greeting: tpl.greeting || '',
+                body: tpl.body || '',
+                btnText: tpl.btnText || '',
+                btnUrl: tpl.btnUrl || '',
+                signature: tpl.sig || '',
+                footer: tpl.footer || '',
+                orgName: tpl.org || '',
+                orgUrl: tpl.orgUrl || '',
+                banner: tpl.banner || 'none',
+                showEventDetails: !!tpl.showEvent,
+                eventDate: tpl.eDate || '',
+                eventTime: tpl.eTime || '',
+                eventLoc: tpl.eLoc || '',
+                eventAgenda: tpl.agenda || '',
+                btnColor: tpl.btn || '#4f8ef7',
+                accentColor: tpl.accent || '#4f8ef7',
+                bgColor: tpl.bg || '#ffffff',
+                fontFamily: tpl.font || 'Arial, sans-serif',
+                emailWidth: 600,
+                template: tpl.category || 'event',
+                // For custom-imported HTML: store raw HTML so composer can load it directly
+                customHtml: tpl.customHtml || '',
+                codeEdited: !!tpl.customHtml,
+            };
+            const draft = mapMetaToCampaign(updated,{
+              id:uid(), name:tpl.name, status:'draft', sent_count:0, failed_count:0, progress_index:0
+            });
+            if (!await saveCampaignRemote(draft)) return;
+            STATE.campaigns.unshift(draft);
+            saveCampaignsToLocalStorage();
+            localStorage.setItem('mf_active_campaign_id',draft.id);
+            localStorage.setItem('mf_composer_meta', JSON.stringify(updated));
+            window.location.href = 'composer.html';
+        }
+
+        // ── FAVOURITE ──────────────────────────────────────────────
+        function toggleFav(id) {
+            if (favorites.has(id)) favorites.delete(id);
+            else favorites.add(id);
+            saveFavs();
+            const btn = document.querySelector(`[data-fav="${id}"]`);
+            if (btn) {
+                const isFav = favorites.has(id);
+                btn.classList.toggle('active', isFav);
+                btn.innerHTML = `<i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>`;
+            }
+        }
+
+        // ── DELETE CUSTOM ──────────────────────────────────────────
+        function deleteCustomTemplate(id) {
+            if (!confirm('Delete this custom template?')) return;
+            customTemplates = customTemplates.filter(t => t.id !== id);
+            localStorage.setItem('mf_custom_templates', JSON.stringify(customTemplates));
+            showToast('Template deleted.', 'warn');
+            renderGrid();
+        }
+
+        // ── IMPORT MODAL ───────────────────────────────────────────
+        function openImportModal() {
+            document.getElementById('modal-import').classList.add('open');
+        }
+
+        // ── VIEWPORT TOGGLE (MODAL) ────────────────────────────────
+        document.querySelectorAll('.modal-vp-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.modal-vp-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                const iframe = document.getElementById('modal-preview-iframe');
+                iframe.style.width = this.dataset.vp === 'mobile' ? '390px' : '100%';
+            });
+        });
+
+        // ── INIT ───────────────────────────────────────────────────
+        document.addEventListener('DOMContentLoaded', () => {
+            renderGrid();
+
+            // Category filter
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    activeFilter = btn.dataset.cat;
+                    renderGrid();
+                });
+            });
+
+            // Search
+            document.getElementById('tpl-search-input').addEventListener('input', function () {
+                searchQuery = this.value.trim();
+                renderGrid();
+            });
+
+            // Sort
+            document.getElementById('tpl-sort').addEventListener('change', function () {
+                sortMode = this.value;
+                renderGrid();
+            });
+
+            // View toggle
+            document.getElementById('view-grid').addEventListener('click', () => {
+                viewMode = 'grid';
+                document.getElementById('view-grid').classList.add('active');
+                document.getElementById('view-list').classList.remove('active');
+                renderGrid();
+            });
+            document.getElementById('view-list').addEventListener('click', () => {
+                viewMode = 'list';
+                document.getElementById('view-list').classList.add('active');
+                document.getElementById('view-grid').classList.remove('active');
+                renderGrid();
+            });
+
+            // Card click → open preview
+            document.getElementById('templates-grid').addEventListener('click', e => {
+                const card = e.target.closest('.tpl-card-item');
+                if (card && card.dataset.id) openPreview(card.dataset.id);
+            });
+
+            // Modal: close
+            document.getElementById('modal-close').addEventListener('click', () => {
+                document.getElementById('modal-preview').classList.remove('open');
+                activeTplId = null;
+            });
+            document.getElementById('modal-preview').addEventListener('click', e => {
+                if (e.target === document.getElementById('modal-preview')) {
+                    document.getElementById('modal-preview').classList.remove('open');
+                }
+            });
+
+            // Modal: use
+            document.getElementById('modal-use-tpl').addEventListener('click', () => {
+                if (activeTplId) useTemplate(activeTplId);
+            });
+
+            // Modal: copy HTML
+            document.getElementById('modal-copy-html').addEventListener('click', () => {
+                if (!activeTplId) return;
+                const tpl = allTemplates().find(t => t.id === activeTplId);
+                if (tpl) {
+                    navigator.clipboard.writeText(tpl.customHtml || buildEmailHTML(tpl)).then(() => showToast('HTML copied!'));
+                }
+            });
+
+            // Header buttons
+            document.getElementById('btn-create-tpl').addEventListener('click', openImportModal);
+            document.getElementById('btn-import-tpl').addEventListener('click', openImportModal);
+            document.getElementById('btn-quick-send').addEventListener('click', () => window.location.href = 'broadcast.html');
+            document.getElementById('btn-export-csv')?.addEventListener('click', () => showToast('Export from Members tab.', 'warn'));
+
+            // Import modal: close
+            document.getElementById('import-modal-close').addEventListener('click', () => {
+                document.getElementById('modal-import').classList.remove('open');
+            });
+            document.getElementById('import-modal-cancel').addEventListener('click', () => {
+                document.getElementById('modal-import').classList.remove('open');
+            });
+            document.getElementById('modal-import').addEventListener('click', e => {
+                if (e.target === document.getElementById('modal-import')) document.getElementById('modal-import').classList.remove('open');
+            });
+
+            // Import: file picker
+            document.getElementById('html-file-input').addEventListener('change', function () {
+                const file = this.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = e => {
+                    document.getElementById('import-html-code').value = e.target.result;
+                    if (!document.getElementById('import-tpl-name').value) {
+                        document.getElementById('import-tpl-name').value = file.name.replace(/\.(html|htm)$/i, '');
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // Import: drop zone drag
+            const dz = document.getElementById('html-drop-zone');
+            ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+            ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+            dz.addEventListener('drop', e => {
+                const file = e.dataTransfer.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => { document.getElementById('import-html-code').value = ev.target.result; };
+                reader.readAsText(file);
+            });
+
+            // Import: confirm save
+            document.getElementById('btn-confirm-import').addEventListener('click', () => {
+                const name = document.getElementById('import-tpl-name').value.trim();
+                const code = document.getElementById('import-html-code').value.trim();
+                if (!name) { showToast('Please enter a template name.', 'warn'); return; }
+                if (!code) { showToast('Please paste or upload HTML.', 'warn'); return; }
+
+                const newTpl = {
+                    id: 'custom_' + Date.now(),
+                    name,
+                    category: 'custom',
+                    tags: ['custom', 'imported'],
+                    desc: 'A custom imported HTML template.',
+                    uses: 0,
+                    stars: 5,
+                    pro: false,
+                    accent: '#4f8ef7',
+                    btn: '#4f8ef7',
+                    bg: '#ffffff',
+                    font: 'Arial, sans-serif',
+                    title: name,
+                    greeting: 'Hi {{Name}},',
+                    body: '',
+                    btnText: '',
+                    btnUrl: '',
+                    sig: '',
+                    footer: '',
+                    org: 'Ascent Circle',
+                    orgUrl: 'https://ascentcircle.in',
+                    showEvent: false,
+                    banner: 'none',
+                    customHtml: code,
+                    createdAt: new Date().toISOString().slice(0, 10),
+                };
+
+                customTemplates.push(newTpl);
+                localStorage.setItem('mf_custom_templates', JSON.stringify(customTemplates));
+                document.getElementById('import-html-code').value = '';
+                document.getElementById('import-tpl-name').value = '';
+                document.getElementById('modal-import').classList.remove('open');
+                showToast(`Template "${name}" saved!`);
+                activeFilter = 'custom';
+                document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === 'custom'));
+                renderGrid();
+            });
+
+            // Profile clear
+            document.getElementById('pd-clear')?.addEventListener('click', () => {
+                if (confirm('Clear all MailPilot data?')) { localStorage.clear(); location.reload(); }
+            });
+        });

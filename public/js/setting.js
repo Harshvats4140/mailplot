@@ -1,0 +1,1080 @@
+        /* ══════════════════════════════════════════════════════════
+           MAILPILOT SETTINGS — Engine
+        ══════════════════════════════════════════════════════════ */
+
+        const SETTINGS_KEY = 'mf_settings';
+        const DEFAULTS = {
+            darkMode: false, compactTables: false, liveDot: true,
+            dateFormat: 'long', timezone: 'auto',
+            orgName: 'Your Organization', orgUrl: 'https://yoursite.com',
+            fromName: 'Your Organization', fromEmail: 'hello@yourorg.com', replyTo: '',
+            signature: 'With excitement, The Team', footerNote: "You're receiving this because you're part of our community. {{Email}}",
+            sigEnabled: true, sigLayout: 'accent', sigColor: '#1f6feb',
+            sigName: '', sigRole: '', sigOrg: '', sigPhone: '', sigEmail: '',
+            sigWebsite: '', sigLogo: '', sigAddress: '', sigTagline: '',
+            sigLinkedin: '', sigTwitter: '', sigInstagram: '', sigGithub: '', sigYoutube: '',
+            logo: '', btnColor: '#1f6feb', accentColor: '#1f6feb',
+            bgColor: '#ffffff', fontFamily: 'Arial, sans-serif', emailWidth: '600',
+            defaultTemplate: 'event',
+            smtpHost: '', smtpPort: '587', smtpUser: '', smtpPass: '', smtpEncryption: 'tls',
+            sendDelay: 300, batchSize: 500,
+            confirmBeforeSend: true, skipDuplicates: true, validateEmails: true, autoRetry: false,
+            detailedLogs: true, logRetention: '30',
+            notifyComplete: true, notifyFailure: true, notifyImport: true, notifySound: false,
+            requireUnsubscribe: true, requireConsent: false,
+            supabaseUrl: '',
+            supabaseKey: '',
+            supabaseTable: 'users',
+            sbAutoPull: false, sbPushAfterBroadcast: false,
+        };
+
+        let settings = { ...DEFAULTS };
+        let dirty = false;
+
+        async function loadSettings() {
+            try {
+                const raw = localStorage.getItem(SETTINGS_KEY);
+                if (raw) settings = { ...DEFAULTS, ...JSON.parse(raw) };
+
+                // Hardened: purge any legacy client-side credentials
+                localStorage.removeItem('mf_smtp_pass');
+                localStorage.removeItem('mf_smtp_user');
+
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/settings`, { headers });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success && data.settings) {
+                        settings = { ...settings, ...data.settings };
+                        // Save a sanitized version to local storage (no passwords)
+                        const sanitized = { ...settings };
+                        delete sanitized.smtpPass;
+                        localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
+                    }
+                }
+
+                // Sync settings.darkMode from global mf_theme if set
+                const globalTheme = localStorage.getItem('mf_theme');
+                if (globalTheme) {
+                    settings.darkMode = (globalTheme === 'dark');
+                }
+            } catch (e) {
+                console.error("Error loading server settings:", e);
+            }
+        }
+        async function persistSettings() {
+            // Save sanitized local fallback (without password)
+            const sanitized = { ...settings };
+            delete sanitized.smtpPass;
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
+            localStorage.setItem('mf_theme', settings.darkMode ? 'dark' : 'light');
+
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/settings`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ settings })
+                });
+                if (!res.ok) throw new Error('Save failed');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (!data.success) throw new Error('Save failed');
+                    if (data.success && data.settings) {
+                        settings = { ...settings, ...data.settings };
+                        const passEl = document.getElementById('set-smtp-pass');
+                        if (passEl) passEl.value = settings.smtpPass || '';
+                    }
+                }
+            } catch (e) {
+                markDirty();
+                showToast('Unable to save settings on the server.', 'err');
+                return false;
+            }
+
+            dirty = false;
+            updateSaveStatus();
+            return true;
+        }
+        function markDirty() {
+            dirty = true;
+            updateSaveStatus();
+        }
+        function updateSaveStatus() {
+            const el = document.getElementById('save-status');
+            if (dirty) {
+                el.innerHTML = '<i class="fa-solid fa-circle" style="color:var(--gold2)"></i> Unsaved changes';
+            } else {
+                el.innerHTML = '<i class="fa-solid fa-circle-check"></i> Settings saved';
+            }
+        }
+
+        function showToast(msg, type = 'ok') {
+            const t = document.getElementById('toast');
+            t.querySelector('#toast-msg').textContent = msg;
+            t.querySelector('i').className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
+            t.className = `toast show ${type}`;
+            clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 2800);
+        }
+
+        // ── BIND FORM <-> SETTINGS ──────────────────────────────────
+        const FIELD_MAP = {
+            'set-dark-mode': 'darkMode', 'set-compact-tables': 'compactTables', 'set-live-dot': 'liveDot',
+            'set-date-format': 'dateFormat', 'set-timezone': 'timezone',
+            'set-org-name': 'orgName', 'set-org-url': 'orgUrl',
+            'set-from-name': 'fromName', 'set-from-email': 'fromEmail', 'set-reply-to': 'replyTo',
+            'set-signature': 'signature', 'set-footer-note': 'footerNote',
+            'set-sig-enabled': 'sigEnabled', 'set-sig-layout': 'sigLayout', 'set-sig-color': 'sigColor',
+            'set-sig-name': 'sigName', 'set-sig-role': 'sigRole', 'set-sig-org': 'sigOrg',
+            'set-sig-phone': 'sigPhone', 'set-sig-email': 'sigEmail', 'set-sig-website': 'sigWebsite',
+            'set-sig-logo': 'sigLogo', 'set-sig-address': 'sigAddress', 'set-sig-tagline': 'sigTagline',
+            'set-sig-linkedin': 'sigLinkedin', 'set-sig-twitter': 'sigTwitter',
+            'set-sig-instagram': 'sigInstagram', 'set-sig-github': 'sigGithub', 'set-sig-youtube': 'sigYoutube',
+            'set-bg-color': 'bgColor', 'set-font-family': 'fontFamily', 'set-email-width': 'emailWidth',
+            'set-default-template': 'defaultTemplate',
+            'set-smtp-host': 'smtpHost', 'set-smtp-port': 'smtpPort', 'set-smtp-user': 'smtpUser',
+            'set-smtp-pass': 'smtpPass', 'set-smtp-encryption': 'smtpEncryption',
+            'set-send-delay': 'sendDelay', 'set-batch-size': 'batchSize',
+            'set-confirm-before-send': 'confirmBeforeSend', 'set-skip-duplicates': 'skipDuplicates',
+            'set-validate-emails': 'validateEmails', 'set-auto-retry': 'autoRetry',
+            'set-detailed-logs': 'detailedLogs', 'set-log-retention': 'logRetention',
+            'set-notify-complete': 'notifyComplete', 'set-notify-failure': 'notifyFailure',
+            'set-notify-import': 'notifyImport', 'set-notify-sound': 'notifySound',
+            'set-require-unsubscribe': 'requireUnsubscribe', 'set-require-consent': 'requireConsent',
+            'set-supabase-url': 'supabaseUrl', 'set-supabase-key': 'supabaseKey',
+            'set-supabase-table': 'supabaseTable',
+            'set-sb-auto-pull': 'sbAutoPull', 'set-sb-push-after-broadcast': 'sbPushAfterBroadcast',
+        };
+
+        function populateForm() {
+            Object.entries(FIELD_MAP).forEach(([elId, key]) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                if (el.type === 'checkbox') el.checked = !!settings[key];
+                else el.value = settings[key] ?? '';
+            });
+            // Colors
+            document.querySelectorAll('.c-dot[data-target="btn"]').forEach(d => d.classList.toggle('active', d.dataset.color === settings.btnColor));
+            document.querySelectorAll('.c-dot[data-target="accent"]').forEach(d => d.classList.toggle('active', d.dataset.color === settings.accentColor));
+            document.getElementById('set-btn-color-custom').value = settings.btnColor;
+            document.getElementById('set-accent-color-custom').value = settings.accentColor;
+            // Logo
+            renderLogoPreview();
+            renderOrgSignaturePreview();
+            // Theme
+            document.documentElement.dataset.theme = settings.darkMode ? 'dark' : 'light';
+            document.getElementById('theme-toggle').querySelector('i').className = `fa-solid fa-${settings.darkMode ? 'sun' : 'moon'}`;
+        }
+
+        function bindFormListeners() {
+            Object.entries(FIELD_MAP).forEach(([elId, key]) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
+                el.addEventListener(evt, () => {
+                    settings[key] = el.type === 'checkbox' ? el.checked : el.value;
+                    markDirty();
+                    if (elId === 'set-dark-mode') {
+                        document.documentElement.dataset.theme = el.checked ? 'dark' : 'light';
+                        document.getElementById('theme-toggle').querySelector('i').className = `fa-solid fa-${el.checked ? 'sun' : 'moon'}`;
+                    }
+                    if (elId.startsWith('set-sig-') || ['set-signature', 'set-org-name', 'set-org-url', 'set-from-email'].includes(elId)) {
+                        renderOrgSignaturePreview();
+                    }
+                });
+            });
+        }
+
+        // ── COLOR DOTS ──────────────────────────────────────────────
+        document.querySelectorAll('.c-dot[data-target="btn"]').forEach(dot => {
+            dot.addEventListener('click', () => {
+                document.querySelectorAll('.c-dot[data-target="btn"]').forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                settings.btnColor = dot.dataset.color;
+                document.getElementById('set-btn-color-custom').value = dot.dataset.color;
+                markDirty();
+            });
+        });
+        document.getElementById('set-btn-color-custom').addEventListener('input', function () {
+            settings.btnColor = this.value;
+            document.querySelectorAll('.c-dot[data-target="btn"]').forEach(d => d.classList.remove('active'));
+            markDirty();
+        });
+        document.querySelectorAll('.c-dot[data-target="accent"]').forEach(dot => {
+            dot.addEventListener('click', () => {
+                document.querySelectorAll('.c-dot[data-target="accent"]').forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                settings.accentColor = dot.dataset.color;
+                document.getElementById('set-accent-color-custom').value = dot.dataset.color;
+                markDirty();
+            });
+        });
+        document.getElementById('set-accent-color-custom').addEventListener('input', function () {
+            settings.accentColor = this.value;
+            document.querySelectorAll('.c-dot[data-target="accent"]').forEach(d => d.classList.remove('active'));
+            markDirty();
+        });
+
+        function renderOrgSignaturePreview() {
+            const box = document.getElementById('org-sig-preview');
+            const wrap = document.getElementById('org-sig-builder');
+            if (wrap) wrap.style.display = settings.sigEnabled === false ? 'none' : '';
+            if (!box || typeof window.buildOrgSignatureHTML !== 'function') return;
+            box.innerHTML = window.buildOrgSignatureHTML(settings, { isDark: false }) ||
+                '<span style="color:#6e736f;font-size:13px">Fill in your details above to preview your organization signature.</span>';
+        }
+        document.getElementById('btn-copy-sig-html')?.addEventListener('click', async () => {
+            if (typeof window.buildOrgSignatureHTML !== 'function') return;
+            const html = window.buildOrgSignatureHTML(settings, { isDark: false });
+            try {
+                await navigator.clipboard.writeText(html);
+                showToast('Organization signature HTML copied');
+            } catch {
+                showToast('Copy failed — please copy manually', 'warn');
+            }
+        });
+
+        // ── LOGO UPLOAD ─────────────────────────────────────────────
+        function renderLogoPreview() {
+            const preview = document.getElementById('logo-preview');
+            if (settings.logo) {
+                preview.innerHTML = `<img src="${settings.logo}" alt="Logo">`;
+            } else {
+                preview.innerHTML = `<i class="fa-solid fa-image"></i>`;
+            }
+        }
+        function compressLogoFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Could not read image file.'));
+                reader.onload = (e) => {
+                    const dataUrl = e.target.result;
+                    // Keep small SVGs or already-small images untouched
+                    if (file.type === 'image/svg+xml' || file.size <= 180000) {
+                        if (file.size > 300000) return reject(new Error('SVG file is too large (max 300KB).'));
+                        return resolve({ dataUrl, compressed: false });
+                    }
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Invalid image file.'));
+                    img.onload = () => {
+                        const maxSide = 320;
+                        let { width, height } = img;
+                        const scale = Math.min(1, maxSide / Math.max(width, height));
+                        width = Math.max(1, Math.round(width * scale));
+                        height = Math.max(1, Math.round(height * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        // Preserve transparency with PNG first; fall back to WebP if still large
+                        let out = canvas.toDataURL('image/png');
+                        if (out.length > 260000) out = canvas.toDataURL('image/webp', 0.85);
+                        if (out.length > 260000) out = canvas.toDataURL('image/jpeg', 0.82);
+                        resolve({ dataUrl: out, compressed: true });
+                    };
+                    img.src = dataUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        document.getElementById('btn-upload-logo').addEventListener('click', () => document.getElementById('logo-file-input').click());
+        document.getElementById('logo-file-input').addEventListener('change', async function () {
+            const f = this.files[0];
+            this.value = '';
+            if (!f) return;
+            if (f.size > 10 * 1024 * 1024) { showToast('Logo file exceeds 10MB limit.', 'warn'); return; }
+            try {
+                const { dataUrl, compressed } = await compressLogoFile(f);
+                settings.logo = dataUrl;
+                renderLogoPreview();
+                renderOrgSignaturePreview();
+                markDirty();
+                showToast(compressed ? 'Logo resized & uploaded automatically!' : 'Logo uploaded');
+            } catch (err) {
+                showToast(err.message || 'Could not process logo.', 'err');
+            }
+        });
+        document.getElementById('btn-remove-logo').addEventListener('click', () => {
+            settings.logo = '';
+            renderLogoPreview();
+            renderOrgSignaturePreview();
+            markDirty();
+        });
+
+        // ── SMTP PRESETS ────────────────────────────────────────────
+
+
+        const PRESETS = {
+            gmail: { host: 'smtp.gmail.com', port: '587', enc: 'tls' },
+            outlook: { host: 'smtp.office365.com', port: '587', enc: 'tls' },
+            zoho: { host: 'smtp.zoho.com', port: '587', enc: 'tls' },
+            sendgrid: { host: 'smtp.sendgrid.net', port: '587', enc: 'tls' },
+            mailgun: { host: 'smtp.mailgun.org', port: '587', enc: 'tls' },
+            ses: { host: 'email-smtp.us-east-1.amazonaws.com', port: '587', enc: 'tls' },
+        };
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const p = PRESETS[btn.dataset.preset];
+                if (!p) return;
+                document.getElementById('set-smtp-host').value = p.host;
+                document.getElementById('set-smtp-port').value = p.port;
+                document.getElementById('set-smtp-encryption').value = p.enc;
+                settings.smtpHost = p.host; settings.smtpPort = p.port; settings.smtpEncryption = p.enc;
+                markDirty();
+                showToast(`Loaded ${btn.querySelector('.pname').textContent} preset`);
+            });
+        });
+
+        // Password visibility toggle
+        document.getElementById('toggle-smtp-pass').addEventListener('click', function () {
+            const inp = document.getElementById('set-smtp-pass');
+            const isPw = inp.type === 'password';
+            inp.type = isPw ? 'text' : 'password';
+            this.querySelector('i').className = `fa-solid fa-eye${isPw ? '-slash' : ''}`;
+        });
+
+        // Test connection
+        document.getElementById('btn-test-connection').addEventListener('click', async function () {
+            const host = document.getElementById('set-smtp-host').value.trim();
+            const port = document.getElementById('set-smtp-port').value.trim();
+            const user = document.getElementById('set-smtp-user').value.trim();
+            const pass = document.getElementById('set-smtp-pass').value.trim();
+            const secure = document.getElementById('set-smtp-encryption').value;
+            const result = document.getElementById('test-conn-result');
+
+            if (!host || !user || !pass) {
+                result.innerHTML = '<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Provide SMTP host, username, and password to test connection.</span>';
+                showToast('Enter all SMTP credentials before testing', 'warn');
+                return;
+            }
+
+            result.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color:var(--text3)"></i> Testing connection…';
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/settings/test`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ host, port, user, pass, secure })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    result.innerHTML = '<span style="color:var(--green)"><i class="fa-solid fa-circle-check"></i> Connection successful! SMTP settings are correct.</span>';
+                    showToast('SMTP connection test succeeded!', 'ok');
+                } else {
+                    result.innerHTML = `<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Connection failed: ${esc(data.error || 'Unknown error')}</span>`;
+                    showToast('SMTP connection test failed', 'err');
+                }
+            } catch (e) {
+                console.error("SMTP test connection error:", e);
+                result.innerHTML = '<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Network error during SMTP test.</span>';
+                showToast('SMTP connection test error', 'err');
+            }
+        });
+
+        // Keep controls unavailable until the corresponding behavior is implemented.
+        for (const id of ['auto-retry','detailed-logs','log-retention','notify-sound','notify-failure','require-consent','require-unsubscribe','confirm-before-send','skip-duplicates','validate-emails','date-format','timezone']) {
+            const field = document.getElementById('set-'+id);
+            if (!field) continue;
+            field.disabled = true;
+            const control = field.closest('.switch') || field;
+            control.hidden = true;
+            control.style.display = 'none';
+            control.insertAdjacentHTML('afterend','<span class="coming-label">Coming soon</span>');
+        }
+
+        // ── NAV SWITCHING ───────────────────────────────────────────
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
+                item.classList.add('active');
+                document.getElementById('sec-' + item.dataset.target).classList.add('active');
+                document.querySelector('.settings-main').scrollTop = 0;
+            });
+        });
+
+        // ── THEME TOGGLE (topbar) ──────────────────────────────────
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            // common.js toggles the theme first, so we just read the updated theme and update settings
+            setTimeout(() => {
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                settings.darkMode = isDark;
+                const setDarkModeCheckbox = document.getElementById('set-dark-mode');
+                if (setDarkModeCheckbox) {
+                    setDarkModeCheckbox.checked = isDark;
+                }
+                markDirty();
+            }, 50);
+        });
+
+        // ── SAVE / DISCARD ──────────────────────────────────────────
+        document.getElementById('btn-save-settings').addEventListener('click', async () => {
+            clearTimeout(autosaveTimer);
+            if (await persistSettings()) showToast('Settings saved successfully');
+        });
+        document.getElementById('btn-discard').addEventListener('click', async () => {
+            clearTimeout(autosaveTimer);
+            await loadSettings();
+            populateForm();
+            dirty = false;
+            updateSaveStatus();
+            showToast('Changes discarded', 'warn');
+        });
+
+        // Autosave every change after short debounce too (so reloading mid-edit doesn't lose everything)
+        let autosaveTimer;
+        function scheduleAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = setTimeout(() => { if (dirty) persistSettings(); }, 2000);
+        }
+        document.querySelector('.settings-main').addEventListener('input', scheduleAutosave);
+        document.querySelector('.settings-main').addEventListener('change', scheduleAutosave);
+
+        // ── DATA MANAGEMENT ─────────────────────────────────────────
+        function getMembers() { try { return JSON.parse(localStorage.getItem('mf_members') || '[]'); } catch (e) { return []; } }
+        function getGroups() { try { return JSON.parse(localStorage.getItem('mf_groups') || '[]'); } catch (e) { return []; } }
+
+        function refreshDataStats() {
+            const members = getMembers();
+            const groups = getGroups();
+            document.getElementById('data-stat-members').textContent = members.length;
+            document.getElementById('data-stat-groups').textContent = groups.length;
+            const totalBytes = (localStorage.getItem('mf_members') || '').length + (localStorage.getItem('mf_groups') || '').length + (localStorage.getItem(SETTINGS_KEY) || '').length;
+            document.getElementById('data-stat-size').textContent = (totalBytes / 1024).toFixed(1) + ' KB';
+            const lastMod = localStorage.getItem('mf_last_modified');
+            document.getElementById('data-stat-updated').textContent = lastMod ? new Date(parseInt(lastMod)).toLocaleDateString() : 'Today';
+            document.getElementById('smtp-status-dot').style.background = settings.smtpHost ? 'var(--green)' : 'var(--text2)';
+        }
+
+        document.getElementById('btn-export-backup').addEventListener('click', () => {
+            const backup = {
+                version: '2.0', exportedAt: new Date().toISOString(),
+                members: getMembers(), groups: getGroups(), settings: settings,
+            };
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+            a.download = `mailpilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Backup exported');
+        });
+
+        document.getElementById('btn-import-backup').addEventListener('click', () => document.getElementById('backup-file-input').click());
+        document.getElementById('backup-file-input').addEventListener('change', function () {
+            const f = this.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.members) localStorage.setItem('mf_members', JSON.stringify(data.members));
+                    if (data.groups) localStorage.setItem('mf_groups', JSON.stringify(data.groups));
+                    if (data.settings) { settings = { ...DEFAULTS, ...data.settings }; persistSettings(); populateForm(); }
+                    refreshDataStats();
+                    showToast('Backup imported successfully');
+                } catch (err) {
+                    showToast('Invalid backup file', 'err');
+                }
+            };
+            reader.readAsText(f);
+            this.value = '';
+        });
+
+        document.getElementById('btn-export-members-csv').addEventListener('click', () => {
+            const members = getMembers();
+            if (!members.length) { showToast('No members to export', 'warn'); return; }
+            const rows = [['name', 'email', 'college', 'phone', 'group'],
+            ...members.map(m => [m.name, m.email, m.college || '', m.phone || '', m.group || ''])];
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = 'members.csv'; a.click();
+            showToast('Members exported as CSV');
+        });
+
+        // ── DANGER ZONE ─────────────────────────────────────────────
+        function openConfirm(title, desc, requireTyping, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            const input = document.getElementById('confirm-input');
+            const okBtn = document.getElementById('confirm-ok');
+            if (requireTyping) {
+                input.style.display = 'block';
+                input.value = '';
+                input.placeholder = `Type ${requireTyping} to confirm`;
+                okBtn.disabled = true;
+                input.oninput = () => { okBtn.disabled = input.value !== requireTyping; };
+            } else {
+                input.style.display = 'none';
+                okBtn.disabled = false;
+            }
+            modal.classList.add('open');
+            okBtn.onclick = () => {
+                if (requireTyping && input.value !== requireTyping) return;
+                onConfirm();
+                modal.classList.remove('open');
+            };
+        }
+        document.getElementById('confirm-cancel').addEventListener('click', () => document.getElementById('confirm-modal').classList.remove('open'));
+
+        document.getElementById('btn-danger-clear-members').addEventListener('click', () => {
+            openConfirm('Clear all members?', 'This will permanently delete every member from your directory. This cannot be undone.', 'DELETE', () => {
+                localStorage.setItem('mf_members', '[]');
+                refreshDataStats();
+                showToast('All members cleared');
+            });
+        });
+        document.getElementById('btn-danger-reset-settings').addEventListener('click', () => {
+            openConfirm('Reset all settings?', 'Every setting on this page will be restored to its default value. Members and groups are not affected.', null, () => {
+                settings = { ...DEFAULTS };
+                persistSettings();
+                populateForm();
+                showToast('Settings reset to defaults');
+            });
+        });
+        document.getElementById('btn-danger-erase-all').addEventListener('click', () => {
+            openConfirm('Erase everything?', 'This deletes ALL members, groups, settings, and logs. This is a full factory reset and cannot be undone.', 'ERASE', () => {
+                localStorage.removeItem('mf_members');
+                localStorage.removeItem('mf_groups');
+                localStorage.removeItem(SETTINGS_KEY);
+                settings = { ...DEFAULTS };
+                persistSettings();
+                populateForm();
+                refreshDataStats();
+                showToast('Everything has been erased');
+            });
+        });
+
+        // ── SUPABASE SYNCHRONIZATION ENGINE ─────────────────────────
+        function getSbCredentials() {
+            const url = document.getElementById('set-supabase-url').value.trim();
+            const key = document.getElementById('set-supabase-key').value.trim();
+            const table = document.getElementById('set-supabase-table').value.trim() || 'users';
+            return { url, key, table };
+        }
+
+        function logSbSync(msg, type = 'info') {
+            const logEl = document.getElementById('sb-sync-log');
+            if (!logEl) return;
+            logEl.style.display = 'block';
+            const time = new Date().toLocaleTimeString();
+            let color = 'var(--text2)';
+            let icon = 'ℹ';
+            if (type === 'success') { color = 'var(--green)'; icon = '✔'; }
+            if (type === 'error') { color = 'var(--red2)'; icon = '✘'; }
+            if (type === 'warning') { color = 'var(--gold2)'; icon = '⚠'; }
+            logEl.innerHTML += `<div style="color:${color};margin-bottom:0.25rem">[${time}] ${icon} ${msg}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // Test connection
+        document.getElementById('btn-sb-test').addEventListener('click', async () => {
+            const resultEl = document.getElementById('sb-test-result');
+            const badgeEl = document.getElementById('sb-conn-badge');
+            
+            resultEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color:var(--text3)"></i> Testing connection via relay...';
+            badgeEl.style.display = 'none';
+
+            try {
+                const table = document.getElementById('set-supabase-table').value.trim() || 'users';
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                if (!res.ok) throw new Error(res.statusText);
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+                
+                resultEl.innerHTML = '<span style="color:var(--green)"><i class="fa-solid fa-circle-check"></i> Connected successfully!</span>';
+                badgeEl.style.display = 'inline-flex';
+                showToast('Supabase connection successful!', 'ok');
+            } catch (err) {
+                console.error(err);
+                resultEl.innerHTML = `<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Connection failed: ${err.message || 'Unknown error'}</span>`;
+                badgeEl.style.display = 'none';
+                showToast('Supabase connection failed', 'err');
+            }
+        });
+
+        // Toggle Key Visibility
+        document.getElementById('toggle-sb-key').addEventListener('click', function () {
+            const inp = document.getElementById('set-supabase-key');
+            const isPw = inp.type === 'password';
+            inp.type = isPw ? 'text' : 'password';
+            this.querySelector('i').className = `fa-solid fa-eye${isPw ? '-slash' : ''}`;
+        });
+
+        // Refresh Counts
+        async function refreshSbCounts() {
+            // Local count
+            const localM = getMembers();
+            document.getElementById('sb-stat-local').textContent = localM.length;
+            
+            const remoteEl = document.getElementById('sb-stat-remote');
+            remoteEl.textContent = '...';
+            try {
+                const table = settings.supabaseTable || 'users';
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                if (!res.ok) throw new Error(res.statusText);
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error);
+                remoteEl.textContent = result.data ? result.data.length : 0;
+            } catch (err) {
+                console.error(err);
+                remoteEl.textContent = 'error';
+            }
+        }
+        document.getElementById('btn-sb-count').addEventListener('click', refreshSbCounts);
+
+        // Pull from Supabase
+        document.getElementById('btn-sb-pull').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-sb-pull');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pulling...';
+            
+            logSbSync('Starting members pull from Supabase table...');
+            try {
+                const table = settings.supabaseTable || 'users';
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                if (!res.ok) throw new Error(res.statusText);
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error);
+                
+                const data = result.data;
+                if (!data || !data.length) {
+                    logSbSync('No members found in remote database table.', 'warning');
+                    showToast('No remote members found', 'warn');
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                    refreshSbCounts();
+                    return;
+                }
+                
+                logSbSync(`Fetched ${data.length} member records from Supabase. Merging into local database...`);
+                
+                const deletedIds = new Set(JSON.parse(localStorage.getItem('mf_deleted_ids') || '[]'));
+                
+                const remoteMembers = data.map(remote => ({
+                    id: remote.id || remote.email,
+                    name: remote.name || remote.email.split('@')[0],
+                    email: remote.email,
+                    college: remote.college || '',
+                    phone: remote.phone || '',
+                    group: remote.group || (remote.role === 'admin' ? 'Admin' : 'General'),
+                    custom: remote.custom || null
+                }));
+
+                // Filter out deleted IDs
+                const filteredRemote = remoteMembers.filter(m => !deletedIds.has(m.id));
+                
+                let localMembers = getMembers();
+                let added = 0;
+                let updated = 0;
+                
+                filteredRemote.forEach(remote => {
+                    const email = (remote.email || '').trim().toLowerCase();
+                    if (!email) return;
+                    
+                    const idx = localMembers.findIndex(m => (m.email || '').trim().toLowerCase() === email);
+                    if (idx > -1) {
+                        localMembers[idx] = { ...localMembers[idx], ...remote };
+                        updated++;
+                    } else {
+                        localMembers.push(remote);
+                        added++;
+                    }
+                });
+                
+                localStorage.setItem('mf_members', JSON.stringify(localMembers));
+                
+                const groups = Array.from(new Set(localMembers.map(m => m.group || 'General')));
+                if (!groups.includes('General')) groups.unshift('General');
+                localStorage.setItem('mf_groups', JSON.stringify(groups));
+                
+                logSbSync(`Pull completed! Added ${added} new members, updated ${updated} existing.`, 'success');
+                showToast(`Pulled ${added + updated} members from Supabase`, 'ok');
+                
+                localStorage.setItem('mf_last_modified', Date.now().toString());
+                
+                refreshDataStats();
+                refreshSbCounts();
+            } catch (err) {
+                console.error(err);
+                logSbSync(`Pull failed: ${err.message || 'Unknown error'}`, 'error');
+                showToast('Pull failed', 'err');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        });
+
+        // Push to Supabase
+        document.getElementById('btn-sb-push').addEventListener('click', async () => {
+            const localMembers = getMembers();
+            if (!localMembers.length) {
+                showToast('No local members to push', 'warn');
+                return;
+            }
+            
+            const btn = document.getElementById('btn-sb-push');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pushing...';
+            
+            logSbSync('Starting members push to Supabase table...');
+            try {
+                const table = settings.supabaseTable || 'users';
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const localBatch = localMembers.filter(m => !m.id || String(m.id).startsWith('mp_'));
+                const legacyOnes = localMembers.filter(m => m.id && !String(m.id).startsWith('mp_'));
+                if (localBatch.length) {
+                    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify(localBatch)
+                    });
+                    const result = await response.json();
+                    if (!result.success) throw new Error(result.error);
+                }
+                for (const m of legacyOnes) {
+                    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify([m])
+                    });
+                    const result = await response.json();
+                    if (!result.success) throw new Error(result.error);
+                }
+                
+                logSbSync(`Push completed! Successfully synchronized ${localMembers.length} member records.`, 'success');
+                showToast(`Pushed ${localMembers.length} members to Supabase`, 'ok');
+                
+                refreshSbCounts();
+            } catch (err) {
+                console.error(err);
+                logSbSync(`Push failed: ${err.message || 'Unknown error'}.`, 'error');
+                showToast('Push failed', 'err');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        });
+
+        // ── INIT ────────────────────────────────────────────────────
+        document.addEventListener('DOMContentLoaded', () => {
+            (async () => {
+                await loadSettings();
+                populateForm();
+                if (location.hash === '#smtp') document.querySelector('[data-target="smtp"]').click();
+                bindFormListeners();
+                refreshDataStats();
+                updateSaveStatus();
+
+                // Auto pull on load if configured
+                setTimeout(() => {
+                    refreshSbCounts();
+                    if (settings.sbAutoPull) {
+                        const btn = document.getElementById('btn-sb-pull');
+                        if (btn) btn.click();
+                    }
+                }, 800);
+            })();
+        });
+
+        // ════════════════════════════════════════
+        // ACCOUNT SECURITY MODULE
+        // ════════════════════════════════════════
+
+        /* Toggle password visibility helper */
+        function secTogglePw(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const isHidden = inp.type === 'password';
+            inp.type = isHidden ? 'text' : 'password';
+            btn.querySelector('i').className = `fa-solid fa-eye${isHidden ? '-slash' : ''}`;
+        }
+        window.secTogglePw = secTogglePw;
+
+        /* Password strength checker */
+        function checkPasswordStrength(pw) {
+            let score = 0;
+            if (pw.length >= 8)  score++;
+            if (pw.length >= 12) score++;
+            if (/[A-Z]/.test(pw)) score++;
+            if (/[0-9]/.test(pw)) score++;
+            if (/[^A-Za-z0-9]/.test(pw)) score++;
+            const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+            const colors = ['#da3633', '#f5a623', '#d29922', '#4f8ef7', '#22d3a3'];
+            return { score, label: labels[Math.min(score, 4)], color: colors[Math.min(score, 4)], pct: (score / 5) * 100 };
+        }
+
+        document.getElementById('sec-new-password')?.addEventListener('input', function () {
+            const { label, color, pct } = checkPasswordStrength(this.value);
+            const bar = document.getElementById('pw-strength-bar');
+            const lbl = document.getElementById('pw-strength-label');
+            if (bar) { bar.style.width = pct + '%'; bar.style.background = color; }
+            if (lbl) { lbl.textContent = this.value ? label : '—'; lbl.style.color = color; }
+        });
+
+        /* Detect auth method and populate session info */
+        async function loadSecurityInfo() {
+            const client = typeof initSupabaseClient === 'function' ? initSupabaseClient() : null;
+            if (!client) { setTimeout(loadSecurityInfo, 200); return; }
+
+            try {
+                const { data: { session } } = await client.auth.getSession();
+                if (!session) return;
+
+                const user = session.user;
+                const providers = user.app_metadata?.providers || [user.app_metadata?.provider || 'email'];
+                const isGoogleOnly = providers.includes('google') && !providers.includes('email');
+                const hasPassword = user.app_metadata?.providers?.includes('email') || false;
+
+                // Banner
+                const banner = document.getElementById('auth-method-banner');
+                const bannerText = document.getElementById('auth-method-text');
+                if (isGoogleOnly) {
+                    banner.className = 'alert alert-warn';
+                    banner.querySelector('i').className = 'fa-brands fa-google';
+                    bannerText.innerHTML = 'You signed in with <strong>Google OAuth</strong>. Set an account password below to also enable email + password login.';
+                } else if (hasPassword) {
+                    banner.className = 'alert alert-info';
+                    bannerText.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i> You have both Google OAuth and email/password login enabled.';
+                } else {
+                    banner.className = 'alert alert-info';
+                    bannerText.innerHTML = 'Signed in with <strong>email/password</strong>. Use the form below to update your password.';
+                }
+
+                // Password section desc & button label
+                const badge = document.getElementById('pw-status-badge');
+                const desc = document.getElementById('pw-section-desc');
+                const btnLabel = document.getElementById('btn-set-pw-label');
+
+                if (hasPassword) {
+                    badge.innerHTML = '<i class="fa-solid fa-circle-check"></i> Password Set';
+                    badge.style.cssText = 'background:rgba(34,211,163,.15);color:var(--green)';
+                    if (desc) desc.textContent = 'Update your existing account password. Changes take effect on your next login.';
+                    if (btnLabel) btnLabel.textContent = 'Update Password';
+                } else {
+                    badge.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> No Password';
+                    badge.style.cssText = 'background:rgba(242,92,110,.15);color:var(--red2)';
+                    if (desc) desc.textContent = 'No password set. Set one to enable email + password login alongside Google OAuth.';
+                    if (btnLabel) btnLabel.textContent = 'Set Password';
+                }
+
+                // Session info
+                const el = id => document.getElementById(id);
+                if (el('session-email'))      el('session-email').textContent = user.email || '—';
+                if (el('session-provider'))   el('session-provider').textContent = providers.join(', ');
+                if (el('session-last-signin')) {
+                    const ts = user.last_sign_in_at;
+                    el('session-last-signin').textContent = ts ? new Date(ts).toLocaleString() : '—';
+                }
+
+            } catch (e) {
+                console.warn('Security info load error:', e);
+            }
+        }
+
+        /* Set / Update Password form submit */
+        document.getElementById('sec-password-form')?.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const newPw  = document.getElementById('sec-new-password').value.trim();
+            const confPw = document.getElementById('sec-confirm-password').value.trim();
+            const feedback = document.getElementById('sec-pw-feedback');
+            const btn = document.getElementById('btn-set-password');
+
+            const showFeedback = (msg, ok) => {
+                feedback.style.display = 'block';
+                feedback.style.color = ok ? 'var(--green)' : 'var(--red2)';
+                feedback.innerHTML = (ok ? '<i class="fa-solid fa-circle-check"></i> ' : '<i class="fa-solid fa-circle-xmark"></i> ') + msg;
+            };
+
+            if (!newPw || newPw.length < 8) { showFeedback('Password must be at least 8 characters.', false); return; }
+            if (newPw !== confPw)           { showFeedback('Passwords do not match.', false); return; }
+
+            const origHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                const client = initSupabaseClient();
+                if (!client) throw new Error('Supabase client not available');
+
+                const { error } = await client.auth.updateUser({ password: newPw });
+                if (error) throw error;
+
+                showFeedback('Password updated successfully! You can now log in with your email + password.', true);
+                showToast('Password updated successfully', 'ok');
+
+                document.getElementById('sec-new-password').value = '';
+                document.getElementById('sec-confirm-password').value = '';
+                const bar = document.getElementById('pw-strength-bar');
+                if (bar) { bar.style.width = '0%'; }
+                const lbl = document.getElementById('pw-strength-label');
+                if (lbl) lbl.textContent = '—';
+
+                // Refresh UI state
+                await loadSecurityInfo();
+
+            } catch (err) {
+                console.error('Password update error:', err);
+                showFeedback(err.message || 'Failed to update password. Try again.', false);
+                showToast('Password update failed', 'err');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHTML;
+            }
+        });
+
+        // ── GOOGLE APP PASSWORDS MANAGEMENT ───────────────────────────
+        const APP_PW_KEY = 'mf_app_passwords';
+
+        function getAppPasswords() {
+            try { return JSON.parse(localStorage.getItem(APP_PW_KEY) || '[]'); }
+            catch (e) { return []; }
+        }
+
+        function saveAppPasswords(list) {
+            localStorage.setItem(APP_PW_KEY, JSON.stringify(list));
+        }
+
+        function renderAppPasswords() {
+            const list = getAppPasswords();
+            const container = document.getElementById('app-passwords-list');
+            const applyBtn = document.getElementById('btn-apply-app-pw-to-smtp');
+            if (!container) return;
+
+            if (!list.length) {
+                container.innerHTML = '<div style="font-size:0.8rem;color:var(--text2);padding:0.5rem 0">No app passwords saved yet. Add one below.</div>';
+                if (applyBtn) applyBtn.style.display = 'none';
+                return;
+            }
+
+            if (applyBtn) applyBtn.style.display = 'inline-flex';
+
+            container.innerHTML = list.map((ap, idx) => `
+                <div class="switch-row" style="gap:0.75rem" id="app-pw-row-${idx}">
+                    <div class="switch-info" style="flex:1;min-width:0">
+                        <strong>${esc(ap.label)}</strong>
+                        <span>${esc(ap.email)} &nbsp;·&nbsp; <span style="font-family:var(--font-m);letter-spacing:0.08em">••••&nbsp;••••&nbsp;••••&nbsp;${esc(ap.value.slice(-4))}</span></span>
+                    </div>
+                    <div style="display:flex;gap:0.4rem;flex-shrink:0">
+                        <button class="btn btn-ghost btn-sm" title="Apply to SMTP" onclick="applyAppPwToSmtp(${idx})">
+                            <i class="fa-solid fa-plug"></i>
+                        </button>
+                        <button class="btn btn-danger-outline btn-sm" title="Delete" onclick="deleteAppPw(${idx})">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function applyAppPwToSmtp(idx) {
+            const list = getAppPasswords();
+            const ap = list[idx];
+            if (!ap) return;
+            // Apply to SMTP settings
+            const hostEl = document.getElementById('set-smtp-host');
+            const userEl = document.getElementById('set-smtp-user');
+            const passEl = document.getElementById('set-smtp-pass');
+            const portEl = document.getElementById('set-smtp-port');
+            if (hostEl) hostEl.value = 'smtp.gmail.com';
+            if (portEl) portEl.value = '587';
+            if (userEl) userEl.value = ap.email;
+            if (passEl) passEl.value = ap.value;
+            // Update settings object and persist
+            settings.smtpHost     = 'smtp.gmail.com';
+            settings.smtpPort     = 587;
+            settings.smtpUser     = ap.email;
+            settings.smtpPass = ap.value;
+            persistSettings();
+            showToast(`App Password "${ap.label}" applied to SMTP settings`, 'ok');
+            // Navigate to SMTP section
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
+            const smtpNav = document.querySelector('[data-target="smtp"]');
+            if (smtpNav) smtpNav.classList.add('active');
+            document.getElementById('sec-smtp')?.classList.add('active');
+        }
+        window.applyAppPwToSmtp = applyAppPwToSmtp;
+
+        function deleteAppPw(idx) {
+            const list = getAppPasswords();
+            list.splice(idx, 1);
+            saveAppPasswords(list);
+            renderAppPasswords();
+            showToast('App password removed', 'warn');
+        }
+        window.deleteAppPw = deleteAppPw;
+
+        document.getElementById('btn-add-app-pw')?.addEventListener('click', () => {
+            document.getElementById('app-pw-add-form').style.display = 'block';
+            document.getElementById('btn-add-app-pw').style.display = 'none';
+            document.getElementById('app-pw-label').focus();
+        });
+
+        document.getElementById('btn-cancel-app-pw')?.addEventListener('click', () => {
+            document.getElementById('app-pw-add-form').style.display = 'none';
+            document.getElementById('btn-add-app-pw').style.display = 'inline-flex';
+            document.getElementById('app-pw-label').value = '';
+            document.getElementById('app-pw-email').value = '';
+            document.getElementById('app-pw-value').value = '';
+        });
+
+        document.getElementById('btn-save-app-pw')?.addEventListener('click', () => {
+            const label = document.getElementById('app-pw-label').value.trim();
+            const email = document.getElementById('app-pw-email').value.trim();
+            const value = document.getElementById('app-pw-value').value.trim().replace(/\s/g, '');
+
+            if (!label) { showToast('Enter a label', 'warn'); return; }
+            if (!email || !email.includes('@')) { showToast('Enter a valid Gmail address', 'warn'); return; }
+            if (value.length < 16) { showToast('App password must be 16 characters', 'warn'); return; }
+
+            const list = getAppPasswords();
+            list.push({ label, email, value, createdAt: new Date().toISOString() });
+            saveAppPasswords(list);
+            renderAppPasswords();
+
+            // Hide form, reset
+            document.getElementById('app-pw-add-form').style.display = 'none';
+            document.getElementById('btn-add-app-pw').style.display = 'inline-flex';
+            document.getElementById('app-pw-label').value = '';
+            document.getElementById('app-pw-email').value = '';
+            document.getElementById('app-pw-value').value = '';
+
+            showToast(`App password "${label}" saved`, 'ok');
+        });
+
+        /* Apply all (pick first) from the top-level button */
+        document.getElementById('btn-apply-app-pw-to-smtp')?.addEventListener('click', () => {
+            const list = getAppPasswords();
+            if (list.length === 0) { showToast('No app passwords saved', 'warn'); return; }
+            applyAppPwToSmtp(0);
+        });
+
+        /* Sign out of all sessions */
+        document.getElementById('btn-sign-out-all')?.addEventListener('click', async () => {
+            const client = typeof initSupabaseClient === 'function' ? initSupabaseClient() : null;
+            if (!client) { showToast('Supabase not ready', 'warn'); return; }
+            try {
+                await client.auth.signOut({ scope: 'global' });
+                showToast('Signed out of all sessions. Redirecting...', 'ok');
+                setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
+            } catch (err) {
+                showToast('Sign out failed: ' + (err.message || 'Unknown error'), 'err');
+            }
+        });
+
+        /* Initialise security panel when tab is first clicked */
+        let securityPanelLoaded = false;
+        document.querySelector('[data-target="security"]')?.addEventListener('click', () => {
+            if (!securityPanelLoaded) {
+                securityPanelLoaded = true;
+                loadSecurityInfo();
+                renderAppPasswords();
+            }
+        });

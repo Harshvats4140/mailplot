@@ -1,0 +1,179 @@
+// The server owns the catalog, approvals, expiration dates and quota.
+(() => {
+  const money = new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:0});
+  const date = ms => ms ? new Date(ms).toLocaleDateString('en-IN',{year:'numeric',month:'short',day:'numeric'}) : 'No expiry';
+  const root = document.getElementById('plan-content');
+  const management = root.dataset.mode === 'admin';
+  const status = document.getElementById('plan-status');
+  let data;
+
+  function renderCustomer() {
+    const {current,plans,used} = data;
+    const plan = plans.find(p=>p.id===current.plan);
+    const requested = plans.find(p=>p.id===current.requested);
+    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval.' :
+      current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
+      current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
+    root.innerHTML = `
+      <section class="usage-card">
+        <div>
+          <span>Current plan</span>
+          <h2>${esc(plan.name)}</h2>
+          <p>${current.expires ? 'Expires '+date(current.expires) : 'No expiry'}</p>
+        </div>
+        <div>
+          <strong>${used.toLocaleString()} / ${plan.quota.toLocaleString()} emails</strong>
+          <progress max="${plan.quota}" value="${used}"></progress>
+          <p>Usage resets on the first of each month at 00:00 UTC.</p>
+        </div>
+      </section>
+      ${note ? `<div class="request-note">${esc(note)}${requested ? '<button class="btn btn-outline" data-request="">Cancel request</button>' : ''}</div>` : ''}
+      <div class="plan-grid">${plans.map(p=>{
+        const active = p.id===plan.id;
+        const label = active ? p.id==='free' ? 'Current plan' : 'Request renewal' :
+          p.id==='free' ? 'Request downgrade' : 'Request '+esc(p.name);
+        return `<article class="plan-card ${p.id==='premium'?'featured':''}">
+          <h2>${esc(p.name)}${active?'<small>Current</small>':''}</h2>
+          <p>${esc(p.description)}</p>
+          <div class="plan-price">${money.format(p.price)} <span>/ 30 days</span></div>
+          <strong>${uiIcon('send')}${p.quota.toLocaleString()} emails per month</strong>
+          <button class="btn ${p.id==='premium'?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
+            ${!p.active?'Retired':requested?.id===p.id?'Request pending':label}
+          </button>
+        </article>`;
+      }).join('')}</div>
+      <aside class="billing-note"><strong>How subscriptions work</strong>
+        <p>Administrators review requests and arrange payment separately. Requesting a plan does not charge you. Paid access lasts 30 days from approval and returns to the free plan at expiry. Renewals add 30 days. Switching plans replaces your current term.</p>
+        <span>Online checkout · Coming soon</span>
+      </aside>`;
+  }
+
+  function renderAdmin() {
+    const {plans,accounts} = data;
+    const planName = id => esc(plans.find(p=>p.id===id)?.name || '—');
+    root.innerHTML = `
+      <div class="plan-grid">${plans.map(p=>`
+        <article class="plan-card">
+          <h2>${esc(p.name)}<small>${p.active?'Active':'Retired'}</small></h2>
+          <p>${esc(p.description)}</p>
+          <div class="plan-price">${money.format(p.price)} <span>/ 30 days</span></div>
+          <strong>${p.quota.toLocaleString()} emails per month</strong>
+          <button class="btn btn-outline" data-edit="${p.id}">${uiIcon('pen-line')}Edit plan</button>
+        </article>`).join('')}</div>
+      <div class="plan-accounts">
+        <div class="account-toolbar"><h2>Subscriptions</h2><input type="search" id="plan-search" aria-label="Find subscriber" placeholder="Find by email"></div>
+        <p>Accounts appear after sign-in. Approve paid access after arranging payment. Assigning the same paid plan extends it by 30 days. Switching plans takes effect immediately.</p>
+        <div class="subscription-table">
+        <table>
+          <thead><tr><th>Account</th><th>Plan</th><th>Used this month</th><th>Expires</th><th>Request</th><th>Manage</th></tr></thead>
+          <tbody>${accounts.map((a,index)=>`
+            <tr data-account="${index}">
+              <td>${esc(a.email)}</td><td>${planName(a.plan)}</td><td>${a.used.toLocaleString()}</td><td>${date(a.expires)}</td>
+              <td>${a.requested ? `<b>${planName(a.requested)}</b><br>${date(a.requestedAt)}` : '—'}</td>
+              <td><div class="plan-actions">
+                ${a.requested ? '<button class="btn btn-primary btn-sm" data-action="approve">Approve</button><button class="btn btn-outline btn-sm" data-action="decline">Decline</button>':''}
+                <button class="btn btn-outline btn-sm" data-action="assign">Assign</button>
+              </div></td>
+            </tr>`).join('')}</tbody>
+        </table></div>
+      </div>`;
+    root.querySelector('#plan-search').oninput = event => {
+      const q = event.target.value.toLowerCase().trim();
+      for (const row of root.querySelectorAll('[data-account]')) {
+        row.hidden = !accounts[row.dataset.account].email.toLowerCase().includes(q);
+      }
+    };
+  }
+
+  async function reload(message='') {
+    try {
+      data = await workspaceRequest(management?'/api/admin/plans':'/api/subscription');
+      if (management) renderAdmin();
+      else { renderCustomer(); updateSubscription(data); }
+      status.textContent = message;
+    } catch(error) {
+      status.textContent = error.message;
+    }
+  }
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'plan-dialog';
+  document.body.appendChild(dialog);
+  function ask(title,fields,label,save) {
+    dialog.innerHTML = `<form>
+      <h2>${title}</h2>${fields}
+      <p role="alert"></p>
+      <div class="plan-actions">
+        <button type="button" class="btn btn-outline">Cancel</button>
+        <button type="submit" class="btn btn-primary">${label}</button>
+      </div></form>`;
+    const form = dialog.querySelector('form');
+    form.querySelector('button').onclick = () => dialog.close();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach(b=>b.disabled=true);
+      try {
+        const message = await save(new FormData(form));
+        dialog.close();
+        await reload(message);
+      } catch(error) {
+        form.querySelector('[role=alert]').textContent = error.message;
+      } finally { buttons.forEach(b=>b.disabled=false); }
+    };
+    dialog.showModal();
+    return form;
+  }
+  function editPlan(plan={active:1}) {
+    const free = plan.id==='free';
+    const form = ask(plan.id?'Edit plan':'Create plan',`
+      <label>Plan name<input name="name" required maxlength="40"></label>
+      <label>Description<textarea name="description" rows="2" maxlength="160"></textarea></label>
+      <label>Price in INR per 30 days<input type="number" name="price" min="0" max="10000000" required ${free?'readonly':''}></label>
+      <label>Monthly email limit<input type="number" name="quota" min="1" max="100000000" required></label>
+      <label><input type="checkbox" name="active" ${free?'disabled':''}> Available for requests</label>
+      <p>Edits apply to current subscribers. Retiring a plan stops new requests and cancels pending requests. Existing access continues until expiry.</p>
+    `,'Save plan',async values=>{
+      await workspaceRequest('/api/admin/plans',{
+        id:plan.id,name:values.get('name'),description:values.get('description'),price:Number(values.get('price')),
+        quota:Number(values.get('quota')),active:free||values.has('active')
+      });
+      return 'Plan saved.';
+    });
+    for (const field of ['name','description','price','quota']) form.elements[field].value = plan[field] ?? '';
+    form.elements.active.checked=Boolean(plan.active);
+  }
+
+  root.addEventListener('click',event=>{
+    const button = event.target.closest('button');
+    if (!button) return;
+    const {edit,request,action} = button.dataset;
+    if (edit) editPlan(data.plans.find(p=>p.id===edit));
+    if (request !== undefined) {
+      const plan = data.plans.find(p=>p.id===request);
+      ask(request?'Request '+esc(plan.name)+'?':'Cancel request?',request ?
+        `<p>${money.format(plan.price)} per 30 days. Your administrator must approve the change. No payment will be taken here.</p>` :
+        '<p>Your current subscription will stay unchanged.</p>',request?'Submit request':'Cancel request',async()=>{
+          await workspaceRequest('/api/subscription/request',{plan:request||null});
+          return request?'Request submitted.':'Request cancelled.';
+        });
+    }
+    if (action) {
+      const account = data.accounts[button.closest('tr').dataset.account];
+      const label = {approve:'Approve',decline:'Decline',assign:'Assign'}[action];
+      ask(label+' subscription',`
+        <p>${esc(account.email)}</p>
+        ${action==='assign'? `<label>Plan<select name="plan" required><option value="">Choose a plan</option>${data.plans.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>` :
+        `<p>${label} the request for ${esc(data.plans.find(p=>p.id===account.requested)?.name)}?</p>`}
+        <p>No payment is processed here. Changes apply immediately.</p>`,label,async values=>{
+          await workspaceRequest('/api/admin/subscriptions',{userId:account.id,action,plan:values.get('plan')||account.requested});
+          return 'Subscription updated.';
+        });
+    }
+  });
+  if (management) {
+    document.getElementById('new-plan').onclick = ()=>editPlan();
+    document.getElementById('refresh-plans').onclick = ()=>reload('Plans refreshed.');
+    window.loadAdminPlans = () => reload();
+  } else document.addEventListener('DOMContentLoaded',()=>reload());
+})();

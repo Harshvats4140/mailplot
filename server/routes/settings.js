@@ -1,0 +1,92 @@
+const express = require('express');
+const { SUPABASE_URL } = require('../lib/config');
+const { encrypt, decrypt } = require('../lib/crypto');
+const { validateSmtpHost, createVerifyTransporter } = require('../lib/smtp');
+const { serviceHeaders } = require('../middleware/auth');
+
+function publicSettings(settings) {
+  const { aiApiKey, aiProvider, aiModel, aiBaseUrl, ...rest } = settings;
+  return {
+    ...rest,
+    smtpPass: settings.smtpPass ? '••••••••' : ''
+  };
+}
+
+function createSettingsRouter(store, requireAuth, sendLimiter) {
+  const router = express.Router();
+
+  async function accountSettings(req) {
+    const saved = store.read(req.user.id, 'settings');
+    if (saved) return saved;
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(req.user.id)}&select=custom`,
+      { headers: serviceHeaders() }
+    );
+    if (!response.ok) throw new Error('Cannot load existing settings.');
+    const [row] = await response.json();
+    const settings = row?.custom?.settings || {};
+    if (settings.smtpPass && !settings.smtpPass.startsWith('enc:') && !settings.smtpPass.startsWith('gcm:')) {
+      settings.smtpPass = encrypt(settings.smtpPass);
+    }
+    store.write(req.user.id, 'settings', settings);
+    return settings;
+  }
+
+  router.get('/api/settings', requireAuth, async (req, res) => {
+    try {
+      res.json({ success: true, settings: publicSettings(await accountSettings(req)) });
+    } catch {
+      res.status(503).json({ success: false, error: 'Unable to load account settings.' });
+    }
+  });
+
+  router.post('/api/settings', requireAuth, async (req, res) => {
+    try {
+      const current = await accountSettings(req);
+      const next = req.body.settings;
+      if (!next || typeof next !== 'object' || Array.isArray(next)) {
+        return res.status(400).json({ success: false, error: 'Invalid settings.' });
+      }
+      const saved = { ...current, ...next };
+      if (next.smtpPass === undefined || next.smtpPass === '••••••••') saved.smtpPass = current.smtpPass;
+      else saved.smtpPass = encrypt(next.smtpPass);
+      if (next.smtpPass && !saved.smtpPass) {
+        return res.status(400).json({ success: false, error: 'Re-enter the SMTP password.' });
+      }
+      store.write(req.user.id, 'settings', saved);
+      res.json({ success: true, settings: publicSettings(saved) });
+    } catch {
+      res.status(503).json({ success: false, error: 'Unable to save account settings.' });
+    }
+  });
+
+  router.post('/api/settings/test', requireAuth, sendLimiter, async (req, res) => {
+    let transporter = null;
+    try {
+      const { host, port, user, pass, secure } = req.body;
+      let decryptedPass = pass;
+      if (pass === '••••••••') decryptedPass = decrypt((await accountSettings(req)).smtpPass);
+
+      if (!host || !user || !decryptedPass) {
+        return res.status(400).json({ success: false, error: 'Missing SMTP credentials' });
+      }
+      await validateSmtpHost(host);
+
+      transporter = createVerifyTransporter({ host, port, secure, user, pass: decryptedPass });
+      await transporter.verify();
+      res.json({ success: true });
+    } catch (err) {
+      console.error('SMTP test failed:', err.message);
+      const isValidation = /SMTP host|Missing SMTP/.test(err.message);
+      res.status(isValidation ? 400 : 500).json({ success: false, error: err.message });
+    } finally {
+      if (transporter) {
+        try { transporter.close(); } catch { /* ignore */ }
+      }
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createSettingsRouter };

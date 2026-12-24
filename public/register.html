@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MailPilot Studio — Create Account</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="account register">
+  <main class="form-panel">
+    <a class="wordmark" href="index.html"><img src="assets/mark.svg" alt="" width="40" height="40">MailPilot<span>Studio</span></a>
+    <div class="account-card">
+
+      <div class="card-header">
+        <h1>Create your account</h1>
+        <p>Start sending with MailPilot Studio.</p>
+      </div>
+
+      <!-- Google OAuth -->
+      <button class="oauth-btn" id="btn-google" onclick="handleGoogleRegister()">
+        <img src="assets/google.svg" alt="">
+        Continue with Google
+      </button>
+
+      <div class="divider">or sign up with email</div>
+
+      <!-- Registration Form -->
+      <form class="reg-form" id="register-form" onsubmit="event.preventDefault(); handleRegisterSubmit();">
+
+        <!-- Full name & Organization Row -->
+        <div class="form-row">
+          <div class="field">
+            <label for="full-name">Full name</label>
+            <div class="field-wrap">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#user"/></svg>
+              <input type="text" id="full-name" placeholder="Your name" required autocomplete="name">
+            </div>
+          </div>
+          <div class="field">
+            <label for="org-name">Organization</label>
+            <div class="field-wrap">
+              <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#building-2"/></svg>
+              <input type="text" id="org-name" placeholder="Company name" autocomplete="organization">
+            </div>
+          </div>
+        </div>
+
+        <!-- Email -->
+        <div class="field">
+          <label for="reg-email">Email address</label>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg>
+            <input type="email" id="reg-email" placeholder="you@example.com" required autocomplete="email" oninput="validateEmail(this)">
+          </div>
+        </div>
+
+        <!-- Password -->
+        <div class="field">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <label for="reg-password" style="margin: 0;">Password</label>
+          </div>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
+            <input type="password" autocomplete="new-password" id="reg-password" placeholder="Min. 8 characters" required minlength="8" oninput="checkStrength(this.value)">
+          </div>
+          <!-- Strength meter -->
+          <div class="password-strength">
+            <div class="strength-bar" id="sb1"></div>
+            <div class="strength-bar" id="sb2"></div>
+            <div class="strength-bar" id="sb3"></div>
+            <div class="strength-bar" id="sb4"></div>
+          </div>
+          <div class="strength-label" id="strength-label"></div>
+        </div>
+
+        <!-- Confirm password -->
+        <div class="field">
+          <label for="reg-confirm">Confirm password</label>
+          <div class="field-wrap">
+            <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
+            <input type="password" autocomplete="new-password" id="reg-confirm" placeholder="Repeat password" required oninput="validateConfirm(this)">
+          </div>
+        </div>
+
+        <!-- Terms -->
+        <div class="terms-row">
+          <input type="checkbox" id="terms-check" required>
+          <label for="terms-check">
+            I agree to the Terms of Service and Privacy Policy and understand that MailPilot uses my data to provide the service.
+          </label>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="submit-btn" id="btn-submit">
+          Create account <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg>
+        </button>
+      </form>
+
+      <div class="signin-link">
+        Already have an account? <a href="login.html">Sign in</a>
+      </div>
+
+    </div>
+    <footer>© 2026 MailPilot Studio &nbsp; · &nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></footer>
+  </main>
+
+  <aside class="stationery">
+    <img src="assets/pilot.png" width="1402" height="1122" alt="A goose in aviator goggles flying on a paper plane">
+    <h2>Ready for <em>takeoff?</em></h2>
+    <p>Design emails, reach your audience, and track every campaign in one place.</p>
+  </aside>
+
+  <!-- Toast -->
+  <div id="toast" role="status" class="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg">Done!</span>
+  </div>
+
+  <!-- ════════════════════════════════
+       SCRIPTS
+  ════════════════════════════════ -->
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    /* ── TOAST ─────────────────────────────────────────── */
+    function showToast(msg, type = 'ok') {
+      const t = document.getElementById('toast');
+      t.querySelector('#toast-msg').textContent = msg;
+      t.querySelector('i').className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
+      t.className = `toast show ${type}`;
+      clearTimeout(t._t);
+      t._t = setTimeout(() => { t.className = 'toast'; }, 3500);
+    }
+
+    /* ── EMAIL VALIDATION ──────────────────────────────── */
+    function validateEmail(input) {
+      const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim());
+      input.classList.toggle('valid', valid && input.value.length > 0);
+      input.classList.toggle('invalid', !valid && input.value.length > 0);
+    }
+
+    /* ── CONFIRM PASSWORD ──────────────────────────────── */
+    function validateConfirm(input) {
+      const pw = document.getElementById('reg-password').value;
+      const match = input.value === pw && input.value.length > 0;
+      input.classList.toggle('valid', match);
+      input.classList.toggle('invalid', !match && input.value.length > 0);
+    }
+
+    /* ── PASSWORD STRENGTH METER ───────────────────────── */
+    function checkStrength(val) {
+      const bars = [
+        document.getElementById('sb1'),
+        document.getElementById('sb2'),
+        document.getElementById('sb3'),
+        document.getElementById('sb4'),
+      ];
+      const label = document.getElementById('strength-label');
+
+      let score = 0;
+      if (val.length >= 8)  score++;
+      if (/[A-Z]/.test(val)) score++;
+      if (/[0-9]/.test(val)) score++;
+      if (/[^A-Za-z0-9]/.test(val)) score++;
+
+      const classes = ['', 'active-weak', 'active-fair', 'active-fair', 'active-strong'];
+      const labels  = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+      const colors  = ['', '#f85149', '#f5a623', '#f5a623', '#2ea043'];
+
+      bars.forEach((b, i) => {
+        b.className = 'strength-bar';
+        if (i < score) b.classList.add(classes[score]);
+      });
+
+      label.textContent = val.length ? labels[score] : '';
+      label.style.color = colors[score];
+    }
+
+    /* ── GOOGLE REGISTER ───────────────────────────────── */
+    async function handleGoogleRegister() {
+      const btn = document.getElementById('btn-google');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting...';
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + '/dashboard.html' }
+        });
+        if (error) throw error;
+      } catch (err) {
+        showToast(err.message || 'Google sign-in failed', 'err');
+        btn.disabled = false;
+        btn.innerHTML = '<img src="assets/google.svg" alt=""> Continue with Google';
+      }
+    }
+
+    /* ── FORM SUBMIT ───────────────────────────────────── */
+    async function handleRegisterSubmit() {
+      const name    = document.getElementById('full-name').value.trim();
+      const org     = document.getElementById('org-name').value.trim();
+      const email   = document.getElementById('reg-email').value.trim();
+      const pw      = document.getElementById('reg-password').value;
+      const confirm = document.getElementById('reg-confirm').value;
+      const terms   = document.getElementById('terms-check').checked;
+      const btn     = document.getElementById('btn-submit');
+
+      // Client-side validation
+      if (!name)  { showToast('Please enter your full name', 'err'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Please enter a valid email', 'err'); return; }
+      if (pw.length < 8) { showToast('Password must be at least 8 characters', 'err'); return; }
+      if (pw !== confirm) { showToast('Passwords do not match', 'err'); return; }
+      if (!terms) { showToast('Please accept the terms to continue', 'warn'); return; }
+
+      btn.disabled = true;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+
+      try {
+        await loadSupabaseConfig();
+        const client = initSupabaseClient();
+        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
+
+        const { data, error } = await client.auth.signUp({
+          email,
+          password: pw,
+          options: {
+            data: {
+              full_name: name,
+              organization: org
+            },
+            emailRedirectTo: window.location.origin + '/login.html'
+          }
+        });
+
+        if (error) throw error;
+
+        if (data?.user && !data.session) {
+          // Email confirmation required (default Supabase behavior)
+          showToast('Account created! Check your email to confirm.', 'ok');
+          btn.innerHTML = '<i class="fa-solid fa-envelope-circle-check"></i> Check Your Email';
+        } else {
+          // Auto-confirmed (email confirm disabled in Supabase dashboard)
+          showToast('Account created! Signing you in...', 'ok');
+          setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
+        }
+      } catch (err) {
+        showToast(err.message || 'Registration failed', 'err');
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+  </script>
+
+</body>
+</html>

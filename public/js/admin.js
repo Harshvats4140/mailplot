@@ -1,0 +1,952 @@
+        /* ══════════════════════════════════════════════════════════
+           MAILPILOT ADMIN — Engine (Connected to Supabase)
+        ══════════════════════════════════════════════════════════ */
+
+        // ── UTILS ──────────────────────────────────────────────────
+        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function initials(name) { const p = (name || '?').trim().split(/\s+/); return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
+        function timeAgo(iso) {
+            if (!iso) return 'never';
+            const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+            if (diff < 60) return 'just now';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            return Math.floor(diff / 86400) + 'd ago';
+        }
+        
+        function showToast(msg, type = 'ok') {
+            const t = document.getElementById('toast');
+            t.querySelector('#toast-msg').textContent = msg;
+            t.querySelector('i').className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
+            t.className = `toast show ${type}`;
+            clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 2800);
+        }
+
+        // ── AUTH & SECURITY GUARD ──────────────────────────────────
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const access = await workspaceRequest('/api/subscription');
+                if (!access.admin) { location.replace('dashboard.html'); return; }
+                updateSubscription(access);
+                initAdmin();
+                if (location.hash === '#plans') navigateTo('plans');
+            } catch {
+                location.replace('dashboard.html');
+            }
+        });
+
+        function initAdmin() {
+            // Nav item click events
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', () => navigateTo(item.dataset.target));
+            });
+            document.querySelectorAll('[data-nav]').forEach(el => {
+                el.addEventListener('click', () => navigateTo(el.dataset.nav));
+            });
+            
+            // Global Search
+            document.getElementById('global-search').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && this.value.trim()) {
+                    navigateTo('members');
+                    document.getElementById('admin-member-search').value = this.value;
+                    renderAdminMembersTable();
+                }
+            });
+
+            // Notifications Toggle
+            document.getElementById('btn-notifications').addEventListener('click', function () {
+                document.getElementById('notif-ping').style.display = 'none';
+                showToast('No new notifications');
+            });
+
+            // Refresh Button
+            document.getElementById('btn-refresh-overview').addEventListener('click', async () => {
+                await refreshAll();
+                showToast('Dashboard refreshed');
+            });
+
+            // Sync database profile data
+            populateGroupFilter();
+            refreshAll();
+            logAudit('info', 'Admin panel accessed');
+        }
+
+        // ── NAV CONTROLLER ──────────────────────────────────────────
+        function navigateTo(target) {
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+            const navItem = document.querySelector(`.nav-item[data-target="${target}"]`);
+            if (navItem) navItem.classList.add('active');
+            const sec = document.getElementById('sec-' + target);
+            if (sec) sec.classList.add('active');
+            document.querySelector('.admin-main').scrollTop = 0;
+            
+            history.replaceState(null,'','#'+target);
+            if (target === 'members') renderAdminMembersTable();
+            if (target === 'groups') renderGroupsGrid();
+            if (target === 'plans') loadAdminPlans();
+            if (target === 'logs') renderAdminLogs();
+            if (target === 'health') renderSystemHealth();
+            if (target === 'ai') loadAdminAiSettings();
+            if (target === 'campaigns') renderCampaignsTable();
+            if (target === 'templates') renderTemplateGallery();
+        }
+
+        // ── REFRESH ALL COMPONENTS ─────────────────────────────────
+        async function refreshAll() {
+            const count = STATE.members ? STATE.members.length : 0;
+            document.getElementById('nav-member-count').textContent = count;
+            document.getElementById('nav-group-count').textContent = STATE.groups ? STATE.groups.length : 0;
+            
+            await renderOverview();
+            
+            const activeSection = document.querySelector('.admin-section.active');
+            if (activeSection) {
+                const id = activeSection.id.replace('sec-', '');
+                if (id === 'members') renderAdminMembersTable();
+                if (id === 'groups') renderGroupsGrid();
+                if (id === 'roles') renderAdminsTable();
+                if (id === 'logs') renderAdminLogs();
+                if (id === 'health') renderSystemHealth();
+                if (id === 'campaigns') renderCampaignsTable();
+                if (id === 'templates') renderTemplateGallery();
+            }
+        }
+        window.refreshAll = refreshAll;
+
+        // ── OVERVIEW RENDER ─────────────────────────────────────────
+        async function renderOverview() {
+            const members = STATE.members || [];
+            const groups = STATE.groups || [];
+            
+            document.getElementById('kpi-total-members').textContent = members.length;
+            document.getElementById('kpi-total-groups').textContent = groups.length;
+            
+            let campaigns = [];
+            let totalSent = 0;
+            let totalDelivered = 0;
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                if (response.ok) {
+                    const res = await response.json();
+                    if (res.success) {
+                        campaigns = (res.data || []).map(c => ({
+                            ...c,
+                            delivered: c.sent_count || 0
+                        }));
+                        totalSent = campaigns.reduce((acc, c) => acc + (c.sent_count || 0) + (c.failed_count || 0), 0);
+                        totalDelivered = campaigns.reduce((acc, c) => acc + (c.sent_count || 0), 0);
+                    }
+                }
+            } catch (e) {
+                console.error('Error fetching overview stats:', e);
+            }
+            
+            document.getElementById('kpi-total-sent').textContent = totalDelivered;
+            const rate = totalSent ? Math.round((totalDelivered / totalSent) * 100) : 0;
+            document.getElementById('kpi-success-rate').textContent = rate + '%';
+
+            document.getElementById('kpi-members-trend').innerHTML = members.length ? `<i class="fa-solid fa-arrow-up"></i> Active` : `<i class="fa-solid fa-minus"></i> Empty`;
+            document.getElementById('kpi-sent-trend').innerHTML = campaigns.length ? `<i class="fa-solid fa-arrow-up"></i> ${campaigns.length} runs` : `<i class="fa-solid fa-minus"></i> None yet`;
+            document.getElementById('kpi-rate-trend').innerHTML = rate >= 90 ? `<i class="fa-solid fa-arrow-up"></i> Healthy` : (totalSent ? `<i class="fa-solid fa-arrow-down"></i> Watch` : `<i class="fa-solid fa-minus"></i> —`);
+            document.getElementById('kpi-groups-trend').innerHTML = `<i class="fa-solid fa-tags"></i> ${groups.length} total`;
+            document.getElementById('nav-campaign-count').textContent = campaigns.length;
+
+            // Bar Chart - Last 7 campaigns
+            const barChart = document.getElementById('bar-chart');
+            const recent = campaigns.slice(0, 7).reverse();
+            if (!recent.length) {
+                barChart.innerHTML = `<div class="empty-state" style="width:100%"><i class="fa-solid fa-chart-column"></i><p>No campaign data yet</p></div>`;
+                document.getElementById('chart-sub').textContent = 'No campaigns yet';
+            } else {
+                const max = Math.max(...recent.map(c => c.delivered || 0), 1);
+                barChart.innerHTML = recent.map((c, i) => {
+                    const h = Math.max(8, Math.round(((c.delivered || 0) / max) * 130));
+                    return `<div class="bar-col">
+                        <div class="bar-fill" data-val="${c.delivered || 0}" style="height:${h}px"></div>
+                        <span class="bar-lbl">${esc(c.name.slice(0, 8))}…</span>
+                    </div>`;
+                }).join('');
+                document.getElementById('chart-sub').textContent = `${recent.length} most recent campaign(s)`;
+            }
+
+            renderMemberDonut(members, groups);
+            await renderOverviewActivity();
+
+            // SMTP Connection Indicators
+            let meta = {};
+            try {
+                meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+            } catch (e) {}
+            const smtpConfigured = !!(meta.smtpHost);
+            document.getElementById('health-smtp').style.width = smtpConfigured ? '100%' : '15%';
+            document.getElementById('health-smtp').style.background = smtpConfigured ? 'var(--green)' : 'var(--red2)';
+            document.getElementById('health-smtp-val').textContent = smtpConfigured ? 'Configured' : 'Not set';
+
+            const validEmails = members.filter(m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)).length;
+            const quality = members.length ? Math.round((validEmails / members.length) * 100) : 0;
+            document.getElementById('health-quality').style.width = quality + '%';
+            document.getElementById('health-quality-val').textContent = members.length ? quality + '%' : '—';
+
+            // Cache size
+            const localSize = JSON.stringify(STATE.members).length;
+            document.getElementById('health-storage').style.width = '100%';
+            document.getElementById('health-storage').style.background = 'var(--accent2)';
+            document.getElementById('health-storage-val').textContent = (localSize / 1024).toFixed(1) + ' KB (cache)';
+        }
+
+        // Parse campaigns from dispatch logs
+        function getCampaignsFromLogs(logs) {
+            const cmap = new Map();
+            const sortedLogs = logs.slice().reverse();
+            sortedLogs.forEach(l => {
+                if (!l.subject) return;
+                const key = l.subject;
+                if (!cmap.has(key)) {
+                    cmap.set(key, {
+                        name: key,
+                        audienceLabel: l.audienceLabel || 'All Members',
+                        sent: 0,
+                        delivered: 0,
+                        failed: 0,
+                        status: 'completed',
+                        date: l.timestamp || new Date().toISOString()
+                    });
+                }
+                const c = cmap.get(key);
+                if (l.type === 'sent') {
+                    c.sent++;
+                    c.delivered++;
+                } else if (l.type === 'error') {
+                    c.failed++;
+                }
+            });
+            return Array.from(cmap.values());
+        }
+
+        // Donut Chart - Group Breakdown
+        function renderMemberDonut(members, groups) {
+            const donut = document.getElementById('member-donut');
+            const legend = document.getElementById('donut-legend');
+            if (!members.length) {
+                donut.style.background = 'var(--surface2)';
+                donut.innerHTML = `<div class="donut-center"><span class="dnum">0</span><span class="dlbl">members</span></div>`;
+                legend.innerHTML = `<div class="legend-item" style="color:var(--text2)">No members yet</div>`;
+                return;
+            }
+            const colors = ['#1f6feb', '#238636', '#d29922', '#a371f7', '#da3633', '#39c5cf', '#f76791'];
+            const counts = {};
+            members.forEach(m => { const g = m.group || 'General'; counts[g] = (counts[g] || 0) + 1; });
+            const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+            let cursor = 0;
+            const stops = entries.map(([g, count], i) => {
+                const pct = (count / members.length) * 100;
+                const start = cursor; cursor += pct;
+                return `${colors[i % colors.length]} ${start}% ${cursor}%`;
+            }).join(', ');
+            donut.style.background = `conic-gradient(${stops})`;
+            donut.innerHTML = `<div class="donut-center"><span class="dnum">${members.length}</span><span class="dlbl">members</span></div>`;
+            legend.innerHTML = entries.map(([g, count], i) => `
+                <div class="legend-item">
+                    <span class="legend-dot" style="background:${colors[i % colors.length]}"></span>
+                    ${esc(g)} <strong>${count}</strong>
+                </div>`).join('');
+        }
+
+        // Render dashboard overview mini timeline
+        async function renderOverviewActivity() {
+            const feed = document.getElementById('activity-feed');
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.data && result.data.length > 0) {
+                        const logs = result.data.slice(0, 6);
+                        const iconMap = { success: ['fa-circle-check', 'var(--green)'], error: ['fa-circle-xmark', 'var(--red2)'], warning: ['fa-triangle-exclamation', 'var(--gold2)'], info: ['fa-circle-info', 'var(--text2)'] };
+                        feed.innerHTML = logs.map(l => {
+                            const [icon, color] = iconMap[l.actionType] || iconMap.info;
+                            return `<div class="feed-item">
+                                <div class="feed-icon" style="background:${color}22;color:${color}"><i class="fa-solid ${icon}"></i></div>
+                                <div class="feed-body"><strong>${esc(l.userName)}:</strong> ${esc(l.details)}</div>
+                                <span class="feed-time">${timeAgo(l.timestamp)}</span>
+                            </div>`;
+                        }).join('');
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            feed.innerHTML = `<div class="empty-state"><i class="fa-solid fa-clock"></i><p>No activity logs recorded</p></div>`;
+        }
+
+        // ── CAMPAIGNS PANEL ──────────────────────────────────────────
+        window.resumeCampaign = function(id) {
+            localStorage.setItem('mf_active_campaign_id', id);
+            window.location.href = 'broadcast.html';
+        };
+
+        window.editCampaignInComposer = function(id) {
+            localStorage.setItem('mf_active_campaign_id', id);
+            window.location.href = 'composer.html';
+        };
+
+        window.deleteCampaignFromAdmin = async function(id) {
+            if (!confirm('Are you sure you want to delete this campaign? This cannot be undone.')) return;
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/campaigns/${encodeURIComponent(id)}`, {
+                    method: 'DELETE',
+                    headers
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Campaign deleted successfully', 'ok');
+                    renderCampaignsTable();
+                } else {
+                    showToast(result.error || 'Failed to delete campaign', 'err');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast('Network error deleting campaign', 'err');
+            }
+        };
+
+        async function renderCampaignsTable() {
+            const body = document.getElementById('campaigns-table-body');
+            body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text2)">Loading campaigns...</td></tr>`;
+            
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                if (!response.ok) throw new Error('Campaigns API failed');
+                const result = await response.json();
+                const campaigns = result.data || [];
+                
+                if (!campaigns.length) {
+                    body.innerHTML = `<tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-inbox"></i><p>No campaigns recorded yet.</p></div></td></tr>`;
+                    return;
+                }
+                
+                body.innerHTML = campaigns.map(c => {
+                    const aud = c.audience_filter === 'group' ? `Group: ${c.audience_group}` : (c.audience_filter === 'selected' ? 'Selected Members' : 'All Members');
+                    
+                    let statusBadge = '<span class="badge badge-gray">Draft</span>';
+                    if (c.status === 'completed') statusBadge = '<span class="badge badge-green">Completed</span>';
+                    else if (c.status === 'sending') statusBadge = '<span class="badge badge-blue">Sending</span>';
+                    else if (c.status === 'paused') statusBadge = '<span class="badge badge-warn">Paused</span>';
+
+                    const isResumeable = c.status === 'sending' || c.status === 'paused';
+                    
+                    return `<tr>
+                        <td>
+                            <strong>${esc(c.name)}</strong>
+                            ${c.subject ? `<div style="font-size:0.75rem;color:var(--text2);margin-top:2px;">${esc(c.subject)}</div>` : ''}
+                        </td>
+                        <td>${esc(aud)}</td>
+                        <td>${(c.sent_count || 0) + (c.failed_count || 0)}</td>
+                        <td style="color:var(--green)">${c.sent_count || 0}</td>
+                        <td style="color:var(--red2)">${c.failed_count || 0}</td>
+                        <td>${statusBadge}</td>
+                        <td style="color:var(--text2);font-size:0.76rem">${new Date(c.updated_at || c.created_at).toLocaleString()}</td>
+                        <td><div class="td-actions" style="display:flex;gap:0.4rem;align-items:center;">
+                            <button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="edit-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-pen"></i> Edit</button>
+                            ${isResumeable ? `<button class="btn btn-primary btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="resume-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-play"></i> Resume</button>` : ''}
+                            <button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem; color:var(--red2); border-color:rgba(218,54,51,0.3);" data-action="delete-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-trash"></i> Delete</button>
+                        </div></td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {
+                console.error(e);
+                body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--red2)">Failed to load campaign records.</td></tr>`;
+            }
+        }
+
+
+        document.getElementById('btn-export-campaigns').addEventListener('click', async () => {
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                const result = await response.json();
+                const campaigns = result.data || [];
+                if (!campaigns.length) { showToast('No campaigns to export', 'warn'); return; }
+                const rows = [['name', 'subject', 'audience', 'sent', 'failed', 'status', 'date'],
+                ...campaigns.map(c => [
+                    c.name || '',
+                    c.subject || '',
+                    c.audience_filter === 'group' ? `Group: ${c.audience_group}` : (c.audience_filter === 'selected' ? 'Selected' : 'All'),
+                    c.sent_count || 0,
+                    c.failed_count || 0,
+                    c.status || 'draft',
+                    c.updated_at || c.created_at || ''
+                ])];
+                const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'campaigns.csv'; a.click();
+                showToast('Campaigns exported');
+            } catch (e) {
+                showToast('Failed to export', 'err');
+            }
+        });
+
+        // ── TEMPLATE GALLERY ─────────────────────────────────────────
+        const TEMPLATE_DEFS = [
+            { id: 'event', name: 'Event Invite', desc: 'Invite members to an event with date, time & venue', icon: 'fa-calendar-days', color: '#1f6feb' },
+            { id: 'newsletter', name: 'Newsletter', desc: 'Regular updates and roundups for your community', icon: 'fa-newspaper', color: '#238636' },
+            { id: 'announcement', name: 'Announcement', desc: 'Important, time-sensitive notices', icon: 'fa-bullhorn', color: '#d29922' },
+            { id: 'welcome', name: 'Welcome', desc: 'Greet new members joining your list', icon: 'fa-face-smile', color: '#a371f7' },
+            { id: 'promotion', name: 'Promotion', desc: 'Exclusive offers and limited-time deals', icon: 'fa-tag', color: '#39c5cf' },
+            { id: 'reminder', name: 'Reminder', desc: 'Friendly nudges before a deadline or event', icon: 'fa-bell', color: '#ff7b72' },
+        ];
+        function renderTemplateGallery() {
+            const gallery = document.getElementById('template-gallery');
+            if (!gallery) return;
+            gallery.innerHTML = TEMPLATE_DEFS.map(t => {
+                return `<div class="tg-card" data-action="open-dashboard" style="cursor:pointer">
+                    <div class="tg-thumb" style="background:linear-gradient(135deg,${t.color}33,${t.color}11)"><i class="fa-solid ${t.icon}" style="color:${t.color}"></i></div>
+                    <div class="tg-body"><h4>${esc(t.name)}</h4><p>${esc(t.desc)}</p></div>
+                    <div class="tg-foot"><span class="tg-uses">Active template</span><span class="badge badge-blue">Open</span></div>
+                </div>`;
+            }).join('');
+        }
+
+        // ── MEMBERS OVERSIGHT ────────────────────────────────────────
+        function populateGroupFilter() {
+            const groups = STATE.groups || [];
+            const sel = document.getElementById('admin-group-filter');
+            sel.innerHTML = `<option value="all">All Groups</option>${groups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}`;
+        }
+
+        function renderAdminMembersTable() {
+            const members = STATE.members || [];
+            const q = (document.getElementById('admin-member-search').value || '').toLowerCase();
+            const groupFilter = document.getElementById('admin-group-filter').value;
+            const deletedFilter = document.getElementById('admin-deleted-filter').value;
+
+            const filtered = members.filter(m => {
+                if (deletedFilter === 'active' && m.is_deleted) return false;
+                if (deletedFilter === 'deleted' && !m.is_deleted) return false;
+
+                const matchQ = !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.college || '').toLowerCase().includes(q);
+                const matchG = groupFilter === 'all' || m.group === groupFilter;
+                return matchQ && matchG;
+            });
+            document.getElementById('admin-filtered-count').textContent = `${filtered.length} member${filtered.length !== 1 ? 's' : ''}`;
+            const body = document.getElementById('admin-members-table');
+            if (!filtered.length) {
+                body.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-users-slash"></i><p>No members match your filters.</p></div></td></tr>`;
+                return;
+            }
+            body.innerHTML = filtered.map(m => `
+            <tr>
+              <td><input type="checkbox" class="admin-row-cb" data-id="${m.id}"></td>
+              <td><div class="td-avatar"><div class="row-avatar" style="background:${avatarColor(m.name)}">${initials(m.name)}</div><span>${esc(m.name)}</span></div></td>
+              <td style="color:var(--text2)">${esc(m.email)}</td>
+              <td style="color:var(--text2)">${esc(m.college || '—')}</td>
+              <td style="color:var(--text2)">${esc(m.phone || '—')}</td>
+              <td>${m.group ? `<span class="badge" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
+              <td><div class="td-actions">
+                ${m.is_deleted ? `
+                  <button class="tbl-btn edit" data-action="restore-member" data-id="${esc(m.id)}" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+                  <button class="tbl-btn del" data-action="purge-member" data-id="${esc(m.id)}" title="Purge Permanently"><i class="fa-solid fa-trash-can" style="color:var(--red)"></i></button>
+                ` : `
+                  <button class="tbl-btn edit" data-action="edit-member" data-id="${esc(m.id)}" title="Edit Member"><i class="fa-solid fa-pen"></i></button>
+                  <button class="tbl-btn del" data-action="delete-member" data-id="${esc(m.id)}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                `}
+              </div></td>
+            </tr>`).join('');
+        }
+
+        window.adminRestoreMember = async function(id) {
+            const member = STATE.members.find(m => m.id === id);
+            if (!member) return;
+            member.is_deleted = false;
+            try {
+                const table = getSupabaseTableName();
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify([member])
+                });
+                const result = await response.json();
+                if (result.success) {
+                    localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                    await logAudit('info', `Restored member ${member.email}`);
+                    renderAdminMembersTable();
+                    renderOverview();
+                    showToast('Member restored');
+                } else {
+                    showToast('Failed to restore member', 'err');
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        };
+
+        window.adminPurgeMember = function(id) {
+            const member = STATE.members.find(m => m.id === id);
+            if (!member) return;
+            openConfirm('Purge this member permanently?', `This will permanently delete ${member.name} from the Supabase database. This action CANNOT be undone.`, async () => {
+                await deleteMemberFromDatabase(id, true); // pass hard = true
+                STATE.members = STATE.members.filter(m => m.id !== id);
+                localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                await logAudit('danger', `Permanently purged member ${member.email} from database`);
+                renderAdminMembersTable();
+                renderOverview();
+                showToast('Member permanently purged');
+            });
+        };
+
+        window.adminDeleteMember = function (id) {
+            const member = STATE.members.find(m => m.id === id);
+            if (!member) return;
+            openConfirm('Soft-delete this member?', `This will move ${member.name} to the trash.`, async () => {
+                await deleteMemberFromDatabase(id, false); // pass hard = false (soft-delete)
+                member.is_deleted = true;
+                localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                await logAudit('warning', `Soft-deleted member ${member.email}`);
+                renderAdminMembersTable();
+                renderOverview();
+                showToast('Member moved to trash');
+            });
+        };
+
+        window.adminEditMember = function(id) {
+            const m = STATE.members.find(x => x.id === id);
+            if (!m) return;
+            document.getElementById('admin-m-id').value = id;
+            document.getElementById('admin-m-name').value = m.name;
+            document.getElementById('admin-m-email').value = m.email;
+            document.getElementById('admin-m-college').value = m.college || '';
+            document.getElementById('admin-m-phone').value = m.phone || '';
+            document.getElementById('admin-m-group').value = m.group || 'General';
+            document.getElementById('admin-modal-edit-member').classList.add('open');
+        };
+
+        function closeAdminEditModal() {
+            document.getElementById('admin-modal-edit-member').classList.remove('open');
+        }
+
+        document.getElementById('admin-modal-edit-close').addEventListener('click', closeAdminEditModal);
+        document.getElementById('admin-modal-edit-cancel').addEventListener('click', closeAdminEditModal);
+
+        document.getElementById('admin-modal-edit-save').addEventListener('click', async () => {
+            const id = document.getElementById('admin-m-id').value;
+            const name = document.getElementById('admin-m-name').value.trim();
+            const email = document.getElementById('admin-m-email').value.trim();
+            const college = document.getElementById('admin-m-college').value.trim();
+            const phone = document.getElementById('admin-m-phone').value.trim();
+            const group = document.getElementById('admin-m-group').value.trim() || 'General';
+
+            if (!name || !email) { showToast('Name and Email are required', 'warn'); return; }
+            const dup = STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase() && m.id !== id);
+            if (dup) { showToast('Another member already has this email', 'warn'); return; }
+
+            const idx = STATE.members.findIndex(m => m.id === id);
+            if (idx > -1) {
+                const updatedMember = { ...STATE.members[idx], name, email, college, phone, group };
+                try {
+                    const table = getSupabaseTableName();
+                    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify([updatedMember])
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (response.ok && result.success) {
+                        STATE.members[idx] = result.data?.[0] || updatedMember;
+                        localStorage.setItem('mf_members', JSON.stringify(STATE.members));
+                        await logAudit('info', `Edited member ${updatedMember.email}`);
+                        renderAdminMembersTable();
+                        renderOverview();
+                        showToast('Member updated successfully');
+                        closeAdminEditModal();
+                    } else {
+                        showToast(result.error || 'Failed to save changes', 'err');
+                    }
+                } catch(e) {
+                    console.error(e);
+                    showToast('Network error saving changes', 'err');
+                }
+            }
+        });
+
+        document.getElementById('admin-member-search').addEventListener('input', renderAdminMembersTable);
+        document.getElementById('admin-group-filter').addEventListener('change', renderAdminMembersTable);
+        document.getElementById('admin-deleted-filter').addEventListener('change', renderAdminMembersTable);
+        document.getElementById('admin-select-all').addEventListener('change', function () {
+            document.querySelectorAll('.admin-row-cb').forEach(cb => cb.checked = this.checked);
+        });
+
+        document.getElementById('btn-export-members-admin').addEventListener('click', () => {
+            const members = STATE.members || [];
+            if (!members.length) { showToast('No members to export', 'warn'); return; }
+            const rows = [['name', 'email', 'college', 'phone', 'group'], ...members.map(m => [m.name, m.email, m.college || '', m.phone || '', m.group || ''])];
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'members.csv'; a.click();
+            showToast('Members exported');
+        });
+
+        // ── GROUPS GRID ─────────────────────────────────────────────
+        function renderGroupsGrid() {
+            const groups = STATE.groups || [];
+            const members = STATE.members || [];
+            const grid = document.getElementById('groups-grid');
+            if (!groups.length) {
+                grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-layer-group"></i><p>No groups segments created.</p></div>`;
+                return;
+            }
+            grid.innerHTML = groups.map(g => {
+                const count = members.filter(m => m.group === g).length;
+                const color = avatarColor(g);
+                return `<div class="a-card" style="margin-bottom:0">
+              <div class="a-card-head">
+                <h3><span style="width:10px;height:10px;border-radius:50%;background:${color};display:inline-block"></span> ${esc(g)}</h3>
+                ${g !== 'General' && g !== 'Admin' ? `<button class="tbl-btn del" data-action="delete-group" data-group="${esc(g)}" title="Delete group"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </div>
+              <div class="kpi-val" style="font-size:1.6rem">${count}</div>
+              <div class="kpi-lbl">member${count !== 1 ? 's' : ''}</div>
+            </div>`;
+            }).join('');
+        }
+
+        window.deleteGroupAdmin = function (g) {
+            openConfirm(`Delete "${g}" group?`, 'Members in this group will be moved to "General". This does not delete the members from the database.', async () => {
+                const affectedMembers = STATE.members.filter(m => m.group === g).map(m => ({ ...m, group: 'General' }));
+                
+                const table = getSupabaseTableName();
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const localBatch = affectedMembers.filter(m => !m.id || String(m.id).startsWith('mp_'));
+                const legacyOnes = affectedMembers.filter(m => m.id && !String(m.id).startsWith('mp_'));
+                if (localBatch.length) {
+                    const batchRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify(localBatch)
+                    });
+                    const batchData = await batchRes.json().catch(() => ({}));
+                    if (!batchRes.ok || !batchData.success) {
+                        showToast(batchData.error || 'Failed to move members to General', 'err');
+                        return;
+                    }
+                }
+                for (const m of legacyOnes) {
+                    const legRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify([m])
+                    });
+                    const legData = await legRes.json().catch(() => ({}));
+                    if (!legRes.ok || !legData.success) {
+                        showToast(legData.error || `Failed to update ${m.email}`, 'err');
+                        return;
+                    }
+                }
+                
+                await fetchMembersFromSupabase();
+                await logAudit('warning', `Deleted segment group: "${g}"`);
+                renderGroupsGrid();
+                renderOverview();
+                showToast('Group deleted');
+            });
+        };
+
+        document.getElementById('btn-add-group-admin').addEventListener('click', () => {
+            document.getElementById('new-group-name-admin').value = '';
+            document.getElementById('modal-add-group').classList.add('open');
+        });
+        document.getElementById('cancel-add-group').addEventListener('click', () => document.getElementById('modal-add-group').classList.remove('open'));
+        
+        document.getElementById('confirm-add-group').addEventListener('click', async () => {
+            const name = document.getElementById('new-group-name-admin').value.trim();
+            if (!name) { showToast('Enter a group name', 'warn'); return; }
+            if (STATE.groups.includes(name)) { showToast('Group already exists', 'warn'); return; }
+            
+            STATE.groups.push(name);
+            localStorage.setItem('mf_groups', JSON.stringify(STATE.groups));
+            
+            await logAudit('success', `Created segment group: "${name}"`);
+            document.getElementById('modal-add-group').classList.remove('open');
+            renderGroupsGrid();
+            populateGroupFilter();
+            renderOverview();
+            showToast(`Group "${name}" created`);
+        });
+
+        // ── ADMINS & ROLES ──────────────────────────────────────────
+        function renderAdminsTable() {
+            const members = STATE.members || [];
+            const admins = members.filter(m => m.group === 'Admin' || m.role === 'admin');
+            const body = document.getElementById('admins-table-body');
+            
+            if (!admins.length) {
+                body.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No admins registered.</p></div></td></tr>`;
+                return;
+            }
+            
+            body.innerHTML = admins.map(a => `
+            <tr>
+              <td><div class="td-avatar"><div class="row-avatar" style="background:${avatarColor(a.name)}">${initials(a.name)}</div><span>${esc(a.name)}</span></div></td>
+              <td style="color:var(--text2)">${esc(a.email)}</td>
+              <td><span class="badge badge-gold">Admin</span></td>
+              <td><span class="badge badge-green">Active</span></td>
+              <td style="color:var(--text2);font-size:0.76rem">Online</td>
+              <td><div class="td-actions">
+                <button class="tbl-btn view-campaigns" data-action="view-campaigns" data-id="${esc(a.id)}" data-email="${esc(a.email)}" title="View Campaigns"><i class="fa-solid fa-paper-plane"></i></button>
+                <button class="tbl-btn view-members" data-action="view-members" data-id="${esc(a.id)}" data-email="${esc(a.email)}" title="View Members"><i class="fa-solid fa-users"></i></button>
+                ${!a.is_protected ? `<button class="tbl-btn del" data-action="remove-admin" data-id="${esc(a.id)}" title="Revoke Admin Access"><i class="fa-solid fa-trash"></i></button>` : '<span style="font-size:0.7rem;color:var(--text2)">Protected</span>'}
+              </div></td>
+            </tr>`).join('');
+        }
+
+        window.removeAdmin = function (id) {
+            const member = STATE.members.find(m => m.id === id);
+            if (!member) return;
+            openConfirm('Revoke Admin Privileges?', `This will demote ${member.name} to General user role.`, async () => {
+                const updatedMember = { ...member, group: 'General', role: 'user' };
+                const table = getSupabaseTableName();
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const revokeRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify([updatedMember])
+                });
+                const revokeData = await revokeRes.json().catch(() => ({}));
+                if (!revokeRes.ok || !revokeData.success) {
+                    showToast(revokeData.error || 'Failed to revoke admin privileges', 'err');
+                    return;
+                }
+                
+                await fetchMembersFromSupabase();
+                await logAudit('warning', `Revoked admin privileges from ${member.email}`);
+                renderAdminsTable();
+                showToast('Admin access revoked');
+            });
+        };
+
+        document.getElementById('btn-invite-admin').addEventListener('click', () => {
+            document.getElementById('invite-name').value = '';
+            document.getElementById('invite-email').value = '';
+            document.getElementById('invite-role').value = 'editor';
+            document.getElementById('modal-invite-admin').classList.add('open');
+        });
+        document.getElementById('cancel-invite-admin').addEventListener('click', () => document.getElementById('modal-invite-admin').classList.remove('open'));
+        
+        document.getElementById('confirm-invite-admin').addEventListener('click', async () => {
+            const name = document.getElementById('invite-name').value.trim();
+            const email = document.getElementById('invite-email').value.trim();
+            if (!name || !email) { showToast('Name and email required', 'warn'); return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Invalid email', 'err'); return; }
+            
+            const existingMember = STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase());
+            const member = existingMember ? { ...existingMember, group: 'Admin', role: 'admin' } : { name, email, group: 'Admin', role: 'admin' };
+            
+            const table = getSupabaseTableName();
+            const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+            const inviteRes = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify([member])
+            });
+            const inviteData = await inviteRes.json().catch(() => ({}));
+            if (!inviteRes.ok || !inviteData.success) {
+                showToast(inviteData.error || 'Failed to promote user to admin', 'err');
+                return;
+            }
+            
+            await fetchMembersFromSupabase();
+            await logAudit('success', `Promoted ${name} (${email}) to admin role`);
+            document.getElementById('modal-invite-admin').classList.remove('open');
+            renderAdminsTable();
+            showToast(`Promoted ${name} to admin successfully`);
+        });
+
+        // ── ACTIVITY LOGS PANEL ──────────────────────────────────────
+        async function renderAdminLogs() {
+            const terminal = document.getElementById('admin-log-terminal');
+            if (!terminal) return;
+            terminal.innerHTML = `<div class="log-line info">Fetching system logs...</div>`;
+            
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                if (!response.ok) throw new Error('Failed to fetch logs');
+                const result = await response.json();
+                
+                if (result.success && result.data && result.data.length > 0) {
+                    terminal.innerHTML = result.data.map(l => {
+                        let typeClass = 'info';
+                        if (l.actionType === 'success') typeClass = 'ok';
+                        if (l.actionType === 'warning') typeClass = 'warn';
+                        if (l.actionType === 'error') typeClass = 'err';
+                        
+                        return `<div class="log-line ${typeClass}"><span class="log-ts">[${new Date(l.timestamp).toLocaleTimeString()}]</span> <strong>${esc(l.userName)} (${esc(l.userRole)}):</strong> ${esc(l.details)}</div>`;
+                    }).join('');
+                } else {
+                    terminal.innerHTML = `<div class="log-line info">No activity recorded yet in this workspace.</div>`;
+                }
+            } catch (e) {
+                console.error(e);
+                terminal.innerHTML = `<div class="log-line err">Failed to load system logs. Check Supabase connection.</div>`;
+            }
+        }
+
+        document.getElementById('btn-clear-admin-logs').addEventListener('click', () => {
+            openConfirm('Clear all logs?', 'This is protected. Supabase auditLogs are immutable.', () => {
+                showToast('Audit logs are read-only.', 'warn');
+            });
+        });
+
+        document.getElementById('btn-export-admin-logs').addEventListener('click', async () => {
+            try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(`${window.API_BASE_URL}/api/logs`, { headers });
+                const result = await response.json();
+                if (result.success && result.data) {
+                    const txt = result.data.map(l => `[${l.timestamp}] (${l.actionType}) ${l.userName} (${l.userRole}): ${l.details}`).join('\n');
+                    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'admin-logs.txt'; a.click();
+                    showToast('Logs exported');
+                }
+            } catch (e) {
+                showToast('Export failed', 'err');
+            }
+        });
+
+        // ── SYSTEM HEALTH ────────────────────────────────────────────
+        function renderSystemHealth() {
+            document.getElementById('env-browser').textContent = navigator.userAgent.includes('Chrome') ? 'Chrome' : navigator.userAgent.includes('Firefox') ? 'Firefox' : navigator.userAgent.includes('Safari') ? 'Safari' : 'Unknown';
+            document.getElementById('env-platform').textContent = navigator.platform || 'Unknown';
+            document.getElementById('env-screen').textContent = `${window.screen.width} × ${window.screen.height}`;
+            document.getElementById('env-lang').textContent = navigator.language || 'en-US';
+            
+            fetch(`${window.API_BASE_URL}/api/health`)
+                .then(res => res.json().then(data => ({ ok: res.ok && data.status === 'ok' })))
+                .then(({ ok }) => {
+                    const statusEl = document.getElementById('hs-settings-bar');
+                    statusEl.style.width = ok ? '100%' : '30%';
+                    statusEl.style.background = ok ? 'var(--green)' : 'var(--red)';
+                    let host = '';
+                    try { host = ` (${new URL(window.API_BASE_URL).host})`; } catch {}
+                    document.getElementById('hs-settings-kb').textContent = ok ? `ONLINE${host}` : 'DEGRADED';
+                })
+                .catch(err => {
+                    const statusEl = document.getElementById('hs-settings-bar');
+                    statusEl.style.width = '15%';
+                    statusEl.style.background = 'var(--red)';
+                    document.getElementById('hs-settings-kb').textContent = 'OFFLINE';
+                });
+                
+            const client = initSupabaseClient();
+            const statusDBBar = document.getElementById('hs-members-bar');
+            const statusDBLbl = document.getElementById('hs-members-kb');
+            if (client) {
+                statusDBBar.style.width = '100%';
+                statusDBBar.style.background = 'var(--green)';
+                statusDBLbl.textContent = 'CONNECTED';
+            } else {
+                statusDBBar.style.width = '15%';
+                statusDBBar.style.background = 'var(--red)';
+                statusDBLbl.textContent = 'DISCONNECTED';
+            }
+            
+            const statusGroupsBar = document.getElementById('hs-groups-bar');
+            const groupsCount = STATE.groups ? STATE.groups.length : 0;
+            statusGroupsBar.style.width = Math.min(100, (groupsCount / 10) * 100) + '%';
+            statusGroupsBar.style.background = 'var(--purple)';
+            document.getElementById('hs-groups-kb').textContent = `${groupsCount} active segments`;
+        }
+
+        // ── REALTIME REFRESH TRIGGER ───────────────────────────────
+        window.refreshAuditLogs = function(newLog) {
+            const activeSection = document.querySelector('.admin-section.active');
+            if (activeSection && activeSection.id === 'sec-logs') {
+                renderAdminLogs();
+            }
+            showToast(`System Audit Logged: ${newLog.details}`, 'info');
+        };
+
+        // ── GENERIC CONFIRM MODAL ───────────────────────────────────
+        function openConfirm(title, desc, onConfirm) {
+            const titleEl = document.getElementById('confirm-title');
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-triangle-exclamation';
+            icon.style.color = 'var(--red2)';
+            titleEl.replaceChildren(icon, document.createTextNode(' ' + String(title || '')));
+            document.getElementById('confirm-desc').textContent = desc;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('open');
+            document.getElementById('confirm-ok').onclick = () => { onConfirm(); modal.classList.remove('open'); };
+        }
+        document.getElementById('confirm-cancel').addEventListener('click', () => document.getElementById('confirm-modal').classList.remove('open'));
+
+        // Delegated click handler for dynamically rendered admin actions
+        document.addEventListener('click', (event) => {
+            const el = event.target.closest('[data-action]');
+            if (!el) return;
+            const { action, id, group, email } = el.dataset;
+            switch (action) {
+                case 'edit-campaign': editCampaignInComposer(id); break;
+                case 'resume-campaign': resumeCampaign(id); break;
+                case 'delete-campaign': deleteCampaignFromAdmin(id); break;
+                case 'open-dashboard': window.location.href = 'dashboard.html'; break;
+                case 'restore-member': adminRestoreMember(id); break;
+                case 'purge-member': adminPurgeMember(id); break;
+                case 'edit-member': adminEditMember(id); break;
+                case 'delete-member': adminDeleteMember(id); break;
+                case 'delete-group': deleteGroupAdmin(group); break;
+                case 'view-campaigns': viewCampaignsByUser(id, email); break;
+                case 'view-members': viewMembersByUser(id, email); break;
+                case 'remove-admin': removeAdmin(id); break;
+            }
+        });
+
+        // ── SHARED AI AGENT SETTINGS (ADMIN ONLY) ──────────────────
+        async function loadAdminAiSettings() {
+            const badge = document.getElementById('admin-ai-status-badge');
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/ai`, { headers });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load AI settings');
+                document.getElementById('admin-ai-provider').value = data.provider || 'gemini';
+                document.getElementById('admin-ai-model').value = data.model || '';
+                document.getElementById('admin-ai-base-url').value = data.baseUrl || '';
+                document.getElementById('admin-ai-key').value = data.apiKey || '';
+                if (badge) {
+                    badge.textContent = data.configured ? `Active (${data.source})` : 'Not configured';
+                    badge.className = data.configured ? 'badge badge-green' : 'badge badge-gold';
+                }
+            } catch (e) {
+                if (badge) badge.textContent = 'Error';
+                showToast(e.message, 'err');
+            }
+        }
+
+        async function saveAdminAiSettings(apiKeyOverride) {
+            try {
+                const payload = {
+                    provider: document.getElementById('admin-ai-provider').value,
+                    model: document.getElementById('admin-ai-model').value.trim(),
+                    baseUrl: document.getElementById('admin-ai-base-url').value.trim(),
+                    apiKey: apiKeyOverride !== undefined ? apiKeyOverride : document.getElementById('admin-ai-key').value.trim()
+                };
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/ai`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
+                showToast(apiKeyOverride === '' ? 'Saved AI key removed' : 'Shared AI key saved for all members');
+                loadAdminAiSettings();
+            } catch (e) {
+                showToast(e.message, 'err');
+            }
+        }
+
+        document.getElementById('btn-save-admin-ai')?.addEventListener('click', () => saveAdminAiSettings());
+        document.getElementById('btn-clear-admin-ai')?.addEventListener('click', () => saveAdminAiSettings(''));

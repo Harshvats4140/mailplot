@@ -1,198 +1,164 @@
-# ✈️ MailPilot Studio
+# MailPilot Studio
 
-MailPilot is a professional, high-performance, environment-agnostic SaaS email broadcast and member management platform. Featuring a visually stunning dark glassmorphism responsive user interface, interactive dashboards, dynamic tracking pixel injection, and secure multi-user role management integrated with Supabase, it is designed for modern corporate communication and administrative oversight.
+MailPilot Studio is a self-hosted email campaign, audience management, and SMTP relay platform built with Node.js, Express, SQLite (`node:sqlite`), and Supabase Auth.
 
----
+## Project Structure
 
-## 🎨 Design System & Visual Excellence
-MailPilot is built around a unified CSS design system designed to deliver a premium dashboard experience:
-* **Glassmorphism Aesthetic**: Deep space dark backgrounds (`var(--bg)`) blended with semi-transparent frosted cards (`var(--bg2)`, `var(--bg3)`) and micro-borders (`var(--border)`).
-* **Harmony-First Palette**: Strict control of visual focus using high-contrast accents (`var(--accent)` / `#4f8ef7`, `var(--teal)` / `#22d3ee`, `var(--green)` / `#22d3a3`, `var(--red)` / `#da3633`).
-* **Responsive Layouts**: Fluid CSS Flexbox/Grid structures. The Member Directory and Composer tools stretch dynamically to utilize 100% of the screen width for seamless administrative reading and writing.
-* **Micro-Animations**: Hover states, modal transition scaling, and alert animations are set to `transition: var(--transition)` (0.2s ease-in-out) for a premium tactile feel.
-
----
-
-## 🚀 Key Modules & Architecture
-
-MailPilot utilizes an iframe-based App Shell architecture, combining static frontends with an API gateway proxy backend.
-
-```
-                  ┌──────────────────────────────────────────┐
-                  │                 App Shell                │
-                  │              (app.html / JS)             │
-                  └────┬────────────────────────────────┬────┘
-                       │ (IFrame Routing & Theme Sync)  │
-                       ▼                                ▼
-          ┌─────────────────────────┐      ┌─────────────────────────┐
-          │      Members Module     │      │       Admin Panel       │
-          │    (members.html / JS)  │      │     (admin.html / JS)   │
-          └────────────┬────────────┘      └────────────┬────────────┘
-                       │                                │
-                       ▼                                ▼
-                  ┌──────────────────────────────────────────┐
-                  │                common.js                 │
-                  │   (Global State, Auth, API, Utilities)   │
-                  └────────────────────┬─────────────────────┘
-                                       │ (REST API / JWT)
-                                       ▼
-                  ┌──────────────────────────────────────────┐
-                  │             Node.js Backend              │
-                  │               (server.js)              │
-                  └────────────────────┬─────────────────────┘
-                                       │ (Service Role / Anon)
-                                       ▼
-                  ┌──────────────────────────────────────────┐
-                  │             Supabase Database            │
-                  │               (PostgreSQL)             │
-                  └──────────────────────────────────────────┘
-```
-
-### 1. App Shell (`app.html`)
-The main orchestrator. It manages the sidebar menus, logs session states, and uses responsive iframes to render sub-pages dynamically. It automatically forwards global auth headers to sub-pages.
-
-### 2. Members Management (`members.html` / `members.js`)
-* **Full-Width Workspace**: Restructured to give data rows the maximum horizontal viewport area, displaying email, college/org, group designations, and custom metadata cleanly.
-* **Consolidated Modals**: Additions are handled via the unified **Add Member Choice Modal** (Individual Form vs. Bulk CSV upload), eliminating redundant, cluttering buttons.
-* **Inline Actions**: Allows quick editing, deletion, or restoring of deleted members directly from the interface.
-
-### 3. Composer & Broadcast Engine (`composer.html` & `broadcast.html`)
-* **Interactive Design Compiler**: Select header images, custom button styling, banner background gradients, and font families to automatically generate compiled corporate HTML templates.
-* **High-Throughput SMTP Relay**: Broadcasts custom emails with dynamic tag injection (e.g. `{{name}}`, `{{college}}`) to designated member segments, recording delivery statistics in real-time.
-
-### 4. Admin Oversight (`admin.html`)
-* **Role Dashboard**: Lists registered users and designations (Admins, Users, Members).
-* **Multi-Tenant Auditing**: Administrators can view campaigns run by individual users, inspect user-added member directories, alter system configurations, and purge deleted accounts.
-
----
-
-## 🔐 Credentials & Access Control
-
-### System Administrators
-Admins have access to the **Admin Panel** (`admin.html`) to manage other users, view cross-user campaigns, and access global audit files.
-* **Primary Admin Account**: `ascentcircle.community@gmail.com`
-* **Secure Authorization**: Managed through Supabase Auth using the admin email verification pipeline.
-* **Database Role Gating**: Defined in `server.js` by checking matching admin domains or service role credentials.
-
----
-
-## 🛠️ Database Schema (Supabase)
-
-MailPilot runs on a Postgres database. Execute the following SQL queries inside your Supabase SQL Editor:
-
-```sql
--- 1. USERS & MEMBERS TABLE
-CREATE TABLE IF NOT EXISTS public.users (
-  id TEXT PRIMARY KEY,
-  name TEXT,
-  email TEXT UNIQUE,
-  phone TEXT,
-  college TEXT,
-  role TEXT DEFAULT 'user', -- 'user' or 'admin'
-  "group" TEXT DEFAULT 'General',
-  custom JSONB DEFAULT '{}'::jsonb, -- e.g. {"created_by": "user@email.com"}
-  createdAt TIMESTAMP WITH TIME ZONE DEFAULT now()
-);
-
--- Enable Row Level Security
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Allow read/write access for owners" ON public.users 
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- 2. CAMPAIGNS TABLE
-CREATE TABLE IF NOT EXISTS public.campaigns (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  name TEXT NOT NULL,
-  subject TEXT,
-  body TEXT,
-  audience_filter TEXT DEFAULT 'all', -- 'all', 'group', 'selected'
-  audience_group TEXT,
-  status TEXT DEFAULT 'draft', -- 'draft', 'sending', 'completed', 'paused'
-  sent_count INTEGER DEFAULT 0,
-  failed_count INTEGER DEFAULT 0,
-  progress_index INTEGER DEFAULT 0,
-  total_members INTEGER DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
-);
-
--- Enable Row Level Security
-ALTER TABLE public.campaigns ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Allow read access for owners" ON public.campaigns 
-  FOR SELECT TO authenticated USING (user_id = auth.uid()::text);
-
-CREATE POLICY "Allow write access for owners" ON public.campaigns 
-  FOR ALL TO authenticated USING (user_id = auth.uid()::text) WITH CHECK (user_id = auth.uid()::text);
+```text
+.
+├── database/
+│   └── supabase_schema.sql      # Reference PostgreSQL schema & RLS policies for Supabase
+├── public/
+│   ├── assets/                  # Self-hosted icons, fonts, Chart.js, SheetJS, Supabase SDK
+│   ├── css/
+│   │   ├── auth.css             # Login, register, and unsubscribe page styles
+│   │   ├── dashboard.css        # Dashboard layout and chart styles
+│   │   ├── foundation.css       # Design tokens, themes (light/dark), and base layout
+│   │   ├── guide.css            # New-member onboarding guide styles
+│   │   ├── plans.css            # Subscription plans & admin plan management styles
+│   │   ├── styles.css           # Shared app components and composer/editor styles
+│   │   └── workspace.css        # Sidebar shell, topbar, and workspace overrides
+│   ├── js/
+│   │   ├── auth.js              # Auth page helpers (password visibility, etc.)
+│   │   ├── broadcast.js         # Batch email dispatch engine & live send log
+│   │   ├── common.js            # Shared sidebar, auth guard, API client, state & campaigns
+│   │   ├── guide.js             # Interactive onboarding checklist, provider tabs & copy buttons
+│   │   ├── index.js             # Email composer logic & HTML generator
+│   │   ├── members.js           # Member directory, groups, filtering & CSV/XLSX import
+│   │   ├── plans.js             # Customer plan view & admin plan management
+│   │   └── stats.js             # Open/send analytics and log viewer
+│   ├── index.html               # Entry redirect to login.html
+│   ├── login.html               # Sign-in and password recovery
+│   ├── register.html            # Account registration
+│   ├── unsubscribe.html         # Signed email preference / unsubscribe page
+│   ├── dashboard.html           # Workspace overview & send trends
+│   ├── guide.html               # Step-by-step onboarding guide & App Password setup
+│   ├── composer.html            # Drag-free HTML email builder & code editor
+│   ├── members.html             # Audience & group management
+│   ├── broadcast.html           # Campaign sending console
+│   ├── template.html            # Reusable email templates
+│   ├── stats.html               # Delivery & open tracking analytics
+│   ├── plans.html               # Subscription plans & monthly quota usage
+│   ├── profile.html             # User profile & account overview
+│   ├── setting.html             # SMTP configuration & workspace preferences
+│   └── admin.html               # Admin panel (overview, campaigns, members, groups, plans, logs, health)
+├── server/
+│   ├── server.js                # Express API server, auth middleware, SMTP relay & static host
+│   └── store.js                 # SQLite persistence (plans, quotas, contacts, campaigns, settings, mail events)
+├── .env.example                 # Environment variable template
+├── .gitignore
+├── package.json
+├── package-lock.json
+└── README.md
 ```
 
----
+## Features
 
-## 💻 Getting Started & Running Locally
+- **Workspace & Navigation**: Responsive collapsible sidebar with light/dark themes, self-hosted fonts and icons (no CDN dependencies at runtime).
+- **Authentication & Access Control**: Verified Supabase JWT authentication on all API routes, with server-side admin verification via `ADMIN_EMAILS` or `app_metadata.role === 'admin'`.
+- **Audience Management**: Create, edit, filter, group, soft-delete, restore, and bulk-import members (CSV/XLSX via SheetJS). Supports per-owner directories in SQLite alongside legacy Supabase `users` rows.
+- **Email Composer & Templates**: Build responsive HTML emails with merge tags (`{{Name}}`, `{{Email}}`, `{{College}}`, `{{Phone}}`, `{{Group}}`, `{{unsubscribe_url}}`), custom styling, and direct HTML editing.
+- **Broadcast & Tracking**: Batch-send emails through standard SMTP (Nodemailer) or Mailercloud REST API with configurable delay/batching, 1×1 open tracking pixels (`/track/open`), and HMAC-signed unsubscribe links.
+- **Subscription Plans & Quotas**: SQLite-backed plan catalog, monthly UTC sending quotas, upgrade/renewal request workflow, and admin approval controls.
+- **Security Hardening**: Helmet headers, CORS origin restrictions, rate limiting, AES-256-CBC encrypted SMTP credentials stored server-side, SSRF protection for SMTP hosts (`SMTP_ALLOWED_HOSTS` / default provider allowlist), and strict static allowlisting from `public/`.
 
-### 1. Prerequisites
-* **Node.js** (v18 or higher)
-* **npm**
-* **Supabase Project API Keys**
+## Prerequisites
 
-### 2. Installation
-Clone the repository and install all dependencies:
-```bash
-npm install
-```
+- **Node.js `>= 22.5.0`** (uses built-in `node:sqlite`)
+- **npm**
+- A **Supabase** project (for Auth and optional legacy tables/audit logs)
 
-### 3. Environment Variables Setup
-Create a file named `.env` in the root directory:
-```env
-PORT=3000
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=eyJhbGciOi...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
-TRACKING_BASE_URL=http://localhost:3000
-```
-> [!IMPORTANT]
-> The `SUPABASE_SERVICE_ROLE_KEY` is highly sensitive and should never be exposed in client-side code. The backend uses it only for authorized admin-level queries.
+## Quick Start
 
-### 4. Running the Local Server
-```bash
-npm start
-```
-The server will bind to `http://localhost:3000`. Access the app at `http://localhost:3000/login.html` and sign in.
+1. **Install dependencies**
 
----
+   ```bash
+   npm install
+   ```
 
-## 📦 Deployment Workflows
+2. **Configure environment variables**
 
-### Option A: Hosting on Render (Unified Deployment)
-Render will host both the backend Express API and the static UI assets served from the public routes.
-1. Create a new **Web Service** on Render.
-2. Link your GitHub repository.
-3. Configure settings:
-   * **Build Command**: `npm install`
-   * **Start Command**: `npm start`
-4. Add all environment variables from your local `.env` file (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TRACKING_BASE_URL`).
-5. Render will deploy and provide a secure HTTPS endpoint.
+   Copy `.env.example` to `.env` and fill in your values:
 
-### Option B: Decoupled Deploy (Vercel + Railway/Render)
-1. **Frontend (Vercel)**: Import the repository to Vercel. Set the output directory to root so it serves the static `.html`, `.js`, and `.css` pages directly. Set `window.API_BASE_URL` in `common.js` to point to your backend url.
-2. **Backend (Railway/Render)**: Deploy the Node server (`server.js`) to handle mail queues, JWT validation, and service-role DB interactions.
+   ```bash
+   cp .env.example .env
+   ```
 
----
+   | Variable | Required | Description |
+   | --- | --- | --- |
+   | `PORT` | No | HTTP port (default: `3000`) |
+   | `NODE_ENV` | No | `development` or `production` (default: `production`) |
+   | `SUPABASE_URL` | Yes | Your Supabase project URL |
+   | `SUPABASE_ANON_KEY` | Yes | Supabase anon/public key (exposed via `/api/config`) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side secret key (used for auth proxy, audit logs, and encryption) |
+   | `TRACKING_BASE_URL` | Recommended | Public base URL used for open-tracking pixels and unsubscribe links |
+   | `ALLOWED_ORIGINS` | No | Comma-separated CORS allowlist (empty allows same-origin only) |
+   | `ADMIN_EMAILS` | No | Comma-separated admin email addresses |
+   | `SMTP_ALLOWED_HOSTS` | No | Optional comma-separated SMTP host allowlist (defaults to common providers) |
+   | `MAILPILOT_DB` | No | Path to SQLite database file (default: `~/.mailpilot/mailpilot.sqlite`) |
+   | `CAMPAIGN_STORAGE` | No | `sqlite` (default) or `supabase` |
+   | `PREFERENCE_SECRET` | No | Optional HMAC secret for unsubscribe tokens (falls back to `SUPABASE_SERVICE_ROLE_KEY`) |
 
-## 🛠️ Maintenance & Troubleshooting
+   > Never expose `SUPABASE_SERVICE_ROLE_KEY` or `.env` in client-side code or version control.
 
-### Port Conflicts (`EADDRINUSE`)
-If port 3000 is occupied, you can kill the process manually:
-* **Windows (PowerShell)**:
-  ```powershell
-  Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000).OwningProcess -Force
-  ```
-* **Linux / macOS**:
-  ```bash
-  fuser -k 3000/tcp
-  ```
+3. **Set up Supabase tables (optional / for audit logs & legacy records)**
 
-### Administrative RLS Bypassing
-By default, standard Supabase requests are protected by Row Level Security (RLS). The administrative endpoints (like `/api/campaigns?all=true` or user list updates) automatically toggle headers to use the server-side `SUPABASE_SERVICE_ROLE_KEY` which bypasses RLS safely inside our Node proxy environment. Ensure this key is correctly configured in your production variables.
+   Run [`database/supabase_schema.sql`](database/supabase_schema.sql) in your Supabase SQL Editor if you need the `users`, `auditLogs`, or `campaigns` tables.
+
+4. **Start the server**
+
+   ```bash
+   npm start
+   ```
+
+   Open `http://localhost:3000` (redirects to `login.html`).
+
+## API Overview
+
+| Endpoint | Method | Auth | Purpose |
+| --- | --- | --- | --- |
+| `/api/config` | `GET` | Public | Returns `supabaseUrl` and `supabaseAnonKey` |
+| `/api/members` | `GET` / `POST` | Bearer | List or save contacts |
+| `/api/members/:id` | `DELETE` | Bearer | Soft-delete or hard-delete (admin) a contact |
+| `/api/campaigns` | `GET` / `POST` | Bearer | List or upsert campaigns (`?all=true` for admins) |
+| `/api/campaigns/:id` | `DELETE` | Bearer | Delete a campaign owned by the user |
+| `/api/settings` | `GET` / `POST` | Bearer | Read/save per-account settings (SMTP password masked) |
+| `/api/settings/test` | `POST` | Bearer | Verify SMTP connectivity |
+| `/api/logs` | `GET` / `POST` | Bearer | Read/write Supabase audit logs |
+| `/api/subscription` | `GET` | Bearer | Current plan, available plans, and monthly usage |
+| `/api/subscription/request` | `POST` | Bearer | Request or cancel a plan change |
+| `/api/admin/plans` | `GET` / `POST` | Admin | View all accounts/plans or create/update plans |
+| `/api/admin/subscriptions` | `POST` | Admin | Approve, decline, or assign a user's plan |
+| `/send` | `POST` | Bearer | Send one email with quota tracking, pixel & unsubscribe URL |
+| `/stats` | `GET` | Bearer | Fetch send/open/click metrics and event logs |
+| `/clear-stats` | `POST` | Bearer | Hide event logs (does not refund monthly quota) |
+| `/track/open` | `GET` | Public | Returns 1×1 transparent GIF and records open event |
+| `/api/unsubscribe` | `POST` | Signed token | Unsubscribe a recipient |
+| `/api/resubscribe` | `POST` | Signed token | Resubscribe a recipient |
+
+## New Member Onboarding Guide
+
+An interactive onboarding guide is built directly into the app at **`/guide.html`** (linked as **Guide** in the sidebar and **Getting started guide** on the Dashboard). It covers:
+
+- **Interactive setup checklist** (progress saved in browser `localStorage`)
+- **What you can do** across Dashboard, Members, Composer, Templates, Broadcast, Analytics, Settings, and Plans
+- **7-step campaign workflow** from account verification to tracking opens & unsubscribes
+- **App Password & SMTP setup** with copyable host/port settings for **Gmail**, **Outlook / Office 365**, **Zoho Mail** (`smtp.zoho.com` / `smtp.zoho.in`), and **SendGrid / Mailgun / Mailercloud / AWS SES**
+- **Copyable merge tags** (`{{Name}}`, `{{Email}}`, `{{College}}`, `{{Phone}}`, `{{Group}}`, `{{unsubscribe_url}}`)
+- **Troubleshooting FAQ** (`535` auth error, `SMTP host is not allowed`, `PLAN_LIMIT`, spam/deliverability tips)
+
+## Deployment
+
+- **Single server (Render, Railway, VPS)**:
+  - Build command: `npm install`
+  - Start command: `npm start`
+  - Mount a persistent volume and set `MAILPILOT_DB` so SQLite data survives restarts.
+  - Set `TRACKING_BASE_URL` and all required Supabase environment variables.
+
+## Troubleshooting
+
+- **Port already in use (`EADDRINUSE`)**
+  - PowerShell: `Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000).OwningProcess -Force`
+  - Linux / macOS: `fuser -k 3000/tcp`
+- **SMTP host rejected**: Add your SMTP hostname to `SMTP_ALLOWED_HOSTS` in `.env` (must resolve to a public IP address).
+- **SQLite unavailable**: Ensure you are running Node.js `>= 22.5.0` (`node -v`).

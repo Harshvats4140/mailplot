@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Composer — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/ai-agent.css">
+</head>
+
+<body class="view-composer">
+
+  <!-- ══ PAGE TOPBAR ══ -->
+  <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Composer</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline" id="btn-ai-agent" title="Write HTML email with AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI HTML Agent</span></button>
+      <button class="btn btn-outline" id="btn-export-csv" title="Export members as CSV"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#download"/></svg><span>Export CSV</span></button>
+      <button class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+  <!-- ══ INFO CALLOUT BANNER ══ -->
+  <!-- ══ APP BODY ══ -->
+  <div class="app-body">
+
+    <!-- ══ TAB 1: COMPOSER ══ -->
+    <div class="composer-panes" aria-label="Composer panels">
+      <button data-pane="editor" aria-pressed="true">Editor</button>
+      <button data-pane="preview" aria-pressed="false">Preview</button>
+      <button data-pane="members" aria-pressed="false">Members</button>
+    </div>
+    <div class="tab-panel active" id="panel-composer" data-current="editor">
+
+      <!-- LEFT SIDEBAR -->
+      <aside class="composer-sidebar">
+        <div class="sidebar-tabs">
+          <button class="stab active" data-stab="design">Design</button>
+          <button class="stab" data-stab="content">Content</button>
+          <button class="stab" data-stab="style">Style</button>
+        </div>
+
+        <!-- DESIGN TAB -->
+        <div class="stab-panel active" id="stab-design">
+          <div class="sec-head">Template</div>
+          <div class="tpl-grid">
+            <button class="tpl-card active" data-template="event"><i class="fa-solid fa-calendar-days"
+                style="color:#4f8ef7"></i><span>Event Invite</span></button>
+            <button class="tpl-card" data-template="newsletter"><i class="fa-solid fa-newspaper"
+                style="color:#22d3a3"></i><span>Newsletter</span></button>
+            <button class="tpl-card" data-template="announcement"><i class="fa-solid fa-bullhorn"
+                style="color:#f5a623"></i><span>Announcement</span></button>
+            <button class="tpl-card" data-template="welcome"><i class="fa-solid fa-face-smile"
+                style="color:#a78bfa"></i><span>Welcome</span></button>
+            <button class="tpl-card" data-template="promotion"><i class="fa-solid fa-tag"
+                style="color:#22d3ee"></i><span>Promotion</span></button>
+            <button class="tpl-card" data-template="reminder"><i class="fa-solid fa-bell"
+                style="color:#f25c6e"></i><span>Reminder</span></button>
+          </div>
+
+          <div class="sec-head">Banner</div>
+          <div class="field">
+            <label>Banner Theme</label>
+            <select id="select-banner">
+              <option value="https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=600">Tech Conference
+              </option>
+              <option value="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=600">Community
+                Networking</option>
+              <option value="https://images.unsplash.com/photo-1515187029135-18ee286d815b?q=80&w=600">Leadership &
+                Career</option>
+              <option value="https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=600">Collaborative Work
+              </option>
+              <option value="https://images.unsplash.com/photo-1531297484001-80022131f5a1?q=80&w=600">Dark Tech</option>
+              <option value="https://images.unsplash.com/photo-1495592822108-9e6261896da8?q=80&w=600">Abstract Purple
+              </option>
+              <option value="none">No Banner</option>
+              <option value="custom">Custom URL…</option>
+            </select>
+          </div>
+          <div class="field" id="custom-banner-field" style="display:none">
+            <label>Custom Banner URL</label>
+            <input type="text" id="input-banner-url" placeholder="https://…">
+          </div>
+        </div>
+
+        <!-- CONTENT TAB -->
+        <div class="stab-panel" id="stab-content">
+          <div class="sec-head">Email Meta</div>
+          <div class="field">
+            <label>Subject Line</label>
+            <input type="text" id="input-subject" value="You're Invited! 🎉 {{Name}}, check this out">
+          </div>
+          <div class="field">
+            <label>Preheader Text</label>
+            <input type="text" id="input-preheader" value="An exclusive opportunity just for you — don't miss it!">
+          </div>
+
+          <div class="sec-head">Body</div>
+          <div class="field">
+            <label>Headline</label>
+            <input type="text" id="input-title" value="You're Invited to Something Special">
+          </div>
+          <div class="field">
+            <label>Greeting</label>
+            <input type="text" id="input-greeting" value="Hi {{Name}},">
+            <div class="field-tip"><i class="fa-solid fa-circle-info"></i> Use <code>{{Name}}</code>,
+              <code>{{Email}}</code>, <code>{{College}}</code>, <code>{{Phone}}</code></div>
+          </div>
+          <div class="field">
+            <label>Message Body</label>
+            <textarea id="input-body" rows="5">We're thrilled to invite you to an exclusive event. Join us for an unforgettable experience filled with learning, networking, and innovation.
+
+This is a unique opportunity to connect with like-minded individuals and grow together.</textarea>
+          </div>
+
+          <div class="sec-head">Event Details</div>
+          <div class="toggle-row">
+            <label><input type="checkbox" id="toggle-event-details" checked> Show event details block</label>
+          </div>
+          <div id="event-details-fields">
+            <div class="field-row">
+              <div class="field"><label>Date</label><input type="text" id="input-event-date"
+                  value="Saturday, June 14, 2026"></div>
+              <div class="field"><label>Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM">
+              </div>
+            </div>
+            <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location"
+                value="Main Hall, City Convention Centre"></div>
+            <div class="field">
+              <label>Agenda (one per line)</label>
+              <textarea id="input-event-agenda" rows="3">6:00 PM — Doors Open & Registration
+7:00 PM — Keynote Address
+8:30 PM — Networking & Refreshments</textarea>
+            </div>
+          </div>
+
+          <div class="sec-head">CTA Button</div>
+          <div class="field"><label>Button Text</label><input type="text" id="input-btn-text"
+              value="Reserve Your Spot Now"></div>
+          <div class="field"><label>Button URL</label><input type="text" id="input-btn-url"
+              value="https://ascentcircle.in"></div>
+
+          <div class="sec-head">Footer</div>
+          <div class="field"><label>Signature</label><input type="text" id="input-signature"
+              value="With excitement, Ascent Circle Team"></div>
+          <div class="toggle-row" style="margin-bottom:0.5rem">
+            <label><input type="checkbox" id="toggle-org-signature" checked> Include organization signature card</label>
+          </div>
+          <div class="sig-inline-note" style="margin-bottom:0.8rem">
+            <span>Uses your saved brand signature.</span>
+            <a href="setting.html">Customize signature →</a>
+          </div>
+          <div class="field"><label>Footer Note</label><textarea id="input-footer-text"
+              rows="2">You're receiving this because you're part of our community. {{Email}}</textarea></div>
+          <div class="field"><label>Organization Name</label><input type="text" id="input-org-name"
+              value="Ascent Circle"></div>
+          <div class="field"><label>Website URL</label><input type="text" id="input-org-url"
+              value="https://ascentcircle.in"></div>
+        </div>
+
+        <!-- STYLE TAB -->
+        <div class="stab-panel" id="stab-style">
+          <div class="sec-head">Button Color</div>
+          <div class="color-row" style="margin-bottom:0.8rem">
+            <div class="c-dot active" data-color="#4f8ef7" style="background:#4f8ef7" title="Blue"></div>
+            <div class="c-dot" data-color="#238636" style="background:#238636" title="Green"></div>
+            <div class="c-dot" data-color="#d29922" style="background:#d29922" title="Gold"></div>
+            <div class="c-dot" data-color="#a78bfa" style="background:#a78bfa" title="Purple"></div>
+            <div class="c-dot" data-color="#f25c6e" style="background:#f25c6e" title="Red"></div>
+            <div class="c-dot" data-color="#22d3ee" style="background:#22d3ee" title="Teal"></div>
+            <div class="c-dot" data-color="#0b2240" style="background:#0b2240" title="Navy"></div>
+            <div class="c-dot" data-color="#fb8500" style="background:#fb8500" title="Orange"></div>
+            <input type="color" id="custom-btn-color" value="#4f8ef7" title="Custom">
+          </div>
+
+          <div class="sec-head">Email Background</div>
+          <div class="radio-group" id="bg-color-opts" style="margin-bottom:0.8rem">
+            <label class="radio-opt active" data-bg="#ffffff"><input type="radio" name="bg"> White</label>
+            <label class="radio-opt" data-bg="#f6f8fa"><input type="radio" name="bg"> Light Gray</label>
+            <label class="radio-opt" data-bg="#0d1117"><input type="radio" name="bg"> Dark</label>
+            <label class="radio-opt" data-bg="#fdf6ec"><input type="radio" name="bg"> Warm</label>
+            <label class="radio-opt" data-bg="#eef2ff"><input type="radio" name="bg"> Blue Tint</label>
+          </div>
+
+          <div class="sec-head">Accent Color</div>
+          <div class="color-row" style="margin-bottom:0.8rem">
+            <div class="c-dot accent-dot active" data-color="#4f8ef7" style="background:#4f8ef7"></div>
+            <div class="c-dot accent-dot" data-color="#238636" style="background:#238636"></div>
+            <div class="c-dot accent-dot" data-color="#d29922" style="background:#d29922"></div>
+            <div class="c-dot accent-dot" data-color="#a78bfa" style="background:#a78bfa"></div>
+            <div class="c-dot accent-dot" data-color="#f25c6e" style="background:#f25c6e"></div>
+            <input type="color" id="custom-accent-color" value="#4f8ef7" title="Custom accent">
+          </div>
+
+          <div class="sec-head">Font Style</div>
+          <div class="radio-group" id="font-opts" style="margin-bottom:0.8rem">
+            <label class="radio-opt active" data-font="Arial, sans-serif"><input type="radio" name="font">
+              Classic</label>
+            <label class="radio-opt" data-font="Georgia, serif"><input type="radio" name="font"> Serif</label>
+            <label class="radio-opt" data-font="'Trebuchet MS', sans-serif"><input type="radio" name="font">
+              Modern</label>
+            <label class="radio-opt" data-font="Verdana, sans-serif"><input type="radio" name="font"> Clean</label>
+          </div>
+
+          <div class="sec-head">Email Width</div>
+          <div class="radio-group" id="width-opts" style="margin-bottom:0.8rem">
+            <label class="radio-opt" data-width="520"><input type="radio" name="width"> Compact</label>
+            <label class="radio-opt active" data-width="600"><input type="radio" name="width"> Standard</label>
+            <label class="radio-opt" data-width="680"><input type="radio" name="width"> Wide</label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER WORKSPACE -->
+      <section class="composer-workspace">
+        <div class="workspace-bar">
+          <div class="vp-group">
+            <button class="vp-btn active" id="vp-desktop"><i class="fa-solid fa-desktop"></i> Desktop</button>
+            <button class="vp-btn" id="vp-mobile"><i class="fa-solid fa-mobile-screen-button"></i> Mobile</button>
+            <button class="vp-btn" id="vp-code"><i class="fa-solid fa-code"></i> HTML</button>
+          </div>
+
+          <div class="ws-status">
+            <div class="pulse-dot"></div> Live Preview
+          </div>
+
+          <div class="saved-badge" id="saved-badge"><i class="fa-solid fa-check"></i> Saved</div>
+
+          <div style="display:flex;gap:0.4rem;margin-left:0.6rem">
+            <button class="btn btn-sm btn-outline" id="btn-copy-html"><i class="fa-solid fa-copy"></i> Copy
+              HTML</button>
+            <button class="btn btn-sm btn-outline" id="btn-download-html"><i class="fa-solid fa-download"></i>
+              Download</button>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div class="preview-area" id="preview-area">
+          <div class="preview-shell" id="preview-shell">
+            <div class="preview-chrome">
+              <div class="chrome-dots">
+                <div class="chrome-dot red"></div>
+                <div class="chrome-dot amber"></div>
+                <div class="chrome-dot green"></div>
+              </div>
+              <div class="chrome-meta">
+                <div class="chrome-meta-row">
+                  <span class="lbl">To:</span>
+                  <span class="val" id="preview-to">—</span>
+                </div>
+                <div class="chrome-meta-row">
+                  <span class="lbl">Subject:</span>
+                  <span class="val" id="preview-subject">—</span>
+                </div>
+              </div>
+            </div>
+            <div class="preview-frame-wrap">
+              <iframe sandbox id="email-preview-iframe" title="Email Preview"></iframe>
+            </div>
+          </div>
+        </div>
+
+        <!-- Code View -->
+        <div class="code-view" id="code-view">
+          <div class="code-topbar">
+            <div class="code-lang"><i class="fa-brands fa-html5"></i> Compiled Inline HTML — Ready to send</div>
+            <div style="margin-left:auto;display:flex;gap:0.4rem">
+              <button class="btn btn-sm btn-primary" id="btn-ai-agent-code"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Write</button>
+              <a class="btn btn-sm btn-outline" href="sample-email.html" download="sample-email.html" title="Download sample HTML email template"><i class="fa-solid fa-file-code"></i> Sample HTML</a>
+              <button class="btn btn-sm btn-gold" id="btn-copy-code"><i class="fa-solid fa-copy"></i> Copy</button>
+              <button class="btn btn-sm btn-outline" id="btn-dl-code"><i class="fa-solid fa-download"></i>
+                Download</button>
+              <button class="btn btn-sm btn-outline" id="btn-apply-code"><i class="fa-solid fa-wand-magic-sparkles"></i>
+                Apply</button>
+            </div>
+          </div>
+          <textarea class="code-textarea" id="code-textarea" spellcheck="false"></textarea>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="composer-rsidebar">
+        <div class="rsidebar-head">
+          <h3><i class="fa-solid fa-user-check" style="color:var(--accent);margin-right:0.35rem"></i>Preview as member
+          </h3>
+          <p>Select a member to preview merge tags.</p>
+        </div>
+        <div class="member-search-wrap">
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="composer-member-search" placeholder="Search members…">
+          </div>
+        </div>
+        <div class="member-list" id="composer-member-list">
+          <div class="empty-list">
+            <i class="fa-solid fa-users-slash"></i>
+            No members yet.<br><small>Add members in the Members tab.</small>
+          </div>
+        </div>
+        <div class="rsidebar-footer">
+          <button class="btn btn-gradient btn-block" id="btn-open-broadcast-from-composer">
+            <i class="fa-solid fa-satellite-dish"></i> Go to Broadcast
+          </button>
+        </div>
+      </aside>
+
+    </div><!-- /panel-composer -->
+
+  </div><!-- /app-body -->
+
+  <!-- Powered by footer -->
+
+  <!-- Toast -->
+  <div class="toast" id="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- Scripts -->
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/signature.js"></script>
+  <script src="js/index.js"></script>
+  <script src="js/ai-agent.js"></script>
+
+</body>
+
+</html>

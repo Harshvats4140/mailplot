@@ -1,0 +1,162 @@
+const express = require('express');
+const { SUPABASE_URL } = require('../lib/config');
+const {
+  serviceHeaders,
+  isAdminUser,
+  isAdminEmail,
+  insertAuditLog
+} = require('../middleware/auth');
+
+function publicMember(row) {
+  const custom = { ...row.custom };
+  delete custom.settings;
+  return { ...row, custom, is_protected: isAdminEmail(row.email) };
+}
+
+async function legacyMembers(req, filters = {}, single = false) {
+  const rows = [];
+  const admin = isAdminUser(req);
+  const query = new URLSearchParams({
+    select: 'id,name,email,phone,college,group,custom,is_deleted',
+    order: 'id',
+    limit: 500,
+    ...filters
+  });
+  if (!admin) {
+    query.set('custom->>created_by', 'eq.' + req.user.email);
+    query.set('is_deleted', 'eq.false');
+  }
+  do {
+    query.set('offset', rows.length);
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/users?${query}`, {
+      headers: serviceHeaders()
+    });
+    if (!response.ok) throw new Error('Supabase directory unavailable.');
+    const page = await response.json();
+    rows.push(...page);
+    if (single || page.length < 500) break;
+  } while (true);
+  return rows.filter(row => row.email && (admin || (!row.is_deleted && row.custom?.created_by === req.user.email)));
+}
+
+async function changeLegacy(id, method, payload) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(id)}`, {
+    method,
+    headers: serviceHeaders({
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    }),
+    body: payload ? JSON.stringify(payload) : undefined
+  });
+  if (!response.ok) throw new Error('Could not save legacy member.');
+  const [row] = await response.json();
+  if (!row) throw new Error('Missing member.');
+  return publicMember(row);
+}
+
+function directoryError(res, error) {
+  if (!error.status) console.error('Directory error:', error.message);
+  return res.status(error.status || 503).json({
+    success: false,
+    error: error.status ? error.message : 'Unable to reach the member database.'
+  });
+}
+
+function createMembersRouter(store, requireAuth) {
+  const router = express.Router();
+  // Allow larger payloads specifically for bulk CSV/XLSX member imports
+  const bulkParser = express.json({ limit: '15mb' });
+
+  router.get('/api/members', requireAuth, async (req, res) => {
+    if (req.query.table && req.query.table !== 'users') {
+      return res.status(400).json({ success: false, error: 'Invalid table.' });
+    }
+    try {
+      const contacts = store.contacts(req.user, isAdminUser(req)).map(row => ({
+        ...row,
+        is_protected: isAdminEmail(row.email)
+      }));
+      let legacy = [];
+      let warning;
+      try {
+        legacy = (await legacyMembers(req)).map(publicMember);
+      } catch {
+        warning = 'Supabase contacts are unavailable. Showing server contacts only.';
+      }
+      res.json({ success: true, data: [...contacts, ...legacy], warning });
+    } catch (error) {
+      directoryError(res, error);
+    }
+  });
+
+  router.post('/api/members', bulkParser, requireAuth, async (req, res) => {
+    try {
+      const members = Array.isArray(req.body) ? req.body : [req.body];
+      if ((req.query.table && req.query.table !== 'users') || !members.length || members.length > 10000 || members.some(m =>
+        !m || typeof m.email !== 'string' || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(m.email) ||
+        ['id', 'name', 'phone', 'college', 'group'].some(key => m[key] != null && typeof m[key] !== 'string') ||
+        (m.custom && (typeof m.custom !== 'object' || Array.isArray(m.custom))))) {
+        return res.status(400).json({ success: false, error: 'Check member details and email addresses.' });
+      }
+      const admin = isAdminUser(req);
+      const preference = req.query.preference === 'true';
+      let data;
+      if (members.some(m => m.id && !m.id.startsWith('mp_'))) {
+        if (members.length !== 1) {
+          return res.status(400).json({ success: false, error: 'Edit existing contacts individually.' });
+        }
+        const [m] = members;
+        const [previous] = await legacyMembers(req, { id: 'eq.' + m.id }, true);
+        if (!previous) return res.status(404).json({ success: false, error: 'Member not found.' });
+        if (previous.email.toLowerCase() !== m.email.toLowerCase()) {
+          return res.status(409).json({ success: false, error: 'Add the new address separately, then remove the old one from your list.' });
+        }
+        const custom = { ...previous.custom, ...m.custom };
+        for (const key of ['created_by', 'settings', 'unsubscribed']) custom[key] = previous.custom?.[key];
+        delete custom.role;
+        delete custom.owner;
+        if (preference) custom.unsubscribed = !!m.custom?.unsubscribed;
+        data = [await changeLegacy(m.id, 'PATCH', {
+          name: m.name,
+          phone: m.phone,
+          college: m.college,
+          group: m.group,
+          custom,
+          is_deleted: false
+        })];
+      } else {
+        data = store.saveContacts(req.user, admin, members, preference);
+      }
+      await insertAuditLog(req, 'member_upsert', `Saved ${data.length} member(s).`);
+      res.json({ success: true, data, count: data.length });
+    } catch (error) {
+      directoryError(res, error);
+    }
+  });
+
+  router.delete('/api/members/:id', requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const admin = isAdminUser(req);
+      const hard = req.query.hard === 'true';
+      if (hard && !admin) {
+        return res.status(403).json({ success: false, error: 'Only admins can permanently delete members.' });
+      }
+      if (id.startsWith('mp_')) {
+        store.removeContact(req.user, admin, id, hard);
+      } else {
+        const [row] = await legacyMembers(req, { id: 'eq.' + id }, true);
+        if (!row) return res.status(404).json({ success: false, error: 'Member not found.' });
+        await changeLegacy(id, hard ? 'DELETE' : 'PATCH', hard ? undefined : { is_deleted: true });
+      }
+      await insertAuditLog(req, hard ? 'member_hard_delete' : 'member_soft_delete', (hard ? 'Deleted ' : 'Hidden ') + id);
+      res.json({ success: true });
+    } catch (error) {
+      directoryError(res, error);
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createMembersRouter, legacyMembers, publicMember };

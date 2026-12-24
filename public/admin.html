@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin panel — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+    <style>
+        /* ── BODY LAYOUT ── */
+        .admin-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .admin-hero {
+            position: relative;
+            overflow: hidden;
+            padding: 1.2rem 1.25rem;
+            border-radius: var(--r3);
+            border: 1px solid var(--border2);
+            background:
+                radial-gradient(circle at top right, rgba(79, 142, 247, 0.18), transparent 38%),
+                linear-gradient(135deg, rgba(79, 142, 247, 0.14) 0%, rgba(99, 102, 241, 0.08) 50%, rgba(167, 139, 250, 0.07) 100%);
+            box-shadow: var(--shadow2);
+            margin-bottom: 1.2rem;
+        }
+
+        .admin-hero::after {
+            content: '';
+            position: absolute;
+            inset: auto -24px -28px auto;
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%);
+            pointer-events: none;
+        }
+
+        .admin-hero .hero-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.8rem;
+        }
+
+        .admin-hero .hero-badge {
+            margin-bottom: 0.6rem;
+        }
+
+        .admin-hero .hero-highlights {
+            margin-top: 0.7rem;
+        }
+
+        .summary-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            margin-top: 0.5rem;
+        }
+
+        .summary-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.7rem;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: var(--text);
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .summary-chip i {
+            color: var(--accent);
+        }
+
+        /* ── LEFT NAV ── */
+        .admin-nav {
+            width: var(--sidebar-w, 240px);
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            flex-shrink: 0;
+            padding: 1.1rem 0.85rem;
+        }
+
+        .admin-nav::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .admin-nav::-webkit-scrollbar-thumb {
+            background: var(--surface2);
+            border-radius: 4px;
+        }
+
+        .nav-group {
+            margin-bottom: 1.3rem;
+        }
+
+        .nav-group-title {
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text2);
+            padding: 0 0.6rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.52rem 0.7rem;
+            border-radius: var(--r);
+            cursor: pointer;
+            color: var(--text2);
+            font-size: 0.83rem;
+            font-weight: 500;
+            transition: all 0.16s;
+            margin-bottom: 0.1rem;
+            border: 1px solid transparent;
+        }
+
+        .nav-item i {
+            width: 16px;
+            text-align: center;
+            font-size: 0.84rem;
+        }
+
+        .nav-item:hover {
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .nav-item.active {
+            background: rgba(79, 142, 247, 0.1);
+            color: var(--accent);
+            border-color: rgba(79, 142, 247, 0.25);
+        }
+
+        .nav-item .nbadge {
+            margin-left: auto;
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 0.08rem 0.4rem;
+            border-radius: 20px;
+            background: var(--surface2);
+            color: var(--text2);
+        }
+
+        .nav-item.active .nbadge {
+            background: rgba(79, 142, 247, 0.2);
+            color: var(--accent);
+        }
+
+        /* ── MAIN ── */
+        .admin-main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.6rem 2rem 3rem;
+        }
+
+        .admin-main::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .admin-main::-webkit-scrollbar-thumb {
+            background: var(--surface2);
+            border-radius: 4px;
+        }
+
+        .admin-section {
+            display: none;
+            max-width: 1280px;
+        }
+
+        .admin-section.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px)
+            }
+            to {
+                opacity: 1;
+                transform: none
+            }
+        }
+
+        .page-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 1.4rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .page-head h1 {
+            font-family: var(--font-d);
+            font-size: 1.55rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .page-head p {
+            font-size: 0.83rem;
+            color: var(--text2);
+        }
+
+        .page-head-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        /* ── KPI GRID ── */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.9rem;
+            margin-bottom: 1.3rem;
+        }
+
+        .kpi-card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: var(--r2);
+            padding: 1.1rem 1.2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.6rem;
+        }
+
+        .kpi-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        .kpi-trend {
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.2rem;
+        }
+
+        .kpi-trend.up {
+            color: var(--green);
+        }
+
+        .kpi-trend.down {
+            color: var(--red2);
+        }
+
+        .kpi-val {
+            font-family: var(--font-d);
+            font-size: 1.85rem;
+            line-height: 1;
+            margin-bottom: 0.25rem;
+        }
+
+        .kpi-lbl {
+            font-size: 0.75rem;
+            color: var(--text2);
+            font-weight: 500;
+        }
+
+        /* ── CARD ── */
+        .a-card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: var(--r2);
+            padding: 1.3rem 1.4rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .a-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .a-card-head h3 {
+            font-size: 0.92rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .a-card-head h3 i {
+            color: var(--gold);
+            font-size: 0.85rem;
+        }
+
+        .a-card-sub {
+            font-size: 0.78rem;
+            color: var(--text2);
+        }
+
+        /* ── TWO COLUMN ── */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 1.1rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1.1rem;
+        }
+
+        /* ── BAR CHART (CSS only) ── */
+        .bar-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 0.6rem;
+            height: 160px;
+            padding-top: 1rem;
+        }
+
+        .bar-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .bar-fill {
+            width: 100%;
+            max-width: 36px;
+            border-radius: 6px 6px 2px 2px;
+            background: linear-gradient(180deg, var(--accent2), rgba(99, 102, 241, 0.3));
+            position: relative;
+            transition: height 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+            min-height: 4px;
+        }
+
+        .bar-fill::after {
+            content: attr(data-val);
+            position: absolute;
+            top: -18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: var(--text2);
+            white-space: nowrap;
+        }
+
+        .bar-lbl {
+            font-size: 0.66rem;
+            color: var(--text2);
+            font-weight: 600;
+        }
+
+        /* ── DONUT (CSS conic-gradient) ── */
+        .donut-wrap {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            justify-content: center;
+            padding: 0.6rem 0;
+        }
+
+        .donut {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .donut-center {
+            position: absolute;
+            inset: 14px;
+            border-radius: 50%;
+            background: var(--bg2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .donut-center .dnum {
+            font-family: var(--font-d);
+            font-size: 1.3rem;
+            line-height: 1;
+        }
+
+        .donut-center .dlbl {
+            font-size: 0.6rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-top: 0.15rem;
+        }
+
+        .donut-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.78rem;
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-item strong {
+            margin-left: auto;
+            font-size: 0.8rem;
+        }
+
+        /* ── TABLE ── */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.81rem;
+        }
+
+        thead th {
+            background: var(--bg2);
+            padding: 0.55rem 0.8rem;
+            text-align: left;
+            font-size: 0.67rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--text2);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.12s;
+        }
+
+        tbody tr:hover {
+            background: var(--surface);
+        }
+
+        tbody td {
+            padding: 0.55rem 0.8rem;
+            color: var(--text);
+            vertical-align: middle;
+        }
+
+        .td-avatar {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .row-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .td-actions {
+            display: flex;
+            gap: 0.3rem;
+        }
+
+        .tbl-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text2);
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .tbl-btn:hover {
+            background: var(--surface2);
+            color: var(--text);
+        }
+
+        .tbl-btn.del:hover {
+            background: rgba(242, 92, 110, 0.15);
+            color: var(--red);
+            border-color: rgba(242, 92, 110, 0.3);
+        }
+
+        .tbl-scroll {
+            max-height: 420px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+        }
+
+        .tbl-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .tbl-scroll::-webkit-scrollbar-thumb {
+            background: var(--surface2);
+            border-radius: 4px;
+        }
+
+        /* ── ACTIVITY FEED ── */
+        .feed-item {
+            display: flex;
+            gap: 0.7rem;
+            padding: 0.7rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .feed-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .feed-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            flex-shrink: 0;
+        }
+
+        .feed-body {
+            flex: 1;
+        }
+
+        .feed-body strong {
+            font-size: 0.82rem;
+        }
+
+        .feed-body p {
+            font-size: 0.78rem;
+            color: var(--text2);
+            margin-top: 0.1rem;
+        }
+
+        .feed-time {
+            font-size: 0.68rem;
+            color: var(--text2);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* ── ROLE CARDS ── */
+        .role-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.9rem;
+        }
+
+        .role-card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: var(--r2);
+            padding: 1.2rem;
+        }
+
+        .role-card-head {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .role-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .role-card h4 {
+            font-size: 0.88rem;
+        }
+
+        .role-card .rcount {
+            font-size: 0.72rem;
+            color: var(--text2);
+        }
+
+        .perm-list {
+            list-style: none;
+            font-size: 0.76rem;
+            color: var(--text2);
+        }
+
+        .perm-list li {
+            padding: 0.25rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .perm-list li i {
+            color: var(--green);
+            font-size: 0.7rem;
+            width: 14px;
+        }
+
+        .perm-list li.off i {
+            color: var(--text2);
+        }
+
+        .perm-list li.off {
+            opacity: 0.5;
+        }
+
+        /* ── EMPTY STATE ── */
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1.5rem;
+            color: var(--text2);
+        }
+
+        .empty-state i {
+            font-size: 2.4rem;
+            opacity: 0.25;
+            display: block;
+            margin-bottom: 0.7rem;
+        }
+
+        .empty-state p {
+            font-size: 0.85rem;
+        }
+
+        /* ── LOG TERMINAL ── */
+        .log-terminal {
+            background: #050b14;
+            border-radius: var(--r);
+            padding: 0.9rem;
+            font-family: var(--font-m);
+            font-size: 0.74rem;
+            line-height: 1.75;
+            max-height: 360px;
+            overflow-y: auto;
+        }
+
+        .log-terminal::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .log-terminal::-webkit-scrollbar-thumb {
+            background: var(--surface2);
+            border-radius: 4px;
+        }
+
+        .log-line {
+            padding: 0.05rem 0;
+        }
+
+        .log-line.sys {
+            color: #58a6ff;
+        }
+
+        .log-line.ok {
+            color: #22d3a3;
+        }
+
+        .log-line.err {
+            color: #f25c6e;
+        }
+
+        .log-line.warn {
+            color: #f5a623;
+        }
+
+        .log-line.info {
+            color: #7a90bb;
+        }
+
+        .log-ts {
+            color: rgba(122, 144, 187, 0.4);
+            margin-right: 0.4rem;
+        }
+
+        .coming-soon-card {
+            text-align: center;
+            padding: 4rem 2rem;
+            background: linear-gradient(135deg, rgba(79,142,247,0.06) 0%, rgba(99,102,241,0.04) 50%, rgba(167,139,250,0.03) 100%);
+            border: 1px dashed var(--border2);
+            border-radius: var(--r2);
+            position: relative;
+            overflow: hidden;
+        }
+        .coming-soon-card::before {
+            content: '';
+            position: absolute;
+            top: -40px; right: -40px;
+            width: 120px; height: 120px;
+            border-radius: 50%;
+            background: rgba(79,142,247,0.06);
+            pointer-events: none;
+        }
+        .coming-soon-card::after {
+            content: '';
+            position: absolute;
+            bottom: -30px; left: 20px;
+            width: 90px; height: 90px;
+            border-radius: 50%;
+            background: rgba(167,139,250,0.05);
+            pointer-events: none;
+        }
+        .coming-soon-icon {
+            width: 64px; height: 64px;
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.6rem;
+            margin: 0 auto 1.2rem;
+            background: rgba(79,142,247,0.1);
+            color: var(--accent);
+            position: relative;
+        }
+        .coming-soon-card h3 {
+            font-family: var(--font-d);
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            position: relative;
+        }
+        .coming-soon-card p {
+            font-size: 0.82rem;
+            color: var(--text2);
+            max-width: 400px;
+            margin: 0 auto;
+            position: relative;
+        }
+        .badge-soon {
+            display: inline-flex; align-items: center; gap: 0.3rem;
+            font-size: 0.6rem; font-weight: 700;
+            letter-spacing: 0.06em; text-transform: uppercase;
+            padding: 0.15rem 0.5rem;
+            border-radius: 20px;
+            background: rgba(167,139,250,0.15);
+            color: var(--purple);
+            margin-top: 1rem;
+            position: relative;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin: 1rem 0;
+        }
+    </style>
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/plans.css">
+</head>
+
+<body class="view-admin">
+
+    <!-- ══ TOPBAR ══ -->
+    <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Admin panel</span>
+    </div>
+    <div class="topbar-right">
+      <div class="search-box"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#search"/></svg><input type="search" id="global-search" placeholder="Find members…" aria-label="Search members"></div>
+      <button class="icon-btn" id="btn-notifications" title="Notifications"><i class="fa-solid fa-bell"></i><span class="ping" id="notif-ping"></span></button>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+    <div class="admin-body">
+
+        <!-- ══ LEFT NAV ══ -->
+        <nav class="admin-nav">
+            <div class="nav-group">
+                <div class="nav-group-title">Overview</div>
+                <div class="nav-item active" data-target="overview"><i class="fa-solid fa-chart-pie"></i> Dashboard
+                </div>
+            </div>
+            <div class="nav-group">
+                <div class="nav-group-title">Outreach</div>
+                <div class="nav-item" data-target="campaigns"><i class="fa-solid fa-satellite-dish"></i> Campaigns <span
+                        class="nbadge" id="nav-campaign-count">0</span></div>
+                <div class="nav-item" data-target="templates"><i class="fa-solid fa-layer-group"></i> Templates <span class="nbadge" style="background:rgba(167,139,250,0.15);color:var(--purple);font-size:0.55rem">SOON</span></div>
+            </div>
+            <div class="nav-group">
+                <div class="nav-group-title">People</div>
+                <div class="nav-item" data-target="members"><i class="fa-solid fa-users"></i> Members <span
+                        class="nbadge" id="nav-member-count">0</span></div>
+                <div class="nav-item" data-target="groups"><i class="fa-solid fa-layer-group"></i> Groups <span
+                        class="nbadge" id="nav-group-count">0</span></div>
+                <div class="nav-item" data-target="plans"><i class="fa-solid fa-credit-card"></i> Plans</div>
+                <div class="nav-item" data-target="roles"><i class="fa-solid fa-user-shield"></i> Admins & Roles</div>
+            </div>
+            <div class="nav-group">
+                <div class="nav-group-title">System</div>
+                <div class="nav-item" data-target="logs"><i class="fa-solid fa-terminal"></i> Activity Logs</div>
+                <div class="nav-item" data-target="ai"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Agent</div>
+                <div class="nav-item" data-target="health"><i class="fa-solid fa-heart-pulse"></i> System Health</div>
+            </div>
+        </nav>
+
+        <!-- ══ MAIN ══ -->
+        <main class="admin-main">
+
+            <!-- ═══════════ OVERVIEW ═══════════ -->
+            <section class="admin-section active" id="sec-overview">
+                <div class="admin-hero">
+                    <div class="hero-top">
+                        <div>
+                            
+                            <h1 style="font-family:var(--font-d);font-size:1.45rem;font-weight:800;margin-bottom:0.3rem;display:flex;align-items:center;gap:0.5rem;"><i class="fa-solid fa-chart-pie" style="color:var(--text3)"></i> Admin overview</h1>
+                            <p style="font-size:0.83rem;color:var(--text2);max-width:720px;line-height:1.6;">Review campaign performance and member activity.</p>
+                        </div>
+                        <div class="page-head-actions">
+                            <button class="btn btn-outline btn-sm" id="btn-refresh-overview"><i
+                                    class="fa-solid fa-rotate"></i> Refresh</button>
+                            <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane"></i> New
+                                Campaign</a>
+                        </div>
+                    </div>
+                    
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(31,111,235,0.15);color:var(--text3)"><i
+                                    class="fa-solid fa-users"></i></div>
+                            <span class="kpi-trend up" id="kpi-members-trend"><i class="fa-solid fa-arrow-up"></i>
+                                0%</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-total-members">0</div>
+                        <div class="kpi-lbl">Total Members</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(63,185,80,0.15);color:var(--green)"><i
+                                    class="fa-solid fa-paper-plane"></i></div>
+                            <span class="kpi-trend up" id="kpi-sent-trend"><i class="fa-solid fa-arrow-up"></i>
+                                0%</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-total-sent">0</div>
+                        <div class="kpi-lbl">Emails Sent (All Time)</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(210,153,34,0.15);color:var(--gold2)"><i
+                                    class="fa-solid fa-percent"></i></div>
+                            <span class="kpi-trend up" id="kpi-rate-trend"><i class="fa-solid fa-arrow-up"></i>
+                                0%</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-success-rate">0%</div>
+                        <div class="kpi-lbl">Delivery Success Rate</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(163,113,247,0.15);color:var(--purple)"><i
+                                    class="fa-solid fa-layer-group"></i></div>
+                            <span class="kpi-trend up" id="kpi-groups-trend"><i class="fa-solid fa-arrow-up"></i>
+                                —</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-total-groups">0</div>
+                        <div class="kpi-lbl">Active Groups</div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <!-- Left: Send Activity Chart -->
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-chart-column"></i> Send Activity (Last 7 Campaigns)</h3>
+                            <span class="a-card-sub" id="chart-sub">No campaigns yet</span>
+                        </div>
+                        <div class="bar-chart" id="bar-chart"></div>
+                    </div>
+
+                    <!-- Right: Member Distribution Donut -->
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-circle-nodes"></i> Member Distribution</h3>
+                        </div>
+                        <div class="donut-wrap">
+                            <div class="donut" id="member-donut"></div>
+                            <div class="donut-legend" id="donut-legend"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <!-- Recent Activity Feed -->
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3>
+                            <button class="btn btn-ghost btn-sm" data-nav="logs">View All</button>
+                        </div>
+                        <div id="activity-feed"></div>
+                    </div>
+
+                    <!-- Account Health -->
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-heart-pulse"></i> Account Health</h3>
+                        </div>
+                        <div class="health-row">
+                            <span class="health-lbl">SMTP Connection</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="health-smtp" style="width:0%;background:var(--text2)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="health-smtp-val">—</span>
+                        </div>
+                        
+                        <div class="health-row">
+                            <span class="health-lbl">List Quality</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="health-quality" style="width:0%;background:var(--green)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="health-quality-val">—</span>
+                        </div>
+                        <div class="health-row">
+                            <span class="health-lbl">Storage Used</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="health-storage" style="width:5%;background:var(--purple)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="health-storage-val">5%</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- ═══════════ CAMPAIGNS ═══════════ -->
+            <section class="admin-section" id="sec-campaigns">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-satellite-dish" style="color:var(--accent)"></i> Campaign History</h1>
+                        <p>Every broadcast sent from this device, with full delivery breakdowns.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-outline btn-sm" id="btn-export-campaigns"><i
+                                class="fa-solid fa-download"></i> Export</button>
+                        <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> New
+                            Campaign</a>
+                    </div>
+                </div>
+
+                <div class="a-card" style="padding:0">
+                    <div class="tbl-scroll" style="max-height:600px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Subject</th>
+                                    <th>Audience</th>
+                                    <th>Sent</th>
+                                    <th>Delivered</th>
+                                    <th>Failed</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="campaigns-table-body">
+                                <tr>
+                                    <td colspan="8">
+                                        <div class="empty-state"><i class="fa-solid fa-inbox"></i>
+                                            <p>No campaigns recorded yet. Send your first broadcast from the Composer.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ TEMPLATES (Coming Soon) ═══════════ -->
+            <section class="admin-section" id="sec-templates">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-layer-group" style="color:var(--gold2)"></i> Template Library</h1>
+                        <p>Design, save, and reuse email templates across campaigns.</p>
+                    </div>
+                </div>
+                <div class="coming-soon-card">
+                    <div class="coming-soon-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                    <h3>Template Manager Coming Soon</h3>
+                    <p>Create reusable email templates, categorize them by purpose, and share across your team. This feature is currently under development.</p>
+                    <div class="badge-soon"><i class="fa-solid fa-clock"></i> In Development</div>
+                </div>
+            </section>
+
+            <!-- ═══════════ MEMBERS ═══════════ -->
+            <section class="admin-section" id="sec-members">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-users" style="color:var(--text3)"></i> All Members</h1>
+                        <p>Full directory oversight — search, filter, and bulk manage your audience.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-outline btn-sm" id="btn-export-members-admin"><i
+                                class="fa-solid fa-download"></i> Export CSV</button>
+                        <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Manage
+                            in Composer</a>
+                    </div>
+                </div>
+
+                <div class="a-card">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-filter"></i> Filters</h3>
+                    </div>
+                    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
+                        <div class="search-box" style="width:240px"><i class="fa-solid fa-magnifying-glass"></i><input
+                                type="text" id="admin-member-search" placeholder="Search by name, email, college…">
+                        </div>
+                        <select id="admin-group-filter"
+                            style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Groups</option>
+                        </select>
+                        <select id="admin-deleted-filter"
+                            style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="active">Active Members</option>
+                            <option value="deleted">Deleted (Trash)</option>
+                            <option value="all">All Statuses</option>
+                        </select>
+                        <span class="badge badge-blue" id="admin-filtered-count">0 members</span>
+                    </div>
+                </div>
+
+                <div class="a-card" style="padding:0">
+                    <div class="tbl-scroll" style="max-height:560px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="admin-select-all"></th>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>College / Org</th>
+                                    <th>Phone</th>
+                                    <th>Group</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-members-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ GROUPS ═══════════ -->
+            <section class="admin-section" id="sec-groups">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-layer-group" style="color:var(--purple)"></i> Groups</h1>
+                        <p>Organize members into segments for targeted broadcasts.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-primary btn-sm" id="btn-add-group-admin"><i class="fa-solid fa-plus"></i>
+                            New Group</button>
+                    </div>
+                </div>
+                <div class="three-col" id="groups-grid"></div>
+            </section>
+
+            <!-- ═══════════ ADMINS & ROLES ═══════════ -->
+            <section class="admin-section" id="sec-plans">
+                <div class="page-head">
+                    <div><h1>Subscription plans</h1><p>Manage prices, sending limits and account access.</p></div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-outline" id="refresh-plans">Refresh</button>
+                        <button class="btn btn-primary" id="new-plan">+ New plan</button>
+                    </div>
+                </div>
+                <div id="plan-status" role="status"></div>
+                <div id="plan-content" data-mode="admin">Loading plans…</div>
+            </section>
+
+            <section class="admin-section" id="sec-roles">
+                <div class="coming-soon-card"><h2>Role editing · Coming soon</h2><p>Administrator access is managed on the server.</p></div>
+                <div hidden>
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Admins & Roles</h1>
+                        <p>Full admin oversight: add team admins, review current roles, and revoke elevated access instantly.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-primary btn-sm" id="btn-invite-admin"><i class="fa-solid fa-user-plus"></i> Invite Admin</button>
+                    </div>
+                </div>
+                <div class="a-card" style="padding:0">
+                    <div class="tbl-scroll" style="max-height:560px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Last Active</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admins-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ ACTIVITY LOGS ═══════════ -->
+            <section class="admin-section" id="sec-logs">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-terminal" style="color:var(--text3)"></i> Activity Logs</h1>
+                        <p>A running audit trail of actions taken across MailPilot.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button class="btn btn-outline btn-sm" id="btn-clear-admin-logs"><i
+                                class="fa-solid fa-trash"></i> Clear</button>
+                        <button class="btn btn-outline btn-sm" id="btn-export-admin-logs"><i
+                                class="fa-solid fa-download"></i> Export</button>
+                    </div>
+                </div>
+                <div class="a-card">
+                    <div class="log-terminal" id="admin-log-terminal"></div>
+                </div>
+            </section>
+
+            <!-- ═══════════ AI AGENT (OWNER-PROVIDED KEY) ═══════════ -->
+            <section class="admin-section" id="sec-ai">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--gold2)"></i> Shared AI HTML Agent</h1>
+                        <p>Add your Gemini or OpenAI API key once here (or in <code>.env</code>). All members automatically use it in Composer without entering any key.</p>
+                    </div>
+                </div>
+                <div class="a-card">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-robot"></i> Server-Side Provider Key</h3>
+                        <span class="badge" id="admin-ai-status-badge">Loading…</span>
+                    </div>
+                    <div style="display:grid;gap:0.9rem;max-width:680px">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0.8rem">
+                            <div class="field">
+                                <label>AI Provider</label>
+                                <select id="admin-ai-provider">
+                                    <option value="gemini">Google Gemini (Recommended)</option>
+                                    <option value="openai">OpenAI</option>
+                                    <option value="custom">Custom OpenAI-Compatible</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>Model Name</label>
+                                <input type="text" id="admin-ai-model" placeholder="gemini-3.5-flash-lite">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Shared API Key (Admin Only)</label>
+                            <input type="password" id="admin-ai-key" autocomplete="off" placeholder="Paste your Gemini or OpenAI API key">
+                            <div style="font-size:0.75rem;color:var(--text2);margin-top:0.35rem">Encrypted with AES-256-GCM on the server and never exposed to members. Leave as <code>••••••••</code> to keep your saved key.</div>
+                        </div>
+                        <div class="field">
+                            <label>Custom Base URL (only for Custom OpenAI-Compatible providers)</label>
+                            <input type="text" id="admin-ai-base-url" placeholder="https://api.openai.com/v1">
+                        </div>
+                        <div style="display:flex;gap:0.6rem">
+                            <button type="button" class="btn btn-primary" id="btn-save-admin-ai"><i class="fa-solid fa-floppy-disk"></i> Save Shared AI Key</button>
+                            <button type="button" class="btn btn-outline" id="btn-clear-admin-ai">Remove Saved Key</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ SYSTEM HEALTH ═══════════ -->
+            <section class="admin-section" id="sec-health">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-heart-pulse" style="color:var(--green)"></i> System Health</h1>
+                        <p>Storage, browser, and connection diagnostics.</p>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-database"></i> Local Storage Usage</h3>
+                        </div>
+                        <div class="health-row">
+                            <span class="health-lbl">Members data</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="hs-members-bar" style="width:0%;background:var(--text3)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="hs-members-kb">0 KB</span>
+                        </div>
+                        <div class="health-row">
+                            <span class="health-lbl">Groups data</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="hs-groups-bar" style="width:0%;background:var(--purple)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="hs-groups-kb">0 KB</span>
+                        </div>
+                        <div class="health-row">
+                            <span class="health-lbl">Settings data</span>
+                            <div class="health-bar">
+                                <div class="health-fill" id="hs-settings-bar" style="width:0%;background:var(--gold2)">
+                                </div>
+                            </div>
+                            <span class="health-val" id="hs-settings-kb">0 KB</span>
+                        </div>
+                        <div class="divider"></div>
+                        <div style="font-size:0.78rem;color:var(--text2)">Total: <strong id="hs-total-kb"
+                                style="color:var(--text)">0 KB</strong> of ~5MB available (browser limit)</div>
+                    </div>
+
+                    <div class="a-card">
+                        <div class="a-card-head">
+                            <h3><i class="fa-solid fa-circle-info"></i> Environment</h3>
+                        </div>
+                        <div style="font-size:0.82rem;display:flex;flex-direction:column;gap:0.6rem">
+                            <div style="display:flex;justify-content:space-between"><span
+                                    style="color:var(--text2)">Browser</span><strong id="env-browser">—</strong></div>
+                            <div style="display:flex;justify-content:space-between"><span
+                                    style="color:var(--text2)">Platform</span><strong id="env-platform">—</strong></div>
+                            <div style="display:flex;justify-content:space-between"><span
+                                    style="color:var(--text2)">Screen Size</span><strong id="env-screen">—</strong>
+                            </div>
+                            <div style="display:flex;justify-content:space-between"><span
+                                    style="color:var(--text2)">Language</span><strong id="env-lang">—</strong></div>
+                            <div style="display:flex;justify-content:space-between"><span
+                                    style="color:var(--text2)">Local Storage</span><strong
+                                    style="color:var(--green)">Available</strong></div>
+                            <div style="display:flex;justify-content:space-between"><span style="color:var(--text2)">App
+                                    Version</span><strong>2.0</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ══ TOAST ══ -->
+    <div class="toast" id="toast"><i class="fa-solid fa-circle-check"></i> <span id="toast-msg"></span></div>
+
+    <!-- ══ ADD GROUP MODAL ══ -->
+    <div class="modal-overlay" id="modal-add-group">
+        <div class="modal-box">
+            <h3><i class="fa-solid fa-layer-group" style="color:var(--purple)"></i> New Group</h3>
+            <p class="modal-desc">Create a segment to target specific members during broadcasts.</p>
+            <div class="field"><label>Group Name</label><input type="text" id="new-group-name-admin"
+                    placeholder="e.g. VIP Members, Chapter A"></div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" id="cancel-add-group">Cancel</button>
+                <button class="btn btn-primary" id="confirm-add-group"><i class="fa-solid fa-check"></i> Create
+                    Group</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ INVITE ADMIN MODAL ══ -->
+    <div class="modal-overlay" id="modal-invite-admin">
+        <div class="modal-box">
+            <h3><i class="fa-solid fa-user-plus" style="color:var(--gold2)"></i> Invite Admin</h3>
+            <p class="modal-desc">Add or promote a user to an admin role. Existing users will be elevated automatically.</p>
+            <div class="field"><label>Name</label><input type="text" id="invite-name" placeholder="Full name"></div>
+            <div class="field"><label>Email</label><input type="email" id="invite-email" placeholder="user@domain.com"></div>
+            <div class="field"><label>Role</label><select id="invite-role"><option value="admin">Admin</option><option value="editor">Editor</option><option value="viewer">Viewer</option></select></div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" id="cancel-invite-admin">Cancel</button>
+                <button class="btn btn-primary" id="confirm-invite-admin"><i class="fa-solid fa-paper-plane"></i> Send Invite</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── EDIT MEMBER MODAL (ADMIN) ───────────────────── -->
+    <div class="modal-overlay" id="admin-modal-edit-member">
+        <div class="modal-box" style="max-width:480px">
+            <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+                <h3 style="margin:0"><i class="fa-solid fa-pen" style="color:var(--accent2);margin-right:0.4rem"></i> Edit Member</h3>
+                <button class="modal-close" id="admin-modal-edit-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.7rem;margin-top:0.4rem">
+                <div class="field"><label>Full Name *</label><input type="text" id="admin-m-name" placeholder="Full name"></div>
+                <div class="field"><label>Email Address *</label><input type="text" id="admin-m-email" placeholder="email@example.com"></div>
+                <div class="field"><label>College / Organization</label><input type="text" id="admin-m-college" placeholder="e.g. IIT Delhi"></div>
+                <div class="field"><label>Phone Number</label><input type="text" id="admin-m-phone" placeholder="+91 98765 43210"></div>
+                <div class="field"><label>Group / Tag</label><input type="text" id="admin-m-group" placeholder="General"></div>
+                <input type="hidden" id="admin-m-id">
+            </div>
+            <div class="modal-actions" style="margin-top:1.5rem;display:flex;gap:0.5rem;justify-content:flex-end">
+                <button class="btn btn-ghost" id="admin-modal-edit-cancel">Cancel</button>
+                <button class="btn btn-green" id="admin-modal-edit-save"><i class="fa-solid fa-save"></i> Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── VIEW CAMPAIGNS MODAL (ADMIN) ────────────────── -->
+    <div class="modal-overlay" id="modal-admin-view-campaigns">
+        <div class="modal-box" style="max-width:700px">
+            <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+                <h3 style="margin:0"><i class="fa-solid fa-paper-plane" style="color:var(--green);margin-right:0.4rem"></i> Campaigns Run by <span id="view-campaigns-user-email"></span></h3>
+                <button class="modal-close" id="modal-admin-view-campaigns-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="tbl-scroll" style="max-height:350px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);margin-top:0.8rem">
+                <table style="width:100%; border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; padding:8px;">Campaign Name</th>
+                            <th style="text-align:left; padding:8px;">Audience</th>
+                            <th style="text-align:left; padding:8px;">Sent</th>
+                            <th style="text-align:left; padding:8px;">Failed</th>
+                            <th style="text-align:left; padding:8px;">Status</th>
+                            <th style="text-align:left; padding:8px;">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-admin-view-campaigns-tbody">
+                        <!-- Dynamic content -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-actions" style="margin-top:1.5rem;display:flex;justify-content:flex-end">
+                <button class="btn btn-ghost" id="modal-admin-view-campaigns-cancel">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── VIEW MEMBERS MODAL (ADMIN) ────────────────── -->
+    <div class="modal-overlay" id="modal-admin-view-members">
+        <div class="modal-box" style="max-width:700px">
+            <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+                <h3 style="margin:0"><i class="fa-solid fa-users" style="color:var(--blue);margin-right:0.4rem"></i> Members Added by <span id="view-members-user-email"></span></h3>
+                <button class="modal-close" id="modal-admin-view-members-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="tbl-scroll" style="max-height:350px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);margin-top:0.8rem">
+                <table style="width:100%; border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; padding:8px;">Name</th>
+                            <th style="text-align:left; padding:8px;">Email</th>
+                            <th style="text-align:left; padding:8px;">College / Org</th>
+                            <th style="text-align:left; padding:8px;">Phone</th>
+                            <th style="text-align:left; padding:8px;">Group</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-admin-view-members-tbody">
+                        <!-- Dynamic content -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-actions" style="margin-top:1.5rem;display:flex;justify-content:flex-end">
+                <button class="btn btn-ghost" id="modal-admin-view-members-cancel">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal-box">
+            <h3 id="confirm-title"><i class="fa-solid fa-triangle-exclamation" style="color:var(--red2)"></i> Are you
+                sure?</h3>
+            <p class="modal-desc" id="confirm-desc">This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" id="confirm-cancel">Cancel</button>
+                <button class="btn btn-red" id="confirm-ok">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/supabase.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/plans.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

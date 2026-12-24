@@ -1,0 +1,294 @@
+const express = require('express');
+const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
+const { decrypt, createPreferenceToken } = require('../lib/crypto');
+const { validateSmtpHost, getPooledTransporter, sendMailercloudREST } = require('../lib/smtp');
+const { getSupabaseHeaders, isAdminUser } = require('../middleware/auth');
+const { legacyMembers } = require('./members');
+
+const TRACKING_PIXEL = Buffer.from(
+  'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  'base64'
+);
+
+function createSendRouter(store, requireAuth, sendLimiter) {
+  const router = express.Router();
+
+  router.get('/track/open', (req, res) => {
+    if (typeof req.query.event === 'string') store.open(req.query.event);
+    res.writeHead(200, {
+      'Content-Type': 'image/gif',
+      'Content-Length': TRACKING_PIXEL.length,
+      'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    });
+    res.end(TRACKING_PIXEL);
+  });
+
+  router.get('/stats', requireAuth, (req, res) => {
+    const logs = store.logs(req.user.id);
+    const sends = logs.filter(l => l.type === 'sent');
+    const opens = logs.filter(l => l.type === 'open');
+    const clicks = logs.filter(l => l.type === 'click');
+
+    const totalSent = sends.length;
+    const totalOpens = opens.length;
+    const totalClicks = clicks.length;
+    const uniqueOpens = new Set(opens.map(o => o.email.toLowerCase())).size;
+
+    res.status(200).json({
+      success: true,
+      summary: {
+        totalSent,
+        totalOpens,
+        uniqueOpens,
+        totalClicks,
+        openRate: totalSent > 0 ? Math.round((uniqueOpens / totalSent) * 100) : 0
+      },
+      logs: logs.slice().reverse()
+    });
+  });
+
+  router.post('/clear-stats', requireAuth, (req, res) => {
+    store.clear(req.user.id);
+    res.status(200).json({ success: true, message: 'All statistics cleared.' });
+  });
+
+  router.post('/send', requireAuth, sendLimiter, async (req, res) => {
+    const {
+      host, port, user, pass, fromName, fromEmail,
+      to, subject, html, trackingBaseUrl, campaignId, table = 'users'
+    } = req.body;
+
+    if (typeof to !== 'string' || !/^[^\s@,;<>:"]+@[^\s@,;<>:"]+\.[^\s@,;<>:"]+$/.test(to) ||
+        typeof subject !== 'string' || !subject.trim() || typeof html !== 'string' || !html ||
+        (pass && typeof pass !== 'string') || (campaignId && typeof campaignId !== 'string') || table !== 'users') {
+      return res.status(400).json({ success: false, error: 'Missing parameters or recipient details.' });
+    }
+
+    let hostVal = host;
+    let portVal = port;
+    let userVal = user;
+    let passVal = pass === '••••••••' ? '' : pass;
+    let fromNameVal = fromName;
+    let fromEmailVal = fromEmail;
+
+    const settings = store.read(req.user.id, 'settings') || {};
+    const globalSmtp = {
+      host: settings.smtpHost,
+      port: settings.smtpPort,
+      user: settings.smtpUser,
+      pass: decrypt(settings.smtpPass),
+      fromName: settings.fromName,
+      fromEmail: settings.fromEmail
+    };
+
+    let campaign = null;
+    if (campaignId) {
+      try {
+        if (LOCAL_CAMPAIGNS) {
+          campaign = store.read(req.user.id, 'campaign', campaignId);
+        } else {
+          const query = new URLSearchParams({ id: 'eq.' + campaignId, user_id: 'eq.' + req.user.id });
+          const response = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?${query}`, {
+            headers: getSupabaseHeaders(req)
+          });
+          if (!response.ok) throw new Error();
+          [campaign] = await response.json();
+        }
+      } catch {
+        return res.status(503).json({ success: false, error: 'Cannot verify campaign. Try again.' });
+      }
+      if (!campaign) return res.status(404).json({ success: false, error: 'Save the campaign before sending.' });
+    }
+
+    const campaignSmtp = campaign ? {
+      host: campaign.smtp_host,
+      port: campaign.smtp_port,
+      user: campaign.smtp_user,
+      pass: decrypt(campaign.smtp_pass),
+      fromName: campaign.smtp_from_name,
+      fromEmail: campaign.smtp_from_email
+    } : {};
+
+    if (campaignSmtp.pass && campaignSmtp.pass !== '••••••••') {
+      passVal = campaignSmtp.pass;
+      hostVal = campaignSmtp.host || hostVal;
+      portVal = campaignSmtp.port || portVal;
+      userVal = campaignSmtp.user || userVal;
+      fromNameVal = campaignSmtp.fromName || fromNameVal;
+      fromEmailVal = campaignSmtp.fromEmail || fromEmailVal;
+    } else if (globalSmtp.pass) {
+      passVal = globalSmtp.pass;
+      hostVal = globalSmtp.host || hostVal;
+      portVal = globalSmtp.port || portVal;
+      userVal = globalSmtp.user || userVal;
+      fromNameVal = globalSmtp.fromName || fromNameVal;
+      fromEmailVal = globalSmtp.fromEmail || fromEmailVal;
+    }
+
+    if (pass && pass !== '••••••••') {
+      passVal = pass;
+      hostVal = host || hostVal;
+      portVal = port || portVal;
+      userVal = user || userVal;
+      fromNameVal = fromName || fromNameVal;
+      fromEmailVal = fromEmail || fromEmailVal;
+    }
+
+    if (passVal && (passVal.startsWith('enc:') || passVal.startsWith('gcm:'))) {
+      passVal = decrypt(passVal);
+    }
+
+    if (!passVal || passVal === '••••••••') {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing SMTP password. Ensure credentials are set on campaign or global settings.'
+      });
+    }
+
+    if (!hostVal || !userVal) {
+      return res.status(400).json({ success: false, error: 'Missing SMTP host or username.' });
+    }
+
+    if (campaign) {
+      try {
+        const id = req.body.memberId;
+        if (id != null && typeof id !== 'string') {
+          return res.status(400).json({ success: false, error: 'Invalid member.' });
+        }
+        let member = store.recipient(req.user, isAdminUser(req), to, id);
+        if (!member && !id?.startsWith('mp_')) {
+          [member] = await legacyMembers(req, { email: 'eq.' + to, ...(id ? { id: 'eq.' + id } : {}) }, true);
+        }
+        if (!member || member.is_deleted || member.custom?.unsubscribed) {
+          return res.status(400).json({ success: false, error: 'Recipient is unavailable or unsubscribed.' });
+        }
+        if (campaign.audience_filter === 'group' && member.group !== campaign.audience_group) {
+          return res.status(400).json({ success: false, error: 'Recipient is outside the selected group.' });
+        }
+      } catch {
+        return res.status(503).json({ success: false, error: 'Cannot verify recipient group.' });
+      }
+    }
+
+    const eventId = store.reserve(req.user.id, to, subject);
+    if (!eventId) {
+      return res.status(429).json({
+        success: false,
+        code: 'PLAN_LIMIT',
+        error: 'Monthly email limit reached. Review your plan.'
+      });
+    }
+
+    const respond = (status, result) => {
+      store.finish(eventId, result.success === true);
+      return res.status(status).json(result);
+    };
+
+    const baseUrl = resolvePublicBaseUrl(req, trackingBaseUrl);
+    if (isLocalUrl(baseUrl)) {
+      console.warn(`Sending email with local base URL (${baseUrl}). Set TRACKING_BASE_URL in .env to your deployed HTTPS domain so recipients can open unsubscribe/tracking links.`);
+    }
+
+    const trackingPixelUrl = `${baseUrl}/track/open?event=${eventId}`;
+    const trackingPixelTag = `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="" />`;
+
+    let optOutToken;
+    try {
+      optOutToken = createPreferenceToken(to, req.body.memberId, 'unsubscribe');
+    } catch {
+      return respond(503, { success: false, error: 'Preference signing is not configured.' });
+    }
+    const optOut = `${baseUrl}/unsubscribe.html?${new URLSearchParams({
+      email: to,
+      ...(req.body.memberId ? { id: req.body.memberId } : {}),
+      token: optOutToken
+    })}`;
+
+    // Replace both {{unsubscribe_url}} placeholders and any accidentally hardcoded localhost unsubscribe URLs
+    let trackedHtml = html
+      .replace(/\{\{unsubscribe_url\}\}/gi, () => optOut)
+      .replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/unsubscribe\.html(?:\?[^"'\s<>]*)?/gi, () => optOut);
+    if (trackedHtml.includes('</body>')) {
+      trackedHtml = trackedHtml.replace('</body>', `${trackingPixelTag}</body>`);
+    } else {
+      trackedHtml += trackingPixelTag;
+    }
+
+    const mailOptions = {
+      from: `"${fromNameVal || 'MailPilot Studio'}" <${fromEmailVal || userVal}>`,
+      to,
+      subject,
+      html: trackedHtml,
+      headers: {
+        'List-Unsubscribe': `<${optOut}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+      }
+    };
+
+    // 1. Mailercloud REST API key (starts with uFUEB-)
+    if (passVal.startsWith('uFUEB-')) {
+      try {
+        const payload = {
+          from: fromEmailVal || userVal,
+          from_name: fromNameVal || 'MailPilot Studio',
+          sender_email: fromEmailVal || userVal,
+          sender_id: fromEmailVal || userVal,
+          to,
+          email: to,
+          subject,
+          body: trackedHtml,
+          html: trackedHtml
+        };
+        const info = await sendMailercloudREST(passVal, payload);
+        return respond(200, { success: true, messageId: info.message_id || 'Mailercloud-REST-API' });
+      } catch (error) {
+        console.warn(`Mailercloud REST API failed (${error.message}), falling back to SMTP relay...`);
+        try {
+          const transporter = getPooledTransporter({
+            host: 'smtp.mailercloud.com',
+            port: 587,
+            secure: false,
+            user: userVal,
+            pass: passVal
+          });
+          const info = await transporter.sendMail(mailOptions);
+          return respond(200, { success: true, messageId: info.messageId });
+        } catch (smtpError) {
+          console.error('Mailercloud SMTP fallback failed:', smtpError.message);
+          return respond(500, {
+            success: false,
+            error: `Mailercloud dispatch failed: ${smtpError.message}`,
+            code: smtpError.code
+          });
+        }
+      }
+    }
+
+    // 2. Standard pooled SMTP
+    try {
+      await validateSmtpHost(hostVal);
+      const transporter = getPooledTransporter({
+        host: hostVal,
+        port: portVal,
+        user: userVal,
+        pass: passVal
+      });
+      const info = await transporter.sendMail(mailOptions);
+      return respond(200, { success: true, messageId: info.messageId });
+    } catch (error) {
+      console.error(`Error sending email to ${to}:`, error.message);
+      const isValidation = /SMTP host|Missing SMTP/.test(error.message);
+      return respond(isValidation ? 400 : 500, {
+        success: false,
+        error: error.message,
+        code: error.code
+      });
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createSendRouter };
