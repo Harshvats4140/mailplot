@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "cleanUrls": false,
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://mailpilot-studio.onrender.com/api/:path*" },
+    { "source": "/send", "destination": "https://mailpilot-studio.onrender.com/send" },
+    { "source": "/stats", "destination": "https://mailpilot-studio.onrender.com/stats" },
+    { "source": "/clear-stats", "destination": "https://mailpilot-studio.onrender.com/clear-stats" },
+    { "source": "/track/open", "destination": "https://mailpilot-studio.onrender.com/track/open" }
+  ]
+}

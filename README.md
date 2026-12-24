@@ -84,7 +84,14 @@ MailPilot Studio ships **ready for production** with [`render.yaml`](render.yaml
 
 > **Free-tier note:** Render's free filesystem (`/tmp/mailpilot.sqlite`) resets on redeploy/sleep, so saved SQLite settings/SMTP passwords/plans/quotas reset until you re-enter them. For **100% free permanent disk persistence**, deploy the same [`Dockerfile`](Dockerfile) on an **Oracle Cloud Always Free** VPS (with `-v mailpilot-data:/var/data`).
 
-### Option B — Docker / Railway / VPS
+### Option B — Vercel (Frontend) + Render (Backend)
+1. **Backend on Render:** deploy `Harshvats4140/mailplot` with [`render.yaml`](render.yaml) (URL: `https://mailpilot-studio.onrender.com`).
+2. **Frontend on Vercel:** import `Harshvats4140/mailplot` on [vercel.com](https://vercel.com) — Vercel automatically reads [`vercel.json`](vercel.json), serves `public/` from its global CDN, and **proxies `/api/*`, `/send`, `/stats`, `/clear-stats`, and `/track/open` to your Render backend** (zero CORS errors, works with custom domains too!).
+3. *(If your Render URL differs from `https://mailpilot-studio.onrender.com`, update the `destination` URLs in [`vercel.json`](vercel.json).)*
+4. In **Render Environment Variables**, set `TRACKING_BASE_URL=https://mailpilot-studio.onrender.com` and add your Vercel URL to `ALLOWED_ORIGINS`.
+5. In **Supabase → Authentication → URL Configuration**, add your Vercel URL to **Site URL** and **Redirect URLs** (`/login.html` and `/dashboard.html`).
+
+### Option C — Docker / Railway / VPS
 ```bash
 docker build -t mailpilot-studio .
 docker run -d --name mailpilot --restart unless-stopped \
