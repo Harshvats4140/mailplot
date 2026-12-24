@@ -635,9 +635,10 @@ async function saveMember() {
 }
 
 function exportCSV() {
-  if (!STATE.members.length) { showToast('No members to export', 'warn'); return; }
+  const activeMembers = STATE.members.filter(m => !m.is_deleted);
+  if (!activeMembers.length) { showToast('No active members to export', 'warn'); return; }
   const rows = [['name', 'email', 'college', 'phone', 'group', 'custom_key', 'custom_val'],
-    ...STATE.members.map(m => {
+    ...activeMembers.map(m => {
       const keys = m.custom ? Object.keys(m.custom) : [];
       const cKey = keys[0] || '';
       const cVal = m.custom && keys[0] ? m.custom[keys[0]] : '';

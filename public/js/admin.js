@@ -132,10 +132,10 @@
 
         // ── OVERVIEW RENDER ─────────────────────────────────────────
         async function renderOverview() {
-            const members = STATE.members || [];
+            const members = (STATE.members || []).filter(m => !m.is_deleted);
             const groups = STATE.groups || [];
             
-            document.getElementById('kpi-total-members').textContent = members.length;
+            document.getElementById('kpi-total-members').textContent = members.length.toLocaleString();
             document.getElementById('kpi-total-groups').textContent = groups.length;
             
             let campaigns = [];
@@ -764,7 +764,9 @@
                     }
                 }
                 saveMembersCache();
+                document.getElementById('nav-member-count').textContent = STATE.members.filter(m => !m.is_deleted).length;
                 renderAdminMembersTable();
+                renderGroupsGrid();
                 renderOverview();
                 showToast(`${hardMode ? 'Permanently deleted' : 'Moved to Trash:'} ${(data.deleted ?? ids.length).toLocaleString()} member(s)`);
             } catch (err) {
@@ -800,8 +802,8 @@
         });
 
         document.getElementById('btn-export-members-admin').addEventListener('click', () => {
-            const members = STATE.members || [];
-            if (!members.length) { showToast('No members to export', 'warn'); return; }
+            const members = (STATE.members || []).filter(m => !m.is_deleted);
+            if (!members.length) { showToast('No active members to export', 'warn'); return; }
             const rows = [['name', 'email', 'college', 'phone', 'group'], ...members.map(m => [m.name, m.email, m.college || '', m.phone || '', m.group || ''])];
             const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
             const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'members.csv'; a.click();
@@ -818,15 +820,16 @@
                 return;
             }
             grid.innerHTML = groups.map(g => {
-                const count = members.filter(m => m.group === g).length;
+                const count = members.filter(m => !m.is_deleted && m.group === g).length;
+                const trashed = members.filter(m => m.is_deleted && m.group === g).length;
                 const color = avatarColor(g);
                 return `<div class="a-card" style="margin-bottom:0">
               <div class="a-card-head">
                 <h3><span style="width:10px;height:10px;border-radius:50%;background:${color};display:inline-block"></span> ${esc(g)}</h3>
                 ${g !== 'General' && g !== 'Admin' ? `<button class="tbl-btn del" data-action="delete-group" data-group="${esc(g)}" title="Delete group"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
-              <div class="kpi-val" style="font-size:1.6rem">${count}</div>
-              <div class="kpi-lbl">member${count !== 1 ? 's' : ''}</div>
+              <div class="kpi-val" style="font-size:1.6rem">${count.toLocaleString()}</div>
+              <div class="kpi-lbl">active member${count !== 1 ? 's' : ''}${trashed ? ` · ${trashed.toLocaleString()} in trash` : ''}</div>
             </div>`;
             }).join('');
         }
