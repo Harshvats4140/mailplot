@@ -1,6 +1,7 @@
 const express = require('express');
 const { SUPABASE_URL } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
+const { isAdminUser } = require('../middleware/auth');
 const { validateSmtpHost, createVerifyTransporter, detectHttpApiProvider, formatSmtpError } = require('../lib/smtp');
 const { serviceHeaders } = require('../middleware/auth');
 
@@ -89,7 +90,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
         return res.json({
           success: true,
           mode: 'gmail-oauth',
-          message: `Connected via Gmail API (${savedSettings.gmailEmail || 'Gmail'}) over HTTPS port 443.`
+          message: `Connected with Gmail (${savedSettings.gmailEmail || 'Gmail'}).`
         });
       }
 
@@ -113,7 +114,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
     } catch (err) {
       console.error('SMTP test failed:', err.message);
       const isValidation = /SMTP host|Missing SMTP/.test(err.message);
-      res.status(isValidation ? 400 : 500).json({ success: false, error: isValidation ? err.message : formatSmtpError(err) });
+      res.status(isValidation ? 400 : 500).json({ success: false, error: isValidation ? err.message : formatSmtpError(err, isAdminUser(req)) });
     } finally {
       if (transporter) {
         try { transporter.close(); } catch { /* ignore */ }

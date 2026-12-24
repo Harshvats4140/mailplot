@@ -213,9 +213,12 @@ test('smtp: detectHttpApiProvider and formatSmtpError handle HTTPS APIs and Rend
   assert.equal(detectHttpApiProvider('uFUEB-abc'), 'mailercloud');
   assert.equal(detectHttpApiProvider('abcd efgh ijkl mnop'), null);
 
-  const hint = formatSmtpError({ code: 'ETIMEDOUT', message: 'Connection timeout' });
-  assert.ok(hint.includes('Render Free'));
-  assert.ok(hint.includes('443'));
+  const adminHint = formatSmtpError({ code: 'ETIMEDOUT', message: 'Connection timeout' }, true);
+  assert.ok(adminHint.includes('Render Free'));
+  assert.ok(adminHint.includes('Connect Gmail'));
+  const userHint = formatSmtpError({ code: 'ETIMEDOUT', message: 'Connection timeout' }, false);
+  assert.ok(!userHint.includes('Render'));
+  assert.ok(userHint.includes('Connect Gmail'));
   assert.equal(formatSmtpError({ message: 'Invalid login: 535' }), 'Invalid login: 535');
 });
 

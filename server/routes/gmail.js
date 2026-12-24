@@ -1,6 +1,7 @@
 const express = require('express');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
+const { isAdminUser } = require('../middleware/auth');
 const {
   getGoogleCredentials,
   isGmailOAuthConfigured,
@@ -60,7 +61,9 @@ function createGmailRouter(store, requireAuth) {
     if (!isGmailOAuthConfigured()) {
       return res.status(503).json({
         success: false,
-        error: 'Google OAuth is not configured on the server yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).'
+        error: isAdminUser(req)
+          ? 'Google OAuth is not configured on the server yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).'
+          : '1-click Gmail connection is temporarily unavailable. Please contact your administrator.'
       });
     }
     const returnOrigin = resolveReturnOrigin(req, String(req.query.returnOrigin || ''));

@@ -164,11 +164,14 @@ function detectHttpApiProvider(passVal) {
   return null;
 }
 
-function formatSmtpError(err) {
+function formatSmtpError(err, isAdmin = false) {
   const msg = String(err?.message || 'SMTP send failed.');
   const isTimeout = err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKET' || /connection timeout|greeting never received|timed out/i.test(msg);
   if (isTimeout) {
-    return `${msg} — Note: Render Free web services block outbound SMTP ports 25, 465, and 587. Use a free HTTPS API key (Brevo "xkeysib-…", Resend "re_…", SendGrid "SG.…", or Mailercloud) in SMTP Password to send over port 443, or run on a paid/self-hosted server.`;
+    if (isAdmin) {
+      return `${msg} — Note: Render Free web services block outbound SMTP ports 25, 465, and 587. Use Connect Gmail (OAuth) or an HTTPS API key (Brevo "xkeysib-…", Resend "re_…", SendGrid "SG.…", or Mailercloud), or upgrade hosting.`;
+    }
+    return 'Connection timed out while reaching the mail server. Please use Connect Gmail in Settings or contact your administrator.';
   }
   return msg;
 }

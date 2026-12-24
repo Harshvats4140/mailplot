@@ -1101,22 +1101,23 @@
             if (!statusText || !connectBtn || !disconnectBtn) return;
 
             if (s.gmailConnected) {
-                statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.gmailEmail || 'Gmail account')}</strong> — sending directly via Gmail API (HTTPS port 443).`;
+                statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.gmailEmail || 'Gmail account')}</strong> — ready to send directly from your Gmail account.`;
                 connectBtn.innerHTML = '<i class="fa-brands fa-google"></i> Reconnect';
                 connectBtn.classList.remove('btn-primary');
                 connectBtn.classList.add('btn-outline');
                 disconnectBtn.style.display = 'inline-flex';
                 if (note) note.style.display = 'none';
             } else {
-                statusText.textContent = 'Send directly from your Gmail or Google Workspace account via HTTPS (port 443) — no App Password needed, works even on free hosting.';
+                statusText.textContent = 'Send directly from your Gmail or Google Workspace account — no App Password needed.';
                 connectBtn.innerHTML = '<i class="fa-brands fa-google"></i> Connect Gmail';
                 connectBtn.classList.add('btn-primary');
                 connectBtn.classList.remove('btn-outline');
                 disconnectBtn.style.display = 'none';
                 if (note) {
-                    if (s.gmailConfigured === false) {
+                    const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
+                    if (s.gmailConfigured === false && isAdmin) {
                         note.style.display = 'block';
-                        note.innerHTML = '<strong>Server setup needed:</strong> add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Render environment variables to enable 1-click Gmail OAuth.';
+                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Render environment variables to enable 1-click Gmail OAuth.';
                     } else {
                         note.style.display = 'none';
                     }

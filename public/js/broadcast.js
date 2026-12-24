@@ -109,7 +109,7 @@ function applySmtpUiState(configured, s = {}) {
     if (summary) summary.style.display = 'flex';
     if (summaryText) {
       summaryText.textContent = s.gmailConnected
-        ? `Connected via Gmail API · ${s.gmailEmail || s.fromEmail || 'Gmail'} (HTTPS port 443) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`
+        ? `Connected with Gmail · ${s.gmailEmail || s.fromEmail || 'Gmail'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`
         : `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
     }
     if (editBtn) editBtn.style.display = '';
@@ -625,7 +625,12 @@ function startBroadcast() {
     sentMemberIds = []; // reset tracking for new run
     const batchSize = parseInt(document.getElementById('smtp-batch-size')?.value || '50');
     addLog(`Starting broadcast to ${audience.length} members (batches of ${batchSize})...`, 'sys');
-    addLog(`SMTP: ${document.getElementById('smtp-host')?.value}:${document.getElementById('smtp-port')?.value}`, 'info');
+    addLog(
+      window._gmailOAuthConnected
+        ? 'Method: Connected Gmail account'
+        : `SMTP: ${document.getElementById('smtp-host')?.value}:${document.getElementById('smtp-port')?.value}`,
+      'info'
+    );
     addLog(`From: ${document.getElementById('smtp-from-name')?.value} <${document.getElementById('smtp-from-email')?.value}>`, 'info');
   }
 

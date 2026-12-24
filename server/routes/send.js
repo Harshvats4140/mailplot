@@ -268,7 +268,20 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         return respond(200, { success: true, messageId: info.id, transport: 'gmail-api' });
       } catch (error) {
         console.error('Gmail API send failed:', error.message);
-        return respond(500, { success: false, error: error.message });
+        const admin = isAdminUser(req);
+        let publicMsg = error.message;
+        if (!admin) {
+          if (/has not been used|is disabled|PERMISSION_DENIED/i.test(error.message)) {
+            publicMsg = 'Gmail sending is temporarily unavailable. Please contact your administrator.';
+          } else if (/expired|revoked|invalid_grant/i.test(error.message)) {
+            publicMsg = 'Your Gmail connection expired. Please open Settings and reconnect Gmail.';
+          } else if (/quota|rate limit|limit exceeded/i.test(error.message)) {
+            publicMsg = 'Your Gmail daily sending limit was reached. Please try again later.';
+          } else {
+            publicMsg = 'Could not send via Gmail right now. Please try again shortly.';
+          }
+        }
+        return respond(500, { success: false, error: publicMsg });
       }
     }
 
@@ -355,7 +368,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           console.error('Mailercloud SMTP fallback failed:', smtpError.message);
           return respond(500, {
             success: false,
-            error: `Mailercloud dispatch failed: ${formatSmtpError(smtpError)}`,
+            error: `Mailercloud dispatch failed: ${formatSmtpError(smtpError, isAdminUser(req))}`,
             code: smtpError.code
           });
         }
@@ -378,7 +391,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       const isValidation = /SMTP host|Missing SMTP/.test(error.message);
       return respond(isValidation ? 400 : 500, {
         success: false,
-        error: isValidation ? error.message : formatSmtpError(error),
+        error: isValidation ? error.message : formatSmtpError(error, isAdminUser(req)),
         code: error.code
       });
     }
