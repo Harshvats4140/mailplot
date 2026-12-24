@@ -76,11 +76,13 @@ Open **`http://localhost:3000`** → sign in → check **`/guide.html`** for the
 
 MailPilot Studio ships **ready for production** with [`render.yaml`](render.yaml), [`Dockerfile`](Dockerfile), and `trust proxy` enabled.
 
-### Option A — Render (Recommended)
+### Option A — Render (Free Tier — $0/month)
 1. Go to [render.com](https://render.com) → **New + → Blueprint** → connect `Harshvats4140/mailplot`.
-2. Render automatically provisions the Node service, `/api/health` check, a **1 GB persistent disk** at `/var/data` (`MAILPILOT_DB=/var/data/mailpilot.sqlite`), and random `ENCRYPTION_KEY` & `PREFERENCE_SECRET`.
+2. [`render.yaml`](render.yaml) uses **`plan: free`** (no paid disk, no credit card needed) with `/api/health`, `CAMPAIGN_STORAGE=supabase` (so campaigns persist permanently in Supabase's free tier!), and auto-generated `ENCRYPTION_KEY` & `PREFERENCE_SECRET`.
 3. Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAILS`, and set **`TRACKING_BASE_URL`** to your live `https://...` URL.
 4. Add your live URL in **Supabase → Authentication → URL Configuration** (`Site URL` + Redirect URLs for `/login.html` and `/dashboard.html`).
+
+> **Free-tier note:** Render's free filesystem (`/tmp/mailpilot.sqlite`) resets on redeploy/sleep, so saved SQLite settings/SMTP passwords/plans/quotas reset until you re-enter them. For **100% free permanent disk persistence**, deploy the same [`Dockerfile`](Dockerfile) on an **Oracle Cloud Always Free** VPS (with `-v mailpilot-data:/var/data`).
 
 ### Option B — Docker / Railway / VPS
 ```bash

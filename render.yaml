@@ -2,21 +2,18 @@ services:
   - type: web
     name: mailpilot-studio
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: mailpilot-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
       - key: MAILPILOT_DB
-        value: /var/data/mailpilot.sqlite
+        value: /tmp/mailpilot.sqlite
+      # Use "supabase" if you want campaigns to persist permanently on free ephemeral hosts
       - key: CAMPAIGN_STORAGE
-        value: sqlite
+        value: supabase
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
