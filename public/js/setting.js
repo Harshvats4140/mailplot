@@ -6,7 +6,7 @@
         const DEFAULTS = {
             darkMode: false, compactTables: false, liveDot: true,
             dateFormat: 'long', timezone: 'auto',
-            orgName: 'Your Organization', orgUrl: 'https://yoursite.com',
+            orgName: 'Ascent Circle', orgUrl: 'https://ascentcircle.in',
             fromName: 'Ascent Circle', fromEmail: 'ascentcircle.official@gmail.com', replyTo: 'ascentcircle.official@gmail.com',
             signature: 'With excitement, The Team', footerNote: "You're receiving this because you're part of our community. {{Email}}",
             sigEnabled: true, sigLayout: 'accent', sigColor: '#1f6feb',

@@ -11,7 +11,7 @@ services:
         value: production
       - key: MAILPILOT_DB
         value: /tmp/mailpilot.sqlite
-      # Use "supabase" if you want campaigns to persist permanently on free ephemeral hosts
+      # Keep campaigns permanently saved in Supabase on Render's free ephemeral host
       - key: CAMPAIGN_STORAGE
         value: supabase
       - key: SUPABASE_URL
@@ -21,11 +21,11 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: ADMIN_EMAILS
-        sync: false
+        value: ascentcircle.official@gmail.com
       - key: TRACKING_BASE_URL
-        sync: false
+        value: https://mailpilot-studio.onrender.com
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://www.mailpilot.cv,https://mailpilot.cv,https://mailplot-navy.vercel.app
       - key: ENCRYPTION_KEY
         generateValue: true
       - key: PREFERENCE_SECRET

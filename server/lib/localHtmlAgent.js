@@ -71,7 +71,7 @@ function extractColorFromPrompt(prompt, fallback) {
 
 function extractUrlFromPrompt(prompt, fallback) {
   const m = prompt.match(/https?:\/\/[^\s"'<>)]+/i);
-  return m ? m[0] : safeHref(fallback, 'https://example.com');
+  return m ? m[0] : safeHref(fallback, 'https://www.mailpilot.cv');
 }
 
 function extractDetail(prompt, labelRegex) {
@@ -219,7 +219,7 @@ function generateLocalEmailHtml({
   signatureHtml = '',
   includeUnsubscribe = true,
   orgName = 'Your Organization',
-  orgUrl = 'https://example.com',
+  orgUrl = 'https://www.mailpilot.cv',
   accentColor = '#ffd641'
 }) {
   const isThemeOrStyleEdit = /\b(?:dark|black|light|white|color|accent|unsubscribe|signature|swap|change|update|make it|switch)\b/i.test(prompt);

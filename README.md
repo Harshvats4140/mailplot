@@ -5,6 +5,8 @@
 <br />
 
 <p>
+  <a href="https://www.mailpilot.cv"><img src="https://img.shields.io/badge/Live%20App-www.mailpilot.cv-ffd641?style=for-the-badge&labelColor=181b19" alt="Live App" /></a>
+  <a href="https://mailpilot-studio.onrender.com/api/health"><img src="https://img.shields.io/badge/API-Render%20Live-55d7a2?style=for-the-badge&labelColor=181b19" alt="API Health" /></a>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D%2022.5-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 22.5+" />
   <img src="https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/Auth-Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase Auth" />
@@ -13,6 +15,7 @@
 </p>
 
 <h3>
+  <a href="https://www.mailpilot.cv">Live App</a> •
   <a href="#-quick-start">Quick Start</a> •
   <a href="#-features">Features</a> •
   <a href="#-how-it-works">How It Works</a> •
@@ -78,18 +81,16 @@ MailPilot Studio ships **ready for production** with [`render.yaml`](render.yaml
 
 ### Option A — Render (Free Tier — $0/month)
 1. Go to [render.com](https://render.com) → **New + → Blueprint** → connect `Harshvats4140/mailplot`.
-2. [`render.yaml`](render.yaml) uses **`plan: free`** (no paid disk, no credit card needed) with `/api/health`, `CAMPAIGN_STORAGE=supabase` (so campaigns persist permanently in Supabase's free tier!), and auto-generated `ENCRYPTION_KEY` & `PREFERENCE_SECRET`.
-3. Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAILS`, and set **`TRACKING_BASE_URL`** to your live `https://...` URL.
-4. Add your live URL in **Supabase → Authentication → URL Configuration** (`Site URL` + Redirect URLs for `/login.html` and `/dashboard.html`).
+2. [`render.yaml`](render.yaml) uses **`plan: free`** with `/api/health`, `CAMPAIGN_STORAGE=supabase`, `TRACKING_BASE_URL=https://mailpilot-studio.onrender.com`, `ALLOWED_ORIGINS=https://www.mailpilot.cv,https://mailpilot.cv,https://mailplot-navy.vercel.app`, `ADMIN_EMAILS=ascentcircle.official@gmail.com`, and auto-generated `ENCRYPTION_KEY` & `PREFERENCE_SECRET`.
+3. Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+4. Add `https://www.mailpilot.cv` in **Supabase → Authentication → URL Configuration** (`Site URL` + Redirect URLs for `/login.html` and `/dashboard.html`).
 
 > **Free-tier note:** Render's free filesystem (`/tmp/mailpilot.sqlite`) resets on redeploy/sleep, so saved SQLite settings/SMTP passwords/plans/quotas reset until you re-enter them. For **100% free permanent disk persistence**, deploy the same [`Dockerfile`](Dockerfile) on an **Oracle Cloud Always Free** VPS (with `-v mailpilot-data:/var/data`).
 
-### Option B — Vercel (Frontend) + Render (Backend)
-1. **Backend on Render:** deploy `Harshvats4140/mailplot` with [`render.yaml`](render.yaml) (URL: `https://mailpilot-studio.onrender.com`).
-2. **Frontend on Vercel:** import `Harshvats4140/mailplot` on [vercel.com](https://vercel.com) — Vercel automatically reads [`vercel.json`](vercel.json), serves `public/` from its global CDN, and **proxies `/api/*`, `/send`, `/stats`, `/clear-stats`, and `/track/open` to your Render backend** (zero CORS errors, works with custom domains too!).
-3. *(If your Render URL differs from `https://mailpilot-studio.onrender.com`, update the `destination` URLs in [`vercel.json`](vercel.json).)*
-4. In **Render Environment Variables**, set `TRACKING_BASE_URL=https://mailpilot-studio.onrender.com` and add your Vercel URL to `ALLOWED_ORIGINS`.
-5. In **Supabase → Authentication → URL Configuration**, add your Vercel URL to **Site URL** and **Redirect URLs** (`/login.html` and `/dashboard.html`).
+### Option B — Live Production Architecture (Vercel Frontend + Render Backend)
+- **Live Frontend (Vercel):** [https://www.mailpilot.cv](https://www.mailpilot.cv) (alias: [mailplot-navy.vercel.app](https://mailplot-navy.vercel.app))
+- **Live Backend API (Render):** [https://mailpilot-studio.onrender.com](https://mailpilot-studio.onrender.com) ([health check](https://mailpilot-studio.onrender.com/api/health))
+- **Proxy:** [`vercel.json`](vercel.json) serves `public/` from Vercel's CDN and proxies `/api/*`, `/send`, `/stats`, `/clear-stats`, and `/track/open` directly to Render.
 
 ### Option C — Docker / Railway / VPS
 ```bash
@@ -101,7 +102,7 @@ docker run -d --name mailpilot --restart unless-stopped \
   mailpilot-studio
 ```
 
-> **Deploy check:** After going live, open `https://your-domain.com/api/health` (`{"status":"ok","db":"ok"}`) and send a test email to yourself to confirm the unsubscribe link points to your live HTTPS domain.
+> **Live check:** [https://www.mailpilot.cv/api/health](https://www.mailpilot.cv/api/health) and [https://mailpilot-studio.onrender.com/api/health](https://mailpilot-studio.onrender.com/api/health) return `{"status":"ok","db":"ok"}`. Unsubscribe links in sent emails point straight to `https://mailpilot-studio.onrender.com/unsubscribe.html?...`.
 
 ---
 
