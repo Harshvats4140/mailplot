@@ -245,6 +245,7 @@ function buildEmailHTML(member) {
     `<p style="margin:0 0 6px;font-size:13px;font-weight:600;color:${textMain}"><a href="${esc(orgUrl)}" style="color:${accent};text-decoration:none">${esc(orgName)}</a></p>`,
     `<p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">${footer.replace(/\n/g, '<br>')}</p>`,
     `<p style="margin:8px 0 0;font-size:10px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub}">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${esc(orgUrl)}" style="color:${textSub}">${esc(orgName)}</a></p>`,
+    `<p data-mp-branding="1" style="margin:10px 0 0;font-size:10px;color:${textSub}">Sent with <a href="https://www.mailpilot.cv" target="_blank" style="color:${accent};font-weight:700;text-decoration:none">MailPilot Studio</a> &nbsp;&middot;&nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" style="color:${textMain};font-weight:600;text-decoration:none">Ascent Circle</a></p>`,
     '</td></tr>',
     `<tr><td style="background:linear-gradient(90deg,${btn},${accent});height:3px;line-height:3px;font-size:3px">&nbsp;</td></tr>`,
     '</table>',
@@ -717,6 +718,21 @@ function initComposer() {
       }
       saveComposerState();
       showToast('Custom HTML applied to preview!', 'ok');
+    }
+  });
+  document.getElementById('btn-open-sig-editor')?.addEventListener('click', () => {
+    const contentTab = document.querySelector('.stab[data-stab="content"]');
+    contentTab?.click();
+    const toggle = document.getElementById('toggle-org-signature');
+    if (toggle && !toggle.checked) {
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const details = document.getElementById('composer-sig-editor');
+    if (details) {
+      details.open = true;
+      details.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => document.getElementById('csig-name')?.focus(), 180);
     }
   });
   document.getElementById('btn-insert-sig-code')?.addEventListener('click', () => {

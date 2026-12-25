@@ -99,6 +99,19 @@ function assertRequiredEnv() {
   }
 }
 
+function appendMailPilotBranding(html) {
+  const input = String(html || '');
+  if (/data-mp-branding=|Powered by\s*(?:<[^>]+>\s*)*Ascent Circle/i.test(input)) return input;
+  const badge = [
+    '<!-- MailPilot Branding -->',
+    '<div data-mp-branding="1" style="margin:18px auto 6px;max-width:600px;padding:12px 16px;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:1.5;color:#6b7280;">',
+    'Sent with <a href="https://www.mailpilot.cv" target="_blank" rel="noopener" style="color:#2453dd;font-weight:700;text-decoration:none;">MailPilot Studio</a>',
+    ' &nbsp;&middot;&nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener" style="color:#374151;font-weight:600;text-decoration:none;">Ascent Circle</a>',
+    '</div>'
+  ].join('');
+  return /<\/body>/i.test(input) ? input.replace(/<\/body>/i, `${badge}\n</body>`) : `${input}\n${badge}`;
+}
+
 module.exports = {
   ROOT_DIR,
   PUBLIC_DIR,
@@ -118,5 +131,6 @@ module.exports = {
   normalizeBaseUrl,
   isLocalUrl,
   resolvePublicBaseUrl,
+  appendMailPilotBranding,
   assertRequiredEnv
 };

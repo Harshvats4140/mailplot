@@ -1,5 +1,5 @@
 const express = require('express');
-const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
+const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl, appendMailPilotBranding } = require('../lib/config');
 const { encrypt, decrypt, createPreferenceToken, signClickUrl, verifyClickUrl } = require('../lib/crypto');
 const { sendGmailApi } = require('../lib/gmailApi');
 const { sendOutlookApi } = require('../lib/outlookApi');
@@ -284,6 +284,9 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         trackedHtml += unsubFooter;
       }
     }
+
+    // Always include subtle MailPilot Studio · Powered by Ascent Circle footer branding
+    trackedHtml = appendMailPilotBranding(trackedHtml);
 
     if (trackedHtml.includes('</body>')) {
       trackedHtml = trackedHtml.replace('</body>', `${trackingPixelTag}</body>`);

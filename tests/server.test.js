@@ -522,3 +522,14 @@ test('preferences: unsubscribe is strictly scoped to ONE sender and never affect
     store.close();
   }
 });
+
+test('config: appendMailPilotBranding appends footer once and never duplicates', () => {
+  const { appendMailPilotBranding } = require('../server/lib/config');
+  const once = appendMailPilotBranding('<html><body><p>Hello</p></body></html>');
+  assert.ok(once.includes('MailPilot Studio'));
+  assert.ok(once.includes('Powered by'));
+  assert.ok(once.includes('Ascent Circle'));
+  assert.ok(once.indexOf('MailPilot Studio') < once.indexOf('</body>'));
+  const twice = appendMailPilotBranding(once);
+  assert.equal(twice, once);
+});
