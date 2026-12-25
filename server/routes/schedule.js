@@ -1,6 +1,6 @@
 const express = require('express');
 const crypto = require('node:crypto');
-const { currentRecipient, divideAudience, enqueueFlows } = require('../lib/automation');
+const { currentRecipient, divideAudience, enqueueFlows, enqueueSupabaseFlows } = require('../lib/automation');
 const { encrypt, decrypt, createPreferenceToken, signClickUrl } = require('../lib/crypto');
 const { resolvePublicBaseUrl, appendMailPilotBranding } = require('../lib/config');
 const { sendGmailApi } = require('../lib/gmailApi');
@@ -169,6 +169,7 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
     try {
       const now = Date.now();
       enqueueFlows(store,now);
+      await enqueueSupabaseFlows(store,now);
       const all = store.items(null, 'schedule');
       for (const item of all) {
         if (item.status === 'scheduled' && item.sendAt && Date.parse(item.sendAt) <= now) {

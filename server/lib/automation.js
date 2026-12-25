@@ -55,7 +55,7 @@ function enqueueFlows(store,now=Date.now()) {
       if (!recipients.length) continue;
       const jobId = 'sch_'+randomUUID();
       store.write(owner,'schedule',{
-        owner,id:jobId,flow:id,campaign:id,group:flow.group,baseUrl:flow.baseUrl,
+        owner,sender:flow.sender || '',id:jobId,flow:id,campaign:id,group:flow.group,baseUrl:flow.baseUrl,
         subject:step.subject,html:step.html,recipients,status:'scheduled',
         sendAt:new Date(now).toISOString(),createdAt:new Date(now).toISOString()
       },jobId);
@@ -64,4 +64,45 @@ function enqueueFlows(store,now=Date.now()) {
   }
 }
 
-module.exports = {currentRecipient, divideAudience, enqueueFlows};
+async function enqueueSupabaseFlows(store, now = Date.now()) {
+  for (const flow of store.items(null, 'flow')) {
+    if (!flow.active || !flow.sender) continue;
+    let members = [];
+    try {
+      members = await legacyMembers({ user: { id: flow.owner, email: flow.sender } }, {}, false);
+    } catch { continue; }
+    const { owner, id } = flow;
+    const sent = new Set(flow.enrolled || []);
+    const before = sent.size;
+    for (const [index, step] of flow.steps.entries()) {
+      const base = new Date(now - step.day * DAY).toISOString().slice(0, 10);
+      const birthday = flow.trigger === 'birthday';
+      const recipients = [];
+      for (const member of members) {
+        if (member.is_deleted || member.custom?.user_hidden || member.custom?.unsubscribed) continue;
+        if (flow.group && member.group !== flow.group) continue;
+        const added = member.custom?.consent_at || member.created_at || '';
+        if (birthday) {
+          if (String(member.custom?.birthday || '').slice(-5) !== base.slice(5) ||
+              base < flow.created.slice(0, 10) || (added && base < added.slice(0, 10))) continue;
+        } else {
+          if (!added || added < flow.created || Date.parse(added) + step.day * DAY > now) continue;
+        }
+        const key = [member.id, index, birthday ? base.slice(0, 4) : 'once'].join('.');
+        if (sent.has(key)) continue;
+        recipients.push({ id: member.id, email: member.email, flowKey: key });
+        sent.add(key);
+      }
+      if (!recipients.length) continue;
+      const jobId = 'sch_' + randomUUID();
+      store.write(owner, 'schedule', {
+        owner, sender: flow.sender, id: jobId, flow: id, campaign: id, group: flow.group, baseUrl: flow.baseUrl,
+        subject: step.subject, html: step.html, recipients, status: 'scheduled',
+        sendAt: new Date(now).toISOString(), createdAt: new Date(now).toISOString()
+      }, jobId);
+    }
+    if (sent.size !== before) store.write(owner, 'flow', { ...flow, enrolled: [...sent] }, id);
+  }
+}
+
+module.exports = {currentRecipient, divideAudience, enqueueFlows, enqueueSupabaseFlows};

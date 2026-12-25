@@ -111,7 +111,7 @@ function createStudioRouter(store, auth, limiter) {
         const settings = store.read(owner,'settings') || {};
         requireValue(settings.gmailRefreshToken || settings.outlookRefreshToken || settings.zohoRefreshToken,
           'Connect Gmail, Outlook or Zoho before activating a sequence.');
-        data = {...data,trigger,owner,steps:sequence,active:true,created:now,baseUrl:resolvePublicBaseUrl(req)};
+        data = {...data,trigger,owner,sender:user.email,steps:sequence,active:true,created:now,baseUrl:resolvePublicBaseUrl(req)};
         break;
       }
     }

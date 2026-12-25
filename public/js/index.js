@@ -166,7 +166,7 @@ function buildEmailHTML(member) {
   const sig = mergeTags(v('input-signature'), member);
   const footer = mergeTags(v('input-footer-text'), member);
   const orgName = mergeTags(v('input-org-name'), member) || 'MailPilot Studio';
-  const orgUrl = mergeTags(v('input-org-url'), member) || '#';
+  const orgUrl = mergeTags(v('input-org-url'), member) || 'https://www.mailpilot.cv';
 
   const showEvent = STATE.showEventDetails;
   const eDate = v('input-event-date');
