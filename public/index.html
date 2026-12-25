@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="assets/mark.svg">
   <title>MailPilot Studio</title>
-  <script>location.replace('login.html' + location.search + location.hash)</script>
-  <noscript><meta http-equiv="refresh" content="0; url=login.html"></noscript>
+  <script>
+    // Forward Supabase OAuth / password recovery callbacks straight to login.html
+    if (location.hash.includes('access_token=') || location.hash.includes('type=recovery') || location.search.includes('type=recovery')) {
+      location.replace('login.html' + location.search + location.hash);
+    } else {
+      location.replace('landing.html');
+    }
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url=landing.html"></noscript>
 </head>
-<body><a href="login.html">Open MailPilot</a></body>
+<body><a href="landing.html">Open MailPilot Studio</a></body>
 </html>

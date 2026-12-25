@@ -608,6 +608,58 @@ function initComposer() {
       }
     });
   }
+
+  // Save current Composer design as a reusable personal template
+  document.getElementById('btn-save-custom-template')?.addEventListener('click', async () => {
+    saveComposerState();
+    const subject = (document.getElementById('input-subject')?.value || '').trim();
+    const defaultName = subject || 'My Custom Template';
+    const name = prompt('Template name:', defaultName);
+    if (!name || !name.trim()) return;
+    const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(null) : (document.getElementById('code-textarea')?.value || '');
+    if (!html) { showToast('Write or generate an email first.', 'warn'); return; }
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/api/templates`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: name.trim(), subject, html, category: 'Custom' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Could not save template.', 'err'); return; }
+      showToast(`Saved "${name.trim()}" to My Templates!`);
+    } catch {
+      showToast('Network error saving template.', 'err');
+    }
+  });
+
+  // 1-Click Send Test Email to Myself from Composer
+  document.getElementById('btn-composer-test-send')?.addEventListener('click', async () => {
+    const defaultTo = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
+    const to = prompt('Send a test email to:', defaultTo);
+    if (!to || !to.trim()) return;
+    if (!isValidEmail(to.trim())) { showToast('Enter a valid email address.', 'warn'); return; }
+    const subject = '[TEST] ' + ((document.getElementById('input-subject')?.value || '').trim() || 'MailPilot Test Email');
+    const sampleMember = { name: (typeof getCurrentUserName === 'function' && getCurrentUserName()) || 'Friend', email: to.trim(), college: 'Your Org', phone: '', group: 'Test' };
+    const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(sampleMember) : (document.getElementById('code-textarea')?.value || '<p>Test email from MailPilot Studio</p>');
+    const btn = document.getElementById('btn-composer-test-send');
+    if (btn) btn.disabled = true;
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/send`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ to: to.trim(), subject, html, memberId: 'test', table: 'users' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Test email failed. Connect Gmail or SMTP in Settings.', 'err'); return; }
+      showToast(`Test email sent to ${to.trim()}!`);
+    } catch {
+      showToast('Network error sending test email.', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initComposer);

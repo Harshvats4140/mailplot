@@ -11,7 +11,32 @@ process.env.ENCRYPTION_KEY = 'test-encryption-key-for-gcm';
 process.env.PREFERENCE_SECRET = 'test-preference-secret-hmac';
 
 const { openStore } = require('../server/store');
-const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken } = require('../server/lib/crypto');
+const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken, signClickUrl, verifyClickUrl } = require('../server/lib/crypto');
+const { buildZohoAuthUrl } = require('../server/lib/zohoApi');
+
+test('crypto: click URL HMAC signs, verifies, rejects tampering and unsafe schemes', () => {
+  const sig = signClickUrl('evt-1', 'https://ascentcircle.in/event');
+  assert.equal(verifyClickUrl('evt-1', 'https://ascentcircle.in/event', sig), true);
+  assert.equal(verifyClickUrl('evt-1', 'https://evil.example/phish', sig), false);
+  assert.equal(verifyClickUrl('evt-1', 'javascript:alert(1)', sig), false);
+  assert.equal(verifyClickUrl('evt-2', 'https://ascentcircle.in/event', sig), false);
+});
+
+test('zohoApi: buildZohoAuthUrl includes offline access and mail scopes', () => {
+  const prev = process.env.ZOHO_CLIENT_ID;
+  const prevReg = process.env.ZOHO_REGION;
+  try {
+    process.env.ZOHO_CLIENT_ID = 'zoho-cid-1';
+    process.env.ZOHO_REGION = 'in';
+    const url = buildZohoAuthUrl('https://mailpilot-studio.onrender.com/api/zoho/callback', 'st-1');
+    assert.ok(url.startsWith('https://accounts.zoho.in/oauth/v2/auth?'));
+    assert.ok(url.includes('ZohoMail.messages.CREATE'));
+    assert.ok(url.includes('access_type=offline'));
+  } finally {
+    if (prev === undefined) delete process.env.ZOHO_CLIENT_ID; else process.env.ZOHO_CLIENT_ID = prev;
+    if (prevReg === undefined) delete process.env.ZOHO_REGION; else process.env.ZOHO_REGION = prevReg;
+  }
+});
 const { isPrivateAddress, validateSmtpHost, detectHttpApiProvider, formatSmtpError } = require('../server/lib/smtp');
 const { createOAuthState, verifyOAuthState, buildRawMimeMessage } = require('../server/lib/gmailApi');
 const { buildOutlookAuthUrl, buildOutlookMailPayload } = require('../server/lib/outlookApi');

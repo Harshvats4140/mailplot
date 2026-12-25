@@ -3,6 +3,7 @@
    ══════════════════════════════════════════════════════════ */
 
 let allDeliveryLogs = [];
+let summaryStats = {};
 let currentFilter = 'all';
 
 // ── FETCH STATS FROM SERVER ────────────────────────────────
@@ -20,8 +21,8 @@ async function fetchStats() {
 
     const data = await response.json();
     if (data.success) {
-      // Filter to only sent/failed events — ignore any opens/clicks stored server-side
-      allDeliveryLogs = (data.logs || []).filter(l => l.type === 'sent' || l.type === 'failed');
+      summaryStats = data.summary || {};
+      allDeliveryLogs = (data.logs || []).filter(l => l.type === 'sent' || l.type === 'failed' || l.type === 'click');
       updateStatsCards();
       renderDeliveryFeed();
     } else {
@@ -50,6 +51,10 @@ function updateStatsCards() {
   if (el('stat-failed'))       el('stat-failed').textContent       = failed;
   if (el('stat-total'))        el('stat-total').textContent        = total;
   if (el('stat-success-rate')) el('stat-success-rate').textContent = rate !== null ? rate + '%' : '—';
+  if (el('stat-opens'))        el('stat-opens').textContent        = summaryStats.uniqueOpens ?? 0;
+  if (el('stat-open-rate'))    el('stat-open-rate').textContent    = sent > 0 ? `${summaryStats.openRate ?? 0}%` : '—';
+  if (el('stat-clicks'))       el('stat-clicks').textContent       = summaryStats.totalClicks ?? allDeliveryLogs.filter(l => l.type === 'click').length;
+  if (el('stat-click-rate'))   el('stat-click-rate').textContent   = sent > 0 ? `${summaryStats.clickRate ?? 0}%` : '—';
 
   // Progress bars
   const sentPct   = total > 0 ? Math.round((sent / total) * 100) : 0;
@@ -90,7 +95,12 @@ function renderDeliveryFeed() {
   tbody.innerHTML = filtered.map(log => {
     const badge = log.type === 'sent'
       ? '<span class="badge badge-green"><i class="fa-solid fa-paper-plane"></i> Sent</span>'
-      : '<span class="badge badge-red"><i class="fa-solid fa-circle-xmark"></i> Failed</span>';
+      : log.type === 'click'
+        ? '<span class="badge badge-blue"><i class="fa-solid fa-arrow-pointer"></i> Clicked</span>'
+        : '<span class="badge badge-red"><i class="fa-solid fa-circle-xmark"></i> Failed</span>';
+    const detail = log.type === 'click' && log.url
+      ? `${esc(log.subject || 'Link')} · <span style="color:var(--accent)">${esc(log.url.slice(0, 60))}</span>`
+      : esc(log.subject || '—');
 
     const dateStr = log.timestamp ? new Date(log.timestamp).toLocaleString() : '—';
 
@@ -98,7 +108,7 @@ function renderDeliveryFeed() {
       <tr>
         <td style="font-weight:600;color:var(--text)">${esc(log.email || '—')}</td>
         <td>${badge}</td>
-        <td style="color:var(--text2);font-size:0.82rem">${esc(log.subject || '—')}</td>
+        <td style="color:var(--text2);font-size:0.82rem">${detail}</td>
         <td style="color:var(--text2);font-size:0.8rem">${dateStr}</td>
       </tr>`;
   }).join('');

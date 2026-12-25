@@ -8,19 +8,18 @@
       id: 'smtp',
       num: 1,
       short: 'Connect email',
-      title: 'Step 1: Connect Gmail or Outlook',
-      desc: 'Click Connect Gmail or Connect Outlook once — no App Password needed! MailPilot keeps your account connected securely.',
+      title: 'Connect Gmail or Outlook',
+      desc: 'Choose the account you’ll use to send your campaigns.',
       page: 'setting.html',
       cta: 'Connect email',
-      helpUrl: 'setting.html#smtp',
-      helpLabel: '1-Click Connect'
+      destination: 'setting.html#smtp'
     },
     {
       id: 'members',
       num: 2,
       short: 'Add members',
-      title: 'Step 2: Add your first contact',
-      desc: 'Add one email address manually (even your own for testing) or upload a CSV / Excel sheet.',
+      title: 'Add your first contact',
+      desc: 'Add a contact manually or import a CSV or Excel file.',
       page: 'members.html',
       cta: 'Add members'
     },
@@ -28,8 +27,8 @@
       id: 'email',
       num: 3,
       short: 'Create email',
-      title: 'Step 3: Design your email',
-      desc: 'Write a subject and message in Composer, pick a template, or let the built-in AI HTML Agent build it for you.',
+      title: 'Design your email',
+      desc: 'Start with a template, write your own HTML, or draft with AI.',
       page: 'composer.html',
       cta: 'Create email'
     },
@@ -37,8 +36,8 @@
       id: 'send',
       num: 4,
       short: 'Send broadcast',
-      title: 'Step 4: Send your first email',
-      desc: 'Choose your audience and hit Start Broadcasting to send your personalized campaign and finish setup.',
+      title: 'Send your first email',
+      desc: 'Review your audience and sending account, then start your broadcast.',
       page: 'broadcast.html',
       cta: 'Send broadcast'
     }
@@ -95,7 +94,7 @@
       try {
         const s = JSON.parse(localStorage.getItem('mf_settings') || '{}');
         const m = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
-        if (s.gmailConnected || s.outlookConnected || (s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
+        if (s.gmailConnected || s.outlookConnected || s.zohoConnected || (s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
           doneMap.smtp = true;
           changed = true;
         }
@@ -168,7 +167,7 @@
         ${autoNavigate ? '<div class="mp-setup-advance-bar"><span></span></div>' : ''}
         <div class="mp-setup-advance-actions">
           <button type="button" class="btn btn-outline btn-sm" id="mp-adv-stay">Stay here</button>
-          <a href="${nextStep.page}" class="btn btn-primary btn-sm" id="mp-adv-go">Open Step ${nextStep.num} →</a>
+          <a href="${nextStep.destination || nextStep.page}" class="btn btn-primary btn-sm" id="mp-adv-go">Open Step ${nextStep.num} →</a>
         </div>
       `;
       document.body.appendChild(wrap);
@@ -187,7 +186,7 @@
           });
         }
         advanceTimer = setTimeout(() => {
-          location.href = nextStep.page;
+          location.href = nextStep.destination || nextStep.page;
         }, 3200);
       }
     } else {
@@ -227,7 +226,7 @@
       const cls = doneMap[s.id] ? 'done' : (s.id === nextStep.id ? 'current' : '');
       const icon = doneMap[s.id] ? '✓' : s.num;
       return `
-        <a class="mp-setup-pill ${cls}" href="${s.page}">
+        <a class="mp-setup-pill ${cls}" href="${s.destination || s.page}">
           <span class="mp-setup-pill-num">${icon}</span>
           <span class="mp-setup-pill-label">${s.short}</span>
         </a>
@@ -237,8 +236,8 @@
     card.innerHTML = `
       <div class="mp-setup-card-top">
         <div class="mp-setup-eyebrow">
-          <span class="mp-setup-badge">Step ${nextStep.num} of ${total}</span>
-          <span>Quick Setup · ${completedCount}/${total} done</span>
+          <span>Quick setup</span>
+          <span class="mp-setup-badge">${completedCount} of ${total} complete</span>
         </div>
         <div class="mp-setup-card-controls">
           <a href="guide.html" class="mp-setup-link">Full guide</a>
@@ -252,8 +251,7 @@
           <p>${nextStep.desc}</p>
         </div>
         <div class="mp-setup-card-cta">
-          ${nextStep.helpUrl ? `<a href="${nextStep.helpUrl}" class="btn btn-outline btn-sm">${nextStep.helpLabel}</a>` : ''}
-          <a href="${nextStep.page}" class="btn btn-primary">${nextStep.cta} →</a>
+          <a href="${nextStep.destination || nextStep.page}" class="btn btn-primary">${nextStep.cta} →</a>
         </div>
       </div>
     `;
@@ -299,21 +297,25 @@
         </div>
       </div>
       <div class="mp-setup-bar-actions">
-        ${step.helpUrl ? `<a href="${step.helpUrl}" class="btn btn-outline btn-sm">${step.helpLabel}</a>` : ''}
-        ${nextStep ? `<button type="button" class="btn btn-primary btn-sm" id="mp-bar-next">${nextStep.num < step.num ? `← Step ${nextStep.num}: ${nextStep.short}` : `Next: ${nextStep.short} →`}</button>` : ''}
+        ${step.destination ? `<a href="${step.destination}" class="btn btn-outline btn-sm" id="mp-connect">Email settings</a>` : ''}
+        ${nextStep ? `<button type="button" class="btn btn-primary btn-sm" id="mp-bar-next">${nextStep.num < step.num ? `← ${nextStep.short}` : `${nextStep.short} →`}</button>` : ''}
         <button type="button" class="mp-setup-bar-close" id="mp-bar-dismiss" title="Hide setup bar" aria-label="Hide setup bar">✕</button>
       </div>
     `;
 
     topbar.insertAdjacentElement('afterend', bar);
 
+    bar.querySelector('#mp-connect')?.addEventListener('click', event => {
+      event.preventDefault();
+      document.querySelector('.settings-nav [data-target="smtp"]')?.click();
+    });
     bar.querySelector('#mp-bar-next')?.addEventListener('click', () => {
       if (nextStep.num > step.num) {
         const map = loadDoneMap();
         map[step.id] = true;
         saveDoneMap(map);
       }
-      location.href = nextStep.page;
+      location.href = nextStep.destination || nextStep.page;
     });
     bar.querySelector('#mp-bar-dismiss')?.addEventListener('click', () => {
       setDismissed(true);

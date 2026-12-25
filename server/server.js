@@ -28,6 +28,9 @@ const { createAiRouter } = require('./routes/ai');
 const { createAdminsRouter } = require('./routes/admins');
 const { createGmailRouter } = require('./routes/gmail');
 const { createOutlookRouter } = require('./routes/outlook');
+const { createZohoRouter } = require('./routes/zoho');
+const { createTemplatesRouter } = require('./routes/templates');
+const { createScheduleRouter } = require('./routes/schedule');
 
 const app = express();
 app.set('trust proxy', 1); // Preserve HTTPS protocol & real client IP behind Render/Railway/Nginx/Cloudflare
@@ -104,7 +107,7 @@ app.use(express.urlencoded({ limit: '2mb', extended: true }));
 app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { maxAge: '1d' }));
 app.use('/css', express.static(path.join(PUBLIC_DIR, 'css')));
 app.use('/js', express.static(path.join(PUBLIC_DIR, 'js')));
-app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'landing.html')));
 app.get('/:file', (req, res, next) => {
   if (!FRONTEND_HTML.test(req.params.file)) return next();
   res.sendFile(path.join(PUBLIC_DIR, req.params.file));
@@ -143,6 +146,9 @@ app.use(createAiRouter(store, requireAuth, sendLimiter));
 app.use(createAdminsRouter(store, requireAuth));
 app.use(createGmailRouter(store, requireAuth));
 app.use(createOutlookRouter(store, requireAuth));
+app.use(createZohoRouter(store, requireAuth));
+app.use(createTemplatesRouter(store, requireAuth));
+app.use(createScheduleRouter(store, requireAuth));
 
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {
@@ -161,6 +167,9 @@ app.use((err, req, res, next) => {
 assertRequiredEnv();
 
 if (require.main === module) {
+  store.hydrateFromSupabase().then((count) => {
+    if (count > 0) console.log(`   Hydrated ${count} persistent record(s) from Supabase app_kv.`);
+  }).catch(() => {});
   const server = app.listen(PORT, () => {
     console.log(`✅ MailPilot SMTP Secure Relay running on http://localhost:${PORT}`);
     console.log(`   Environment: ${NODE_ENV}`);

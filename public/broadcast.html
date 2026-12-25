@@ -129,6 +129,9 @@
                 <button type="button" class="btn btn-outline btn-sm" id="btn-connect-outlook-broadcast">
                   <i class="fa-brands fa-microsoft" style="color:#0078d4"></i> Connect Outlook
                 </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-connect-zoho-broadcast" style="display:none">
+                  Connect Zoho
+                </button>
               </div>
             </div>
 
@@ -201,15 +204,26 @@
           </div>
 
           <!-- Actions -->
-          <div style="display:flex;gap:0.7rem;flex-wrap:wrap">
+          <div style="display:flex;gap:0.7rem;flex-wrap:wrap;align-items:center">
             <button class="btn btn-green btn-lg" id="btn-start-broadcast"><i class="fa-solid fa-circle-play"></i> Start
               Broadcasting</button>
+            <button class="btn btn-outline btn-lg" id="btn-test-send-myself" type="button" title="Send a test copy to your own email"><i class="fa-solid fa-flask"></i> Send Test</button>
+            <button class="btn btn-outline btn-lg" id="btn-schedule-open" type="button"><i class="fa-solid fa-clock"></i> Schedule</button>
             <button class="btn btn-outline btn-lg" id="btn-pause-broadcast" style="display:none"><i
                 class="fa-solid fa-pause"></i> Pause</button>
             <button class="btn btn-outline btn-lg" id="btn-stop-broadcast" style="display:none"><i
                 class="fa-solid fa-stop"></i> Stop</button>
             <button class="btn btn-outline btn-sm" id="btn-reset-broadcast" style="margin-left:auto"><i
                 class="fa-solid fa-rotate"></i> Reset</button>
+          </div>
+
+          <!-- Scheduled Broadcasts List -->
+          <div class="config-card" id="scheduled-list-card" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem">
+              <h4 style="margin:0"><i class="fa-solid fa-clock"></i> Scheduled broadcasts</h4>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-schedules"><i class="fa-solid fa-arrows-rotate"></i></button>
+            </div>
+            <div id="scheduled-list-body" style="display:grid;gap:0.5rem;font-size:0.82rem"></div>
           </div>
 
           <!-- Animation -->

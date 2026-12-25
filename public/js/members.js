@@ -737,22 +737,42 @@ function parseCSV(text) {
 }
 
 function renderParsedPreview(data, label, confirmBtn, infoEl, tableEl, previewWrap) {
-  STATE.pendingCSVData = data;
-  if (infoEl) infoEl.textContent = `Found ${data.length} valid member(s) in ${label}`;
-  if (tableEl && data.length) {
+  const existing = new Set(STATE.members.filter(m => !m.is_deleted).map(m => String(m.email || '').trim().toLowerCase()));
+  const seen = new Set();
+  const valid = [];
+  let dupCount = 0;
+  let invalidCount = 0;
+  for (const m of data) {
+    const email = String(m.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) { invalidCount++; continue; }
+    if (existing.has(email) || seen.has(email)) { dupCount++; continue; }
+    seen.add(email);
+    valid.push({ ...m, email });
+  }
+  STATE.pendingCSVData = valid;
+  if (infoEl) {
+    const parts = [`${valid.length} ready to import`];
+    if (dupCount) parts.push(`${dupCount} duplicate${dupCount === 1 ? '' : 's'} skipped`);
+    if (invalidCount) parts.push(`${invalidCount} invalid skipped`);
+    infoEl.textContent = `${label}: ${parts.join(' · ')}`;
+  }
+  if (tableEl && valid.length) {
     tableEl.querySelector('thead').innerHTML = '<tr><th>Name</th><th>Email</th><th>College</th><th>Phone</th><th>Group</th></tr>';
-    tableEl.querySelector('tbody').innerHTML = data.slice(0, 5).map(m => `
+    tableEl.querySelector('tbody').innerHTML = valid.slice(0, 5).map(m => `
       <tr>
         <td style="padding:0.3rem 0.6rem">${esc(m.name)}</td>
         <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.email)}</td>
         <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.college)}</td>
         <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.phone)}</td>
         <td style="padding:0.3rem 0.6rem">${esc(m.group)}</td>
-      </tr>`).join('') + (data.length > 5 ? `<tr><td colspan="5" style="padding:0.3rem 0.6rem;color:var(--text2);font-size:0.72rem">...and ${data.length - 5} more</td></tr>` : '');
+      </tr>`).join('') + (valid.length > 5 ? `<tr><td colspan="5" style="padding:0.3rem 0.6rem;color:var(--text2);font-size:0.72rem">...and ${valid.length - 5} more</td></tr>` : '');
+  } else if (tableEl) {
+    tableEl.querySelector('thead').innerHTML = '';
+    tableEl.querySelector('tbody').innerHTML = '';
   }
   if (previewWrap) previewWrap.style.display = 'block';
-  if (confirmBtn) confirmBtn.disabled = data.length === 0;
-  if (data.length === 0) showToast(`No valid members found in ${label}`, 'err');
+  if (confirmBtn) confirmBtn.disabled = valid.length === 0;
+  if (valid.length === 0) showToast(`No new valid members found in ${label}`, 'err');
 }
 
 function handleCSVFile(file, previewEl, confirmBtn, infoEl, tableEl, previewWrap) {

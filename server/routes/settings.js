@@ -7,16 +7,19 @@ const { serviceHeaders } = require('../middleware/auth');
 
 const { isGmailOAuthConfigured } = require('../lib/gmailApi');
 const { isOutlookOAuthConfigured } = require('../lib/outlookApi');
+const { isZohoOAuthConfigured } = require('../lib/zohoApi');
 
 function publicSettings(settings) {
   const {
     aiApiKey, aiProvider, aiModel, aiBaseUrl,
     gmailAccessToken, gmailRefreshToken, gmailTokenExpiry,
     outlookAccessToken, outlookRefreshToken, outlookTokenExpiry,
+    zohoAccessToken, zohoRefreshToken, zohoTokenExpiry, zohoAccountId,
     ...rest
   } = settings;
   const gmailConnected = Boolean(gmailRefreshToken);
   const outlookConnected = Boolean(outlookRefreshToken);
+  const zohoConnected = Boolean(zohoRefreshToken);
   return {
     ...rest,
     smtpPass: settings.smtpPass ? '••••••••' : '',
@@ -27,7 +30,10 @@ function publicSettings(settings) {
     outlookConnected,
     outlookConfigured: isOutlookOAuthConfigured(),
     outlookEmail: outlookConnected ? (settings.outlookEmail || '') : '',
-    outlookConnectedAt: outlookConnected ? (settings.outlookConnectedAt || '') : ''
+    outlookConnectedAt: outlookConnected ? (settings.outlookConnectedAt || '') : '',
+    zohoConnected,
+    zohoConfigured: isZohoOAuthConfigured(),
+    zohoEmail: zohoConnected ? (settings.zohoEmail || '') : ''
   };
 }
 
@@ -78,6 +84,12 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       saved.outlookTokenExpiry = current.outlookTokenExpiry;
       saved.outlookEmail = current.outlookEmail;
       saved.outlookConnectedAt = current.outlookConnectedAt;
+      saved.zohoAccessToken = current.zohoAccessToken;
+      saved.zohoRefreshToken = current.zohoRefreshToken;
+      saved.zohoTokenExpiry = current.zohoTokenExpiry;
+      saved.zohoAccountId = current.zohoAccountId;
+      saved.zohoEmail = current.zohoEmail;
+      saved.zohoConnectedAt = current.zohoConnectedAt;
       if (next.smtpPass === undefined || next.smtpPass === '••••••••') saved.smtpPass = current.smtpPass;
       else saved.smtpPass = encrypt(next.smtpPass);
       if (next.smtpPass && !saved.smtpPass) {
@@ -110,6 +122,13 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
           success: true,
           mode: 'outlook-oauth',
           message: `Connected with Outlook (${savedSettings.outlookEmail || 'Outlook'}).`
+        });
+      }
+      if ((!host || !user || !decryptedPass) && savedSettings.zohoRefreshToken) {
+        return res.json({
+          success: true,
+          mode: 'zoho-oauth',
+          message: `Connected with Zoho Mail (${savedSettings.zohoEmail || 'Zoho'}).`
         });
       }
 

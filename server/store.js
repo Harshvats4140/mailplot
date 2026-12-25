@@ -42,12 +42,44 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     );
     CREATE TABLE IF NOT EXISTS mail_events (
       id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, email TEXT NOT NULL,
-      subject TEXT, timestamp TEXT NOT NULL, hidden INTEGER DEFAULT 0
+      subject TEXT, timestamp TEXT NOT NULL, hidden INTEGER DEFAULT 0, url TEXT
     );
     CREATE INDEX IF NOT EXISTS mail_period ON mail_events(owner,timestamp);
   `);
+  // Migration for existing SQLite files missing the click URL column
+  try { db.exec('ALTER TABLE mail_events ADD COLUMN url TEXT'); } catch { /* already exists */ }
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
+
+  const kvSyncedKinds = new Set(['settings', 'admins', 'template', 'schedule']);
+  const kvUrl = process.env.SUPABASE_URL || '';
+  const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  let kvEnabled = Boolean(location !== ':memory:' && kvUrl && kvKey);
+  const kvHeaders = (extra = {}) => ({
+    apikey: kvKey,
+    Authorization: `Bearer ${kvKey}`,
+    'Content-Type': 'application/json',
+    ...extra
+  });
+  function syncKvUpsert(owner, kind, id, payload) {
+    if (!kvEnabled || !kvSyncedKinds.has(kind)) return;
+    fetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
+      method: 'POST',
+      headers: kvHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{ owner, kind, id: id || '', payload, updated_at: new Date().toISOString() }])
+    }).then(r => {
+      if (r.status === 404) kvEnabled = false;
+    }).catch(() => { /* best-effort background sync */ });
+  }
+  function syncKvDelete(owner, kind, id) {
+    if (!kvEnabled || !kvSyncedKinds.has(kind)) return;
+    fetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=eq.${encodeURIComponent(id || '')}`, {
+      method: 'DELETE',
+      headers: kvHeaders()
+    }).then(r => {
+      if (r.status === 404) kvEnabled = false;
+    }).catch(() => { /* best-effort */ });
+  }
   const run = (sql,...args) => db.prepare(sql).run(...args);
   const get = (sql,...args) => db.prepare(sql).get(...args);
   const all = (sql,...args) => db.prepare(sql).all(...args);
@@ -232,11 +264,16 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
            SELECT ?,owner,'open',email,subject,? FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
         randomUUID(),new Date().toISOString(),key);
     },
+    click(key, url) {
+      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,url)
+           SELECT ?,owner,'click',email,subject,?,? FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
+        randomUUID(),new Date().toISOString(),String(url || '').slice(0, 1000),key);
+    },
     logs(owner) {
-      return all("SELECT id,kind AS type,email,subject,timestamp FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
+      return all("SELECT id,kind AS type,email,subject,timestamp,url FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
     },
     clear(owner) {
-      run("UPDATE mail_events SET hidden=1,email='',subject='' WHERE owner=? AND kind<>'pending'",owner);
+      run("UPDATE mail_events SET hidden=1,email='',subject='',url='' WHERE owner=? AND kind<>'pending'",owner);
     },
     read(owner,kind,id='') {
       const row = get('SELECT payload FROM workspace WHERE owner=? AND kind=? AND id=?',owner,kind,id);
@@ -244,6 +281,39 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     },
     write(owner,kind,value,id='') {
       run('INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload',owner,kind,id,JSON.stringify(value));
+      syncKvUpsert(owner, kind, id, value);
+    },
+    removeItem(owner,kind,id) {
+      const changes = run('DELETE FROM workspace WHERE owner=? AND kind=? AND id=?',owner,kind,id).changes;
+      if (changes) syncKvDelete(owner, kind, id);
+      return changes;
+    },
+    items(owner,kind) {
+      const query = 'SELECT id,payload FROM workspace WHERE kind=?';
+      return (owner ? all(query+' AND owner=?',kind,owner) : all(query,kind))
+        .map(r => ({ ...JSON.parse(r.payload), id: r.id }));
+    },
+    async hydrateFromSupabase() {
+      if (!kvEnabled) return 0;
+      try {
+        const res = await fetch(`${kvUrl}/rest/v1/app_kv?select=owner,kind,id,payload&limit=5000`, {
+          headers: kvHeaders()
+        });
+        if (!res.ok) {
+          if (res.status === 404) kvEnabled = false;
+          return 0;
+        }
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return 0;
+        for (const r of rows) {
+          if (!r?.owner || !r?.kind) continue;
+          run('INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload',
+            String(r.owner), String(r.kind), String(r.id || ''), JSON.stringify(r.payload));
+        }
+        return rows.length;
+      } catch {
+        return 0;
+      }
     },
     campaigns(owner) {
       const query = "SELECT payload FROM workspace WHERE kind='campaign'";

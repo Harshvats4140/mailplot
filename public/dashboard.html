@@ -33,9 +33,8 @@
         <div>
           <h1>Welcome back<span id="hero-username"></span>!</h1>
           <p>Here’s what’s happening with your campaigns.</p>
-          <a href="composer.html" class="btn btn-primary"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg> Compose email</a>
+          <a href="composer.html" class="btn"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg> Compose email</a>
         </div>
-        <img src="assets/pilot.png" alt="">
       </section>
       <section class="metrics" aria-label="Workspace totals">
         <a href="members.html"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg>Members<strong id="stat-contacts">0</strong></a>
@@ -47,7 +46,7 @@
       <div class="dashboard-grid">
         <section class="card dispatch">
           <div class="card-header">
-            <h2>Emails sent</h2>
+            <h2>Sending activity</h2>
             <select id="chart-days" aria-label="Date range">
               <option value="7">Last 7 days</option>
               <option value="14">Last 14 days</option>
@@ -158,10 +157,14 @@
           const data = await res.json();
           if (data.success && data.settings) {
             const s = data.settings;
-            if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || !s.gmailConnected)) {
+            if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || (!s.gmailConnected && !s.zohoConnected))) {
               host = 'Outlook';
               port = 'Connected';
               user = s.outlookEmail || s.fromEmail || '—';
+            } else if (s.zohoConnected && (s.sendMethod === 'zoho-oauth' || !s.gmailConnected)) {
+              host = 'Zoho Mail';
+              port = 'Connected';
+              user = s.zohoEmail || s.fromEmail || '—';
             } else if (s.gmailConnected) {
               host = 'Gmail';
               port = 'Connected';
@@ -315,9 +318,9 @@
           datasets: [{
             label: 'Emails sent',
             data: values,
-            backgroundColor: '#ffd641',
-            hoverBackgroundColor: '#eab329',
-            maxBarThickness: 45,
+            backgroundColor: style.getPropertyValue('--brand').trim(),
+            hoverBackgroundColor: style.getPropertyValue('--accent').trim(),
+            maxBarThickness: 36,
             borderRadius: 6
           }]
         },

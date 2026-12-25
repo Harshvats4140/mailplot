@@ -158,5 +158,23 @@ CREATE POLICY "Allow delete access for owners" ON public.campaigns
   FOR DELETE TO authenticated USING (user_id = auth.uid()::text);
 
 DROP POLICY IF EXISTS "Allow service_role full access campaigns" ON public.campaigns;
+CREATE POLICY "Allow service_role full access campaigns" ON public.campaigns
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+-- Persistent server key-value store (settings, encrypted OAuth tokens, dynamic admins, templates, schedules)
+CREATE TABLE IF NOT EXISTS public.app_kv (
+  owner TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL DEFAULT '',
+  payload JSONB NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  PRIMARY KEY (owner, kind, id)
+);
+
+ALTER TABLE public.app_kv ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow service_role full access app_kv" ON public.app_kv;
+CREATE POLICY "Allow service_role full access app_kv" ON public.app_kv
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
 CREATE POLICY "Allow service_role full access campaigns" ON public.campaigns 
   TO service_role USING (true) WITH CHECK (true);

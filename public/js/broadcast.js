@@ -72,9 +72,10 @@ async function loadSMTPConfigs() {
         const sanitized = { ...s };
         delete sanitized.smtpPass;
         localStorage.setItem('mf_settings', JSON.stringify(sanitized));
-        const configured = Boolean(s.gmailConnected || s.outlookConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
+        const configured = Boolean(s.gmailConnected || s.outlookConnected || s.zohoConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
         window._gmailOAuthConnected = Boolean(s.gmailConnected);
         window._outlookOAuthConnected = Boolean(s.outlookConnected);
+        window._zohoOAuthConnected = Boolean(s.zohoConnected);
         applySmtpUiState(configured, s);
         return;
       }
@@ -110,21 +111,25 @@ function applySmtpUiState(configured, s = {}) {
   if (gmailBtn) gmailBtn.style.display = (s.gmailConfigured === false && !s.gmailConnected) ? 'none' : '';
   const outlookBtn = document.getElementById('btn-connect-outlook-broadcast');
   if (outlookBtn) outlookBtn.style.display = (s.outlookConfigured === false && !s.outlookConnected) ? 'none' : '';
+  const zohoBtn = document.getElementById('btn-connect-zoho-broadcast');
+  if (zohoBtn) zohoBtn.style.display = (s.zohoConfigured === false && !s.zohoConnected) ? 'none' : '';
 
   if (configured) {
     setSmtpLocked(true);
     if (gmailBox) gmailBox.style.display = 'none';
     if (summary) summary.style.display = 'flex';
     if (summaryText) {
-      if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || !s.gmailConnected)) {
+      if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || (!s.gmailConnected && !s.zohoConnected))) {
         summaryText.textContent = `Connected with Outlook · ${s.outlookEmail || s.fromEmail || 'Outlook'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+      } else if (s.zohoConnected && (s.sendMethod === 'zoho-oauth' || !s.gmailConnected)) {
+        summaryText.textContent = `Connected with Zoho Mail · ${s.zohoEmail || s.fromEmail || 'Zoho'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
       } else if (s.gmailConnected) {
         summaryText.textContent = `Connected with Gmail · ${s.gmailEmail || s.fromEmail || 'Gmail'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
       } else {
         summaryText.textContent = `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
       }
     }
-    const hideManualControls = Boolean(s.gmailConnected || s.outlookConnected);
+    const hideManualControls = Boolean(s.gmailConnected || s.outlookConnected || s.zohoConnected);
     if (editBtn) editBtn.style.display = hideManualControls ? 'none' : '';
     if (toggleBtn) toggleBtn.style.display = hideManualControls ? 'none' : '';
     if (wrapper) wrapper.style.display = 'none';
@@ -649,7 +654,7 @@ async function tick(audience) {
   const fromName = document.getElementById('smtp-from-name')?.value || '';
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
-  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected) {
+  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected) {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
     let attempt = 0;
@@ -1205,3 +1210,121 @@ document.addEventListener('DOMContentLoaded', initBroadcast);
 window.updateBroadcastAudience = updateBroadcastAudience;
 window.renderGroups = renderGroups;
 window.initBroadcast = initBroadcast;
+
+// ── Test Send, Zoho OAuth & Scheduled Broadcasts ─────────────────────────────
+async function loadScheduledBroadcasts() {
+  const card = document.getElementById('scheduled-list-card');
+  const body = document.getElementById('scheduled-list-body');
+  if (!card || !body) return;
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${window.API_BASE_URL}/api/schedules`, { headers });
+    const data = await res.json().catch(() => ({}));
+    const list = Array.isArray(data?.data) ? data.data : [];
+    if (!list.length) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    body.innerHTML = list.map(s => {
+      const badge = s.status === 'completed' ? 'badge-green' : (s.status === 'failed' ? 'badge-red' : 'badge-blue');
+      const canCancel = s.status === 'scheduled';
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.55rem 0.7rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg)">
+        <div>
+          <strong>${esc(s.subject)}</strong>
+          <div style="font-size:0.74rem;color:var(--text2)">${new Date(s.sendAt).toLocaleString()} · ${s.recipientCount} recipient(s)${s.status === 'completed' ? ` · ${s.sentCount} sent` : ''}</div>
+        </div>
+        <div style="display:flex;gap:0.45rem;align-items:center">
+          <span class="badge ${badge}">${esc(s.status)}</span>
+          ${canCancel ? `<button type="button" class="btn btn-outline btn-sm" data-cancel-schedule="${esc(s.id)}">Cancel</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    body.querySelectorAll('[data-cancel-schedule]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Cancel this scheduled broadcast?')) return;
+        const h = await getAuthHeaders();
+        await fetch(`${window.API_BASE_URL}/api/schedules/${encodeURIComponent(btn.dataset.cancelSchedule)}`, { method: 'DELETE', headers: h });
+        showToast('Scheduled broadcast cancelled.');
+        loadScheduledBroadcasts();
+      });
+    });
+  } catch { /* ignore */ }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const urlParams = new URLSearchParams(location.search);
+  if (urlParams.get('zoho')) {
+    if (urlParams.get('zoho') === 'connected') showToast(`Zoho Mail connected${urlParams.get('email') ? ': ' + urlParams.get('email') : '!'}`);
+    else if (urlParams.get('zoho') === 'error') showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
+    history.replaceState({}, '', location.pathname);
+  }
+
+  document.getElementById('btn-connect-zoho-broadcast')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-connect-zoho-broadcast');
+    btn.disabled = true; btn.textContent = 'Opening Zoho…';
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${window.API_BASE_URL}/api/zoho/connect?returnOrigin=${encodeURIComponent(location.origin)}&returnPage=broadcast.html`, { headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.url) { showToast(data.error || 'Could not start Zoho sign-in.', 'err'); btn.disabled = false; btn.textContent = 'Connect Zoho'; return; }
+      location.href = data.url;
+    } catch { showToast('Network error starting Zoho sign-in.', 'err'); btn.disabled = false; btn.textContent = 'Connect Zoho'; }
+  });
+
+  document.getElementById('btn-test-send-myself')?.addEventListener('click', async () => {
+    const defaultTo = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
+    const to = prompt('Send a test copy to:', defaultTo);
+    if (!to || !to.trim()) return;
+    if (!isValidEmail(to.trim())) { showToast('Enter a valid email address.', 'warn'); return; }
+    const subject = '[TEST] ' + (STATE.activeCampaign?.subject || 'MailPilot Test Broadcast');
+    const member = { name: (typeof getCurrentUserName === 'function' && getCurrentUserName()) || 'Friend', email: to.trim(), college: 'Your Org', phone: '', group: 'Test' };
+    const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(member) : '<p>Test broadcast email from MailPilot Studio</p>';
+    const btn = document.getElementById('btn-test-send-myself');
+    if (btn) btn.disabled = true;
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/send`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ to: to.trim(), subject, html, memberId: 'test', table: 'users' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Test send failed.', 'err'); return; }
+      addLog(`✓ Test email sent → ${to.trim()}`, 'ok');
+      showToast(`Test email sent to ${to.trim()}!`);
+    } catch { showToast('Network error sending test email.', 'err'); }
+    finally { if (btn) btn.disabled = false; }
+  });
+
+  document.getElementById('btn-schedule-open')?.addEventListener('click', async () => {
+    const aud = getAudience();
+    if (!aud.length) { showToast('Select at least one recipient first.', 'warn'); return; }
+    if (!window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected) {
+      showToast('Scheduled sending requires a 1-click connected Gmail, Outlook, or Zoho account.', 'warn');
+      return;
+    }
+    const defaultWhen = new Date(Date.now() + 60 * 60 * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    const suggested = `${defaultWhen.getFullYear()}-${pad(defaultWhen.getMonth()+1)}-${pad(defaultWhen.getDate())} ${pad(defaultWhen.getHours())}:${pad(defaultWhen.getMinutes())}`;
+    const entered = prompt(`Schedule ${aud.length} email(s) — enter local date & time (YYYY-MM-DD HH:MM):`, suggested);
+    if (!entered || !entered.trim()) return;
+    const sendAtDate = new Date(entered.trim().replace(' ', 'T'));
+    if (isNaN(sendAtDate.getTime()) || sendAtDate.getTime() < Date.now() - 60000) {
+      showToast('Enter a valid future date & time (YYYY-MM-DD HH:MM).', 'warn');
+      return;
+    }
+    const subject = STATE.activeCampaign?.subject || 'MailPilot Broadcast';
+    const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(null) : (STATE.activeCampaign?.custom_html || '');
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/api/schedules`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ subject, html, sendAt: sendAtDate.toISOString(), recipients: aud })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Could not schedule broadcast.', 'err'); return; }
+      showToast(`Scheduled for ${sendAtDate.toLocaleString()}!`);
+      loadScheduledBroadcasts();
+    } catch { showToast('Network error scheduling broadcast.', 'err'); }
+  });
+
+  document.getElementById('btn-refresh-schedules')?.addEventListener('click', loadScheduledBroadcasts);
+  setTimeout(loadScheduledBroadcasts, 1000);
+});

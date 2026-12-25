@@ -1,8 +1,9 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
-const { encrypt, decrypt, createPreferenceToken } = require('../lib/crypto');
+const { encrypt, decrypt, createPreferenceToken, signClickUrl, verifyClickUrl } = require('../lib/crypto');
 const { sendGmailApi } = require('../lib/gmailApi');
 const { sendOutlookApi } = require('../lib/outlookApi');
+const { sendZohoApi } = require('../lib/zohoApi');
 const {
   validateSmtpHost,
   getPooledTransporter,
@@ -36,6 +37,19 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     res.end(TRACKING_PIXEL);
   });
 
+  router.get('/track/click', (req, res) => {
+    const eventId = typeof req.query.event === 'string' ? req.query.event : '';
+    const targetUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+    if (!verifyClickUrl(eventId, targetUrl, sig)) {
+      return res.status(400).send('Invalid or expired link.');
+    }
+    try {
+      store.click(eventId, targetUrl);
+    } catch { /* never block redirect */ }
+    return res.redirect(302, targetUrl);
+  });
+
   router.get('/stats', requireAuth, (req, res) => {
     const logs = store.logs(req.user.id);
     const sends = logs.filter(l => l.type === 'sent');
@@ -46,6 +60,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     const totalOpens = opens.length;
     const totalClicks = clicks.length;
     const uniqueOpens = new Set(opens.map(o => o.email.toLowerCase())).size;
+    const uniqueClicks = new Set(clicks.map(c => c.email.toLowerCase())).size;
 
     res.status(200).json({
       success: true,
@@ -54,7 +69,9 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         totalOpens,
         uniqueOpens,
         totalClicks,
-        openRate: totalSent > 0 ? Math.round((uniqueOpens / totalSent) * 100) : 0
+        uniqueClicks,
+        openRate: totalSent > 0 ? Math.round((uniqueOpens / totalSent) * 100) : 0,
+        clickRate: totalSent > 0 ? Math.round((uniqueClicks / totalSent) * 100) : 0
       },
       logs: logs.slice().reverse()
     });
@@ -149,20 +166,22 @@ function createSendRouter(store, requireAuth, sendLimiter) {
 
     const hasGmailOAuth = Boolean(settings.gmailRefreshToken);
     const hasOutlookOAuth = Boolean(settings.outlookRefreshToken);
+    const hasZohoOAuth = Boolean(settings.zohoRefreshToken);
     const explicitManualPass = Boolean(pass && pass !== '••••••••');
-    const preferredMethod = settings.sendMethod || (hasGmailOAuth ? 'gmail-oauth' : (hasOutlookOAuth ? 'outlook-oauth' : ''));
-    const useOutlookApi = !explicitManualPass && hasOutlookOAuth && (preferredMethod === 'outlook-oauth' || !hasGmailOAuth);
-    const useGmailApi = !explicitManualPass && !useOutlookApi && hasGmailOAuth;
+    const preferredMethod = settings.sendMethod || (hasGmailOAuth ? 'gmail-oauth' : (hasOutlookOAuth ? 'outlook-oauth' : (hasZohoOAuth ? 'zoho-oauth' : '')));
+    const useOutlookApi = !explicitManualPass && hasOutlookOAuth && (preferredMethod === 'outlook-oauth' || (!hasGmailOAuth && !hasZohoOAuth));
+    const useZohoApi = !explicitManualPass && !useOutlookApi && hasZohoOAuth && (preferredMethod === 'zoho-oauth' || !hasGmailOAuth);
+    const useGmailApi = !explicitManualPass && !useOutlookApi && !useZohoApi && hasGmailOAuth;
 
     if (passVal && (passVal.startsWith('enc:') || passVal.startsWith('gcm:'))) {
       passVal = decrypt(passVal);
     }
 
-    if (!useGmailApi && !useOutlookApi) {
+    if (!useGmailApi && !useOutlookApi && !useZohoApi) {
       if (!passVal || passVal === '••••••••') {
         return res.status(400).json({
           success: false,
-          error: 'Connect Gmail or Outlook in Settings, or enter SMTP credentials before sending.'
+          error: 'Connect Gmail, Outlook, or Zoho in Settings, or enter SMTP credentials before sending.'
         });
       }
 
@@ -230,6 +249,24 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     let trackedHtml = html
       .replace(/\{\{unsubscribe_url\}\}/gi, () => optOut)
       .replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/unsubscribe\.html(?:\?[^"'\s<>]*)?/gi, () => optOut);
+
+    // Rewrite outbound http(s) anchor links through HMAC-signed click tracker (skip unsubscribe & already-tracked links)
+    trackedHtml = trackedHtml.replace(
+      /(<a\b[^>]*\bhref\s*=\s*["'])(https?:\/\/[^"']+)(["'])/gi,
+      (match, prefix, rawHref, suffix) => {
+        if (/\/unsubscribe\.html|\/track\/click|\/track\/open/i.test(rawHref)) return match;
+        try {
+          const decoded = rawHref.replace(/&amp;/g, '&');
+          const parsed = new URL(decoded);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return match;
+          const sig = signClickUrl(eventId, decoded);
+          const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`;
+          return `${prefix}${tracked}${suffix}`;
+        } catch {
+          return match;
+        }
+      }
+    );
 
     // Compliance: auto-append an unsubscribe footer when enabled and missing
     if (settings.requireUnsubscribe !== false && !trackedHtml.includes('/unsubscribe.html')) {
@@ -337,6 +374,38 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           }
         }
         return respond(500, { success: false, error: publicMsg });
+      }
+    }
+
+    // 0c. 1-Click Zoho Mail REST API (HTTPS port 443)
+    if (useZohoApi) {
+      try {
+        const info = await sendZohoApi({
+          accessToken: decrypt(settings.zohoAccessToken),
+          refreshToken: decrypt(settings.zohoRefreshToken),
+          expiresAt: settings.zohoTokenExpiry,
+          accountId: settings.zohoAccountId,
+          onTokenRefresh: ({ accessToken, expiresAt }) => {
+            const latest = store.read(req.user.id, 'settings') || {};
+            store.write(req.user.id, 'settings', {
+              ...latest,
+              zohoAccessToken: encrypt(accessToken),
+              zohoTokenExpiry: expiresAt
+            });
+          },
+          fromEmail: settings.zohoEmail || fromEmailVal || userVal,
+          to,
+          subject,
+          html: trackedHtml
+        });
+        return respond(200, { success: true, messageId: info.id, transport: 'zoho-api' });
+      } catch (error) {
+        console.error('Zoho API send failed:', error.message);
+        const admin = isAdminUser(req);
+        return respond(500, {
+          success: false,
+          error: admin ? error.message : 'Could not send via Zoho Mail right now. Please reconnect Zoho in Settings or try again.'
+        });
       }
     }
 

@@ -1,0 +1,61 @@
+const express = require('express');
+const crypto = require('node:crypto');
+
+function createTemplatesRouter(store, requireAuth) {
+  const router = express.Router();
+
+  router.get('/api/templates', requireAuth, (req, res) => {
+    try {
+      const data = store.items(req.user.id, 'template')
+        .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+      res.json({ success: true, data });
+    } catch {
+      res.status(500).json({ success: false, error: 'Unable to load templates.' });
+    }
+  });
+
+  router.post('/api/templates', requireAuth, (req, res) => {
+    try {
+      const name = String(req.body?.name || '').trim().slice(0, 80);
+      const subject = String(req.body?.subject || '').trim().slice(0, 180);
+      const html = String(req.body?.html || '');
+      const category = String(req.body?.category || 'Custom').trim().slice(0, 40);
+      if (!name || !html) {
+        return res.status(400).json({ success: false, error: 'Template name and HTML content are required.' });
+      }
+      if (html.length > 500000) {
+        return res.status(400).json({ success: false, error: 'Template HTML is too large (max 500 KB).' });
+      }
+      const id = (typeof req.body?.id === 'string' && /^tpl_[a-zA-Z0-9_-]{4,60}$/.test(req.body.id))
+        ? req.body.id
+        : 'tpl_' + crypto.randomBytes(8).toString('hex');
+      const now = new Date().toISOString();
+      const existing = store.read(req.user.id, 'template', id);
+      const record = {
+        id,
+        name,
+        subject,
+        category,
+        html,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now
+      };
+      store.write(req.user.id, 'template', record, id);
+      res.json({ success: true, template: record });
+    } catch {
+      res.status(500).json({ success: false, error: 'Unable to save template.' });
+    }
+  });
+
+  router.delete('/api/templates/:id', requireAuth, (req, res) => {
+    const id = String(req.params.id || '');
+    if (!store.removeItem(req.user.id, 'template', id)) {
+      return res.status(404).json({ success: false, error: 'Template not found.' });
+    }
+    res.json({ success: true });
+  });
+
+  return router;
+}
+
+module.exports = { createTemplatesRouter };

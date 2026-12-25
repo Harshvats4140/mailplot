@@ -111,10 +111,32 @@ function verifyPreferenceToken(token, action) {
   }
 }
 
+function signClickUrl(eventId, targetUrl) {
+  const secret = preferenceSecret();
+  if (!secret) throw new Error('Click signing is not configured.');
+  return crypto.createHmac('sha256', secret)
+    .update(`click:${eventId}:${targetUrl}`)
+    .digest('base64url')
+    .slice(0, 24);
+}
+
+function verifyClickUrl(eventId, targetUrl, sig) {
+  if (!eventId || !targetUrl || !sig) return false;
+  try {
+    const parsed = new URL(targetUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return timingSafeEqualText(sig, signClickUrl(eventId, targetUrl));
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
   encrypt,
   decrypt,
   timingSafeEqualText,
   createPreferenceToken,
-  verifyPreferenceToken
+  verifyPreferenceToken,
+  signClickUrl,
+  verifyClickUrl
 };

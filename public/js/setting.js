@@ -163,7 +163,7 @@
             renderOrgSignaturePreview();
             // Theme
             document.documentElement.dataset.theme = settings.darkMode ? 'dark' : 'light';
-            document.getElementById('theme-toggle').querySelector('i').className = `fa-solid fa-${settings.darkMode ? 'sun' : 'moon'}`;
+            updateThemeIcon();
         }
 
         function bindFormListeners() {
@@ -176,7 +176,7 @@
                     markDirty();
                     if (elId === 'set-dark-mode') {
                         document.documentElement.dataset.theme = el.checked ? 'dark' : 'light';
-                        document.getElementById('theme-toggle').querySelector('i').className = `fa-solid fa-${el.checked ? 'sun' : 'moon'}`;
+                        updateThemeIcon();
                     }
                     if (elId.startsWith('set-sig-') || ['set-signature', 'set-org-name', 'set-org-url', 'set-from-email'].includes(elId)) {
                         renderOrgSignaturePreview();
@@ -800,11 +800,22 @@
                         showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
                     }
                     history.replaceState({}, '', location.pathname + '#smtp');
+                } else if (urlParams.get('zoho')) {
+                    document.querySelector('[data-target="smtp"]')?.click();
+                    if (urlParams.get('zoho') === 'connected') {
+                        const em = urlParams.get('email') || '';
+                        showToast(em ? `Zoho Mail connected: ${em}` : 'Zoho Mail connected!');
+                        if (typeof window.completeSetupStep === 'function') window.completeSetupStep('smtp');
+                    } else if (urlParams.get('zoho') === 'error') {
+                        showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
+                    }
+                    history.replaceState({}, '', location.pathname + '#smtp');
                 } else if (location.hash === '#smtp') {
                     document.querySelector('[data-target="smtp"]')?.click();
                 }
                 renderGmailOAuthUI(settings);
                 renderOutlookOAuthUI(settings);
+                renderZohoOAuthUI(settings);
                 bindFormListeners();
                 refreshDataStats();
                 updateSaveStatus();
@@ -1172,8 +1183,77 @@
                 }
             }
             const dot = document.getElementById('smtp-status-dot');
-            if (dot) dot.style.background = (s.gmailConnected || s.outlookConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
+            if (dot) dot.style.background = (s.gmailConnected || s.outlookConnected || s.zohoConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
         }
+
+        function renderZohoOAuthUI(s = {}) {
+            const card = document.getElementById('zoho-oauth-card');
+            const statusText = document.getElementById('zoho-oauth-status-text');
+            const connectBtn = document.getElementById('btn-connect-zoho');
+            const disconnectBtn = document.getElementById('btn-disconnect-zoho');
+            const note = document.getElementById('zoho-oauth-note');
+            if (!statusText || !connectBtn || !disconnectBtn) return;
+
+            const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
+            if (card) card.style.display = (!s.zohoConnected && s.zohoConfigured === false && !isAdmin) ? 'none' : '';
+
+            if (s.zohoConnected) {
+                statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.zohoEmail || 'Zoho account')}</strong> — ready to send directly from Zoho Mail.`;
+                connectBtn.textContent = 'Reconnect';
+                disconnectBtn.style.display = 'inline-flex';
+                if (note) note.style.display = 'none';
+            } else {
+                statusText.textContent = 'Send directly from your Zoho Mail account — no App Password needed.';
+                connectBtn.textContent = 'Connect Zoho';
+                disconnectBtn.style.display = 'none';
+                if (note) {
+                    if (s.zohoConfigured === false && isAdmin) {
+                        note.style.display = 'block';
+                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>ZOHO_CLIENT_ID</code> and <code>ZOHO_CLIENT_SECRET</code> in Render environment variables to enable 1-click Zoho Mail OAuth (hidden from regular users until configured).';
+                    } else {
+                        note.style.display = 'none';
+                    }
+                }
+            }
+        }
+
+        document.getElementById('btn-connect-zoho')?.addEventListener('click', async () => {
+            const btn = document.getElementById('btn-connect-zoho');
+            btn.disabled = true;
+            btn.textContent = 'Opening Zoho…';
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/zoho/connect?returnOrigin=${encodeURIComponent(location.origin)}`, { headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success || !data.url) {
+                    showToast(data.error || 'Zoho connection is unavailable right now.', 'err');
+                    btn.disabled = false;
+                    btn.textContent = 'Connect Zoho';
+                    return;
+                }
+                location.href = data.url;
+            } catch {
+                showToast('Network error starting Zoho sign-in.', 'err');
+                btn.disabled = false;
+                btn.textContent = 'Connect Zoho';
+            }
+        });
+
+        document.getElementById('btn-disconnect-zoho')?.addEventListener('click', async () => {
+            if (!confirm('Disconnect your Zoho Mail account from MailPilot?')) return;
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/zoho/disconnect`, { method: 'POST', headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) { showToast(data.error || 'Failed to disconnect Zoho.', 'err'); return; }
+                settings.zohoConnected = false;
+                settings.zohoEmail = '';
+                renderZohoOAuthUI(settings);
+                showToast('Zoho Mail disconnected.');
+            } catch {
+                showToast('Network error disconnecting Zoho.', 'err');
+            }
+        });
 
         document.getElementById('btn-connect-outlook')?.addEventListener('click', async () => {
             const btn = document.getElementById('btn-connect-outlook');

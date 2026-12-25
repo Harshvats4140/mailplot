@@ -708,3 +708,54 @@
                 if (confirm('Clear all MailPilot data?')) { localStorage.clear(); location.reload(); }
             });
         });
+
+
+// ── Personal Saved Templates (server + Supabase app_kv) ──────
+async function loadServerSavedTemplates() {
+    const section = document.getElementById('my-templates-section');
+    const grid = document.getElementById('my-templates-grid');
+    if (!section || !grid) return;
+    try {
+        const headers = await getAuthHeaders();
+        const res = await fetch(`${window.API_BASE_URL}/api/templates`, { headers });
+        const data = await res.json().catch(() => ({}));
+        const list = Array.isArray(data?.data) ? data.data : [];
+        if (!list.length) { section.style.display = 'none'; return; }
+        section.style.display = '';
+        grid.innerHTML = list.map(t => `
+          <div class="tpl-card-item" style="padding:1rem;display:flex;flex-direction:column;gap:0.6rem;border:1px solid var(--border);border-radius:12px;background:var(--bg2)">
+            <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
+              <strong style="font-size:0.95rem">${esc(t.name)}</strong>
+              <span class="badge badge-blue">${esc(t.category || 'Custom')}</span>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text2)">${esc(t.subject || 'No default subject')}</div>
+            <div style="display:flex;gap:0.4rem;margin-top:auto">
+              <button type="button" class="btn btn-primary btn-sm" data-use-saved="${esc(t.id)}">Use in Composer</button>
+              <button type="button" class="btn btn-outline btn-sm" data-del-saved="${esc(t.id)}" style="color:var(--red2)">Delete</button>
+            </div>
+          </div>
+        `).join('');
+        grid.querySelectorAll('[data-use-saved]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tpl = list.find(x => x.id === btn.dataset.useSaved);
+                if (!tpl) return;
+                const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+                meta.subject = tpl.subject || meta.subject || '';
+                meta.customHtml = tpl.html;
+                meta.codeEdited = true;
+                localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+                location.href = 'composer.html';
+            });
+        });
+        grid.querySelectorAll('[data-del-saved]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm('Delete this saved template?')) return;
+                const h = await getAuthHeaders();
+                await fetch(`${window.API_BASE_URL}/api/templates/${encodeURIComponent(btn.dataset.delSaved)}`, { method: 'DELETE', headers: h });
+                showToast('Template deleted.');
+                loadServerSavedTemplates();
+            });
+        });
+    } catch { /* ignore */ }
+}
+document.addEventListener('DOMContentLoaded', loadServerSavedTemplates);
