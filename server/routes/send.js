@@ -294,8 +294,19 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       trackedHtml += trackingPixelTag;
     }
 
+    const realUserName = String(
+      fromNameVal ||
+      settings.fromName ||
+      settings.sigName ||
+      settings.orgName ||
+      req.user.user_metadata?.full_name ||
+      req.user.user_metadata?.name ||
+      (req.user.email ? req.user.email.split('@')[0] : '') ||
+      'MailPilot Studio'
+    ).trim();
+
     const mailOptions = {
-      from: `"${fromNameVal || 'MailPilot Studio'}" <${fromEmailVal || userVal}>`,
+      from: `"${realUserName}" <${fromEmailVal || userVal}>`,
       to,
       subject,
       html: trackedHtml,
@@ -321,7 +332,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
               gmailTokenExpiry: expiresAt
             });
           },
-          fromName: fromNameVal || settings.fromName || 'MailPilot Studio',
+          fromName: realUserName,
           fromEmail: gmailFromEmail,
           to,
           subject,
@@ -424,7 +435,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     if (apiProvider === 'brevo') {
       try {
         const info = await sendBrevoREST(passVal.trim(), {
-          fromName: fromNameVal || 'MailPilot Studio',
+          fromName: realUserName,
           fromEmail: fromEmailVal || userVal,
           to,
           subject,
@@ -440,7 +451,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     if (apiProvider === 'resend') {
       try {
         const info = await sendResendREST(passVal.trim(), {
-          fromName: fromNameVal || 'MailPilot Studio',
+          fromName: realUserName,
           fromEmail: fromEmailVal || userVal,
           to,
           subject,
@@ -456,7 +467,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     if (apiProvider === 'sendgrid') {
       try {
         await sendSendGridREST(passVal.trim(), {
-          fromName: fromNameVal || 'MailPilot Studio',
+          fromName: realUserName,
           fromEmail: fromEmailVal || userVal,
           to,
           subject,
@@ -475,7 +486,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       try {
         const payload = {
           from: fromEmailVal || userVal,
-          from_name: fromNameVal || 'MailPilot Studio',
+          from_name: realUserName,
           sender_email: fromEmailVal || userVal,
           sender_id: fromEmailVal || userVal,
           to,

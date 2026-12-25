@@ -132,7 +132,14 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
               const latest = store.read(owner, 'settings') || {};
               store.write(owner, 'settings', { ...latest, gmailAccessToken: encrypt(accessToken), gmailTokenExpiry: expiresAt });
             },
-            fromName: settings.fromName || 'MailPilot Studio',
+            fromName: String(
+              settings.fromName ||
+              settings.sigName ||
+              settings.orgName ||
+              item.ownerName ||
+              (ownerEmail ? ownerEmail.split('@')[0] : '') ||
+              'MailPilot Studio'
+            ).trim(),
             fromEmail: settings.gmailEmail || settings.fromEmail,
             to: recipient.email, subject, html, unsubscribeUrl: optOut
           });
