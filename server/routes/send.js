@@ -244,6 +244,10 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       ...(req.body.memberId ? { id: req.body.memberId } : {}),
       token: optOutToken
     })}`;
+    const oneClickOptOut = `${baseUrl}/api/unsubscribe?${new URLSearchParams({
+      token: optOutToken,
+      table: 'users'
+    })}`;
 
     // Replace both {{unsubscribe_url}} placeholders and any accidentally hardcoded localhost unsubscribe URLs
     let trackedHtml = html
@@ -290,7 +294,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       subject,
       html: trackedHtml,
       headers: {
-        'List-Unsubscribe': `<${optOut}>`,
+        'List-Unsubscribe': `<${oneClickOptOut}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
       }
     };
@@ -316,7 +320,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           to,
           subject,
           html: trackedHtml,
-          unsubscribeUrl: optOut
+          unsubscribeUrl: oneClickOptOut
         });
         return respond(200, { success: true, messageId: info.id, transport: 'gmail-api' });
       } catch (error) {
@@ -357,7 +361,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           to,
           subject,
           html: trackedHtml,
-          unsubscribeUrl: optOut
+          unsubscribeUrl: oneClickOptOut
         });
         return respond(200, { success: true, messageId: info.id, transport: 'outlook-api' });
       } catch (error) {
@@ -419,7 +423,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           to,
           subject,
           html: trackedHtml,
-          unsubscribeUrl: optOut
+          unsubscribeUrl: oneClickOptOut
         });
         return respond(200, { success: true, messageId: info.messageId || 'Brevo-API' });
       } catch (error) {
@@ -435,7 +439,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           to,
           subject,
           html: trackedHtml,
-          unsubscribeUrl: optOut
+          unsubscribeUrl: oneClickOptOut
         });
         return respond(200, { success: true, messageId: info.id || 'Resend-API' });
       } catch (error) {
@@ -451,7 +455,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           to,
           subject,
           html: trackedHtml,
-          unsubscribeUrl: optOut
+          unsubscribeUrl: oneClickOptOut
         });
         return respond(200, { success: true, messageId: 'SendGrid-API' });
       } catch (error) {

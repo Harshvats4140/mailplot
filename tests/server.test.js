@@ -457,3 +457,50 @@ test('iam: 4-role model (owner/admin/manager/user), owner-only role changes, and
     store.close();
   }
 });
+
+test('members: user-portal isolation prevents owner/admin from seeing other users contacts without ?all=true', () => {
+  const store = openStore(':memory:');
+  try {
+    const owner = { id: 'owner-1', email: 'owner@example.com' };
+    const friend = { id: 'friend-2', email: 'friend@example.com' };
+    store.identify(owner);
+    store.identify(friend);
+
+    store.saveContacts(owner, false, [{ name: 'Owner Contact', email: 'oc@example.com', group: 'General' }]);
+    store.saveContacts(friend, false, [{ name: 'Friend Contact', email: 'fc@example.com', group: 'General' }]);
+
+    // Regular user-portal query (allowAll=false) returns ONLY own contacts — even for Owner/Admin
+    const ownOnly = store.contacts(owner, false);
+    assert.equal(ownOnly.length, 1);
+    assert.equal(ownOnly[0].email, 'oc@example.com');
+
+    // Admin panel explicit all=true query (allowAll=true) sees both users' contacts
+    const adminAll = store.contacts(owner, true);
+    assert.equal(adminAll.length, 2);
+  } finally {
+    store.close();
+  }
+});
+
+test('preferences: unsubscribe fallback matches by email even when stale mp_ ID differs', () => {
+  const store = openStore(':memory:');
+  try {
+    const user = { id: 'u-1', email: 'sender@example.com' };
+    store.identify(user);
+    const [saved] = store.saveContacts(user, false, [{ name: 'Alice', email: 'Alice@Example.com', group: 'General' }]);
+
+    // Stale ID (e.g. after DB reset/re-import) fails by ID (0 rows), succeeds by case-insensitive email fallback (>=1)
+    assert.equal(store.setPreference('alice@example.com', true, 'mp_old_deleted_id'), 0);
+    assert.ok(store.setPreference('alice@example.com', true) >= 1);
+
+    const after = store.contacts(user, false).find(c => c.id === saved.id);
+    assert.equal(after.custom.unsubscribed, true);
+
+    // Resubscribe restores cleanly
+    assert.ok(store.setPreference('alice@example.com', false) >= 1);
+    const resub = store.contacts(user, false).find(c => c.id === saved.id);
+    assert.equal(Boolean(resub.custom.unsubscribed), false);
+  } finally {
+    store.close();
+  }
+});

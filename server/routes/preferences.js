@@ -8,12 +8,16 @@ function createPreferencesRouter(store, authLimiter) {
 
   async function updatePreference(req, res, unsubscribe) {
     try {
-      const preference = verifyPreferenceToken(req.body.token, 'unsubscribe');
+      const rawToken = req.body?.token || req.query?.token || '';
+      const preference = verifyPreferenceToken(String(rawToken), 'unsubscribe');
       if (!preference) {
-        return res.status(400).json({ success: false, error: 'A valid preference link is required.' });
+        return res.status(400).json({
+          success: false,
+          error: 'This unsubscribe link is invalid or expired. Please use the link from your latest email.'
+        });
       }
-      const email = preference.email;
-      const table = req.body.table || 'users';
+      const email = String(preference.email || '').trim().toLowerCase();
+      const table = req.body?.table || req.query?.table || 'users';
       if (!email) {
         return res.status(400).json({ success: false, error: 'Email is required' });
       }
@@ -21,45 +25,64 @@ function createPreferencesRouter(store, authLimiter) {
         return res.status(400).json({ success: false, error: 'Invalid table name' });
       }
 
-      const id = preference.id;
-      if (typeof email !== 'string' || (id && typeof id !== 'string')) {
-        return res.status(400).json({ success: false, error: 'Invalid address.' });
+      const id = String(preference.id || '').trim();
+
+      // Handle test emails sent from Composer/Broadcast cleanly
+      if (id === 'test') {
+        return res.json({
+          success: true,
+          message: unsubscribe
+            ? 'Test unsubscribe link verified (no member list record was changed).'
+            : 'Test resubscribe link verified.'
+        });
       }
+
+      // 1) Update local SQLite store (by ID first, then by email fallback across restarts)
+      let updatedLocal = false;
       if (!id || id.startsWith('mp_')) {
-        if (store.setPreference(email, unsubscribe, id)) return res.json({ success: true });
-        if (id) return res.status(404).json({ success: false, error: 'Recipient not found.' });
+        updatedLocal = store.setPreference(email, unsubscribe, id || undefined) ||
+          (id ? store.setPreference(email, unsubscribe) : false);
+      } else {
+        updatedLocal = store.setPreference(email, unsubscribe);
       }
 
-      const fetchResponse = await fetch(
-        `${SUPABASE_URL}/rest/v1/${table}?email=eq.${encodeURIComponent(email)}&select=id,custom`,
-        { headers: serviceHeaders() }
-      );
-      if (!fetchResponse.ok) {
-        throw new Error(`Failed to fetch user: ${fetchResponse.statusText}`);
-      }
-
-      const users = await fetchResponse.json();
-      if (!users || users.length === 0) {
-        return res.status(404).json({ success: false, error: 'Recipient not found' });
-      }
-
-      const user = users[0];
-      const custom = { ...(user.custom || {}) };
-      if (unsubscribe) custom.unsubscribed = true;
-      else delete custom.unsubscribed;
-
-      const updateResponse = await fetch(
-        `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(user.id)}`,
-        {
-          method: 'PATCH',
-          headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ custom })
+      // 2) Always check Supabase users (case-insensitive) so Render restarts or dual records never cause 404s
+      let updatedRemote = false;
+      try {
+        const fetchResponse = await fetch(
+          `${SUPABASE_URL}/rest/v1/${table}?email=ilike.${encodeURIComponent(email)}&select=id,email,custom`,
+          { headers: serviceHeaders() }
+        );
+        if (fetchResponse.ok) {
+          const users = await fetchResponse.json();
+          if (Array.isArray(users) && users.length > 0) {
+            const exact = id && !id.startsWith('mp_') ? users.filter(u => u.id === id) : [];
+            const targets = exact.length ? exact : users;
+            for (const user of targets) {
+              const custom = { ...(user.custom || {}) };
+              if (unsubscribe) custom.unsubscribed = true;
+              else delete custom.unsubscribed;
+              const updateResponse = await fetch(
+                `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(user.id)}`,
+                {
+                  method: 'PATCH',
+                  headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                  body: JSON.stringify({ custom })
+                }
+              );
+              if (updateResponse.ok) updatedRemote = true;
+            }
+          }
         }
-      );
+      } catch (remoteErr) {
+        console.warn('Supabase preference update warning:', remoteErr.message);
+      }
 
-      if (!updateResponse.ok) {
-        const errText = await updateResponse.text();
-        throw new Error(`Failed to update preference status: ${errText}`);
+      if (!updatedLocal && !updatedRemote) {
+        return res.status(404).json({
+          success: false,
+          error: 'This email address is no longer on the sender’s list.'
+        });
       }
 
       res.json({

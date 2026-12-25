@@ -418,7 +418,9 @@ async function fetchMembersFromSupabase() {
   try {
     const table = getSupabaseTableName();
     const headers = await getAuthHeaders();
-    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
+    const isAdminView = _currentPage === 'admin';
+    const allParam = isAdminView ? '&all=true' : '';
+    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}${allParam}`, {
       headers: headers
     });
     if (!response.ok) throw new Error(response.statusText);
@@ -437,31 +439,37 @@ async function fetchMembersFromSupabase() {
         is_deleted: !!remote.is_deleted
       }));
 
-      // Filter out deleted IDs
+      // Filter out locally deleted IDs
       const filteredRemote = remoteMembers.filter(m => !deletedIds.has(m.id));
+      const myEmail = (typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '').trim().toLowerCase();
 
-      const localMembers = STATE.members || [];
-      const mergedMap = new Map();
-
-      // remote first
-      filteredRemote.forEach(m => mergedMap.set(m.email.toLowerCase(), m));
-      // Preserve unsynced local entries while keeping server subscription changes.
-      localMembers.forEach(m => {
-        if (!deletedIds.has(m.id)) {
+      if (isAdminView) {
+        // Admin Panel displays the full server directory without polluting the User Portal cache.
+        STATE.members = filteredRemote;
+      } else {
+        const mergedMap = new Map();
+        filteredRemote.forEach(m => mergedMap.set(m.email.toLowerCase(), m));
+        // Only keep unsynced local entries created by the signed-in user (never leaked from Admin cache).
+        (STATE.members || []).forEach(m => {
+          if (deletedIds.has(m.id)) return;
+          const creator = String(m.custom?.created_by || '').trim().toLowerCase();
+          if (creator && myEmail && creator !== myEmail) return;
+          if (m.id && String(m.id).startsWith('mp_') && !mergedMap.has(m.email.toLowerCase())) return;
           const key = m.email.toLowerCase();
-          if (!mergedMap.has(key)) mergedMap.set(key, m);
-        }
-      });
-
-      STATE.members = Array.from(mergedMap.values());
+          if (!mergedMap.has(key) && !creator) mergedMap.set(key, m);
+        });
+        STATE.members = Array.from(mergedMap.values());
+        safeSaveMembersCache(STATE.members);
+      }
 
       const groups = Array.from(new Set(STATE.members.map(m => m.group || 'General')));
       for (const group of STATE.groups) if (!groups.includes(group)) groups.push(group);
       if (!groups.includes('General')) groups.unshift('General');
       STATE.groups = groups;
 
-      safeSaveMembersCache(STATE.members);
-      try { localStorage.setItem('mf_groups', JSON.stringify(STATE.groups)); } catch {}
+      if (!isAdminView) {
+        try { localStorage.setItem('mf_groups', JSON.stringify(STATE.groups)); } catch {}
+      }
 
       updateMemberBadge();
       if (typeof refreshComposerMembers === 'function') refreshComposerMembers();

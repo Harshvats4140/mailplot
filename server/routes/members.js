@@ -26,16 +26,17 @@ function publicMember(row, ownerNames = {}) {
   };
 }
 
-async function legacyMembers(req, filters = {}, single = false) {
+async function legacyMembers(req, filters = {}, single = false, allowAll = false) {
   const rows = [];
-  const admin = isAdminUser(req);
+  const allScope = allowAll && isAdminUser(req);
+  const myEmail = String(req.user.email || '').trim().toLowerCase();
   const query = new URLSearchParams({
     select: 'id,name,email,phone,college,group,custom,is_deleted',
     order: 'id',
     limit: 500,
     ...filters
   });
-  if (!admin) {
+  if (!allScope) {
     query.set('custom->>created_by', 'eq.' + req.user.email);
     query.set('is_deleted', 'eq.false');
   }
@@ -49,7 +50,9 @@ async function legacyMembers(req, filters = {}, single = false) {
     rows.push(...page);
     if (single || page.length < 500) break;
   } while (true);
-  return rows.filter(row => row.email && (admin || (!row.is_deleted && row.custom?.created_by === req.user.email)));
+  return rows.filter(row =>
+    row.email && (allScope || (!row.is_deleted && String(row.custom?.created_by || '').trim().toLowerCase() === myEmail))
+  );
 }
 
 async function changeLegacy(id, method, payload) {
@@ -93,13 +96,16 @@ function createMembersRouter(store, requireAuth) {
     }
     try {
       const admin = isAdminUser(req);
-      const ownerNames = admin ? (await fetchAuthOwnerDirectory()).byEmail : {};
-      const contacts = store.contacts(req.user, admin).map(row => publicMember(row, ownerNames));
+      // Strict user isolation: User Portal pages ALWAYS receive only the signed-in user's own members.
+      // Only the Admin Panel explicitly passes ?all=true.
+      const getAll = req.query.all === 'true' && admin;
+      const ownerNames = getAll ? (await fetchAuthOwnerDirectory()).byEmail : {};
+      const contacts = store.contacts(req.user, getAll).map(row => publicMember(row, ownerNames));
       let legacy = [];
       let warning;
       try {
-        const leg = (await legacyMembers(req)).map(row => publicMember(row, ownerNames));
-        legacy = admin ? leg : leg.filter(row => !row.custom?.user_hidden);
+        const leg = (await legacyMembers(req, {}, false, getAll)).map(row => publicMember(row, ownerNames));
+        legacy = getAll ? leg : leg.filter(row => !row.custom?.user_hidden);
       } catch {
         warning = 'Supabase contacts are unavailable. Showing server contacts only.';
       }
