@@ -14,6 +14,36 @@ const { openStore } = require('../server/store');
 const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken } = require('../server/lib/crypto');
 const { isPrivateAddress, validateSmtpHost, detectHttpApiProvider, formatSmtpError } = require('../server/lib/smtp');
 const { createOAuthState, verifyOAuthState, buildRawMimeMessage } = require('../server/lib/gmailApi');
+const { buildOutlookAuthUrl, buildOutlookMailPayload } = require('../server/lib/outlookApi');
+
+test('outlookApi: buildOutlookAuthUrl and buildOutlookMailPayload build valid OAuth and Graph requests', () => {
+  const prevId = process.env.MICROSOFT_CLIENT_ID;
+  const prevTenant = process.env.MICROSOFT_TENANT_ID;
+  try {
+    process.env.MICROSOFT_CLIENT_ID = 'ms-client-id-123';
+    process.env.MICROSOFT_TENANT_ID = 'common';
+    const url = buildOutlookAuthUrl('https://mailpilot-studio.onrender.com/api/outlook/callback', 'state-abc');
+    assert.ok(url.startsWith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?'));
+    assert.ok(url.includes('client_id=ms-client-id-123'));
+    assert.ok(url.includes('Mail.Send'));
+    assert.ok(url.includes('offline_access'));
+  } finally {
+    if (prevId === undefined) delete process.env.MICROSOFT_CLIENT_ID; else process.env.MICROSOFT_CLIENT_ID = prevId;
+    if (prevTenant === undefined) delete process.env.MICROSOFT_TENANT_ID; else process.env.MICROSOFT_TENANT_ID = prevTenant;
+  }
+
+  const payload = buildOutlookMailPayload({
+    to: 'member@example.com',
+    subject: 'Hello Outlook',
+    html: '<p>Hi!</p>',
+    unsubscribeUrl: 'https://www.mailpilot.cv/unsubscribe.html?token=abc'
+  });
+  assert.equal(payload.message.subject, 'Hello Outlook');
+  assert.equal(payload.message.toRecipients[0].emailAddress.address, 'member@example.com');
+  assert.equal(payload.message.body.contentType, 'HTML');
+  assert.equal(payload.message.internetMessageHeaders[0].name, 'X-List-Unsubscribe');
+  assert.equal(payload.saveToSentItems, true);
+});
 
 test('gmailApi: OAuth state signs, verifies, rejects tampering and expiry', () => {
   const token = createOAuthState({ userId: 'user-123', returnOrigin: 'https://www.mailpilot.cv' });

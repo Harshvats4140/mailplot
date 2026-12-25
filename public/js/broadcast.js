@@ -72,8 +72,9 @@ async function loadSMTPConfigs() {
         const sanitized = { ...s };
         delete sanitized.smtpPass;
         localStorage.setItem('mf_settings', JSON.stringify(sanitized));
-        const configured = Boolean(s.gmailConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
+        const configured = Boolean(s.gmailConnected || s.outlookConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
         window._gmailOAuthConnected = Boolean(s.gmailConnected);
+        window._outlookOAuthConnected = Boolean(s.outlookConnected);
         applySmtpUiState(configured, s);
         return;
       }
@@ -110,11 +111,15 @@ function applySmtpUiState(configured, s = {}) {
     if (gmailBox) gmailBox.style.display = 'none';
     if (summary) summary.style.display = 'flex';
     if (summaryText) {
-      summaryText.textContent = s.gmailConnected
-        ? `Connected with Gmail · ${s.gmailEmail || s.fromEmail || 'Gmail'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`
-        : `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+      if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || !s.gmailConnected)) {
+        summaryText.textContent = `Connected with Outlook · ${s.outlookEmail || s.fromEmail || 'Outlook'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+      } else if (s.gmailConnected) {
+        summaryText.textContent = `Connected with Gmail · ${s.gmailEmail || s.fromEmail || 'Gmail'} — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+      } else {
+        summaryText.textContent = `Saved · ${s.smtpHost} (${s.fromEmail || s.smtpUser}) — Delay ${s.sendDelay || 300}ms, Batch ${s.batchSize || 50}`;
+      }
     }
-    const hideManualControls = Boolean(s.gmailConnected);
+    const hideManualControls = Boolean(s.gmailConnected || s.outlookConnected);
     if (editBtn) editBtn.style.display = hideManualControls ? 'none' : '';
     if (toggleBtn) toggleBtn.style.display = hideManualControls ? 'none' : '';
     if (wrapper) wrapper.style.display = 'none';
@@ -142,7 +147,41 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
     }
     history.replaceState({}, '', location.pathname);
+  } else if (urlParams.get('outlook')) {
+    if (urlParams.get('outlook') === 'connected') {
+      const em = urlParams.get('email') || '';
+      showToast(em ? `Outlook connected: ${em}` : 'Outlook connected!');
+    } else if (urlParams.get('outlook') === 'error') {
+      showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
+    }
+    history.replaceState({}, '', location.pathname);
   }
+
+  document.getElementById('btn-connect-outlook-broadcast')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-connect-outlook-broadcast');
+    const prev = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Opening Microsoft…';
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(
+        `${window.API_BASE_URL}/api/outlook/connect?returnOrigin=${encodeURIComponent(location.origin)}&returnPage=broadcast.html`,
+        { headers }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.url) {
+        showToast(data.error || 'Could not start Microsoft sign-in.', 'err');
+        btn.disabled = false;
+        btn.innerHTML = prev;
+        return;
+      }
+      location.href = data.url;
+    } catch {
+      showToast('Network error starting Microsoft sign-in.', 'err');
+      btn.disabled = false;
+      btn.innerHTML = prev;
+    }
+  });
 
   document.getElementById('btn-connect-gmail-broadcast')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-connect-gmail-broadcast');
@@ -605,7 +644,7 @@ async function tick(audience) {
   const fromName = document.getElementById('smtp-from-name')?.value || '';
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
-  if (smtpPass || window._gmailOAuthConnected) {
+  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected) {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
     let attempt = 0;
@@ -634,7 +673,7 @@ async function tick(audience) {
 
         const result = await response.json();
         if (response.ok && result.success) {
-          const via = result.transport === 'gmail-api' ? 'Gmail API' : 'Real SMTP';
+          const via = result.transport === 'gmail-api' ? 'Gmail API' : (result.transport === 'outlook-api' ? 'Outlook API' : 'Real SMTP');
           addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (${via})${attempt > 1 ? ' [retry]' : ''}`, 'ok');
           const deliveredEl = document.getElementById('bc-delivered');
           if (deliveredEl) deliveredEl.textContent = parseInt(deliveredEl.textContent || '0') + 1;
@@ -724,9 +763,11 @@ function startBroadcast() {
     const batchSize = parseInt(document.getElementById('smtp-batch-size')?.value || '50');
     addLog(`Starting broadcast to ${audience.length} members (batches of ${batchSize})...`, 'sys');
     addLog(
-      window._gmailOAuthConnected
-        ? 'Method: Connected Gmail account'
-        : `SMTP: ${document.getElementById('smtp-host')?.value}:${document.getElementById('smtp-port')?.value}`,
+      window._outlookOAuthConnected && !window._gmailOAuthConnected
+        ? 'Method: Connected Outlook account'
+        : window._gmailOAuthConnected
+          ? 'Method: Connected Gmail account'
+          : `SMTP: ${document.getElementById('smtp-host')?.value}:${document.getElementById('smtp-port')?.value}`,
       'info'
     );
     addLog(`From: ${document.getElementById('smtp-from-name')?.value} <${document.getElementById('smtp-from-email')?.value}>`, 'info');
@@ -873,8 +914,8 @@ function resetBroadcast() {
 }
 
 async function confirmBroadcastStart() {
-  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected) {
-    showToast('Connect Gmail or configure SMTP in Settings before sending.', 'warn');
+  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected) {
+    showToast('Connect Gmail or Outlook in Settings before sending.', 'warn');
     return;
   }
   let remainingQuota;

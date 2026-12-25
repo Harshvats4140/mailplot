@@ -452,7 +452,7 @@
         }
         function updateSmtpDot() {
             const dot = document.getElementById('smtp-status-dot');
-            if (dot) dot.style.background = (settings.gmailConnected || settings.smtpHost) ? 'var(--green)' : 'var(--text2)';
+            if (dot) dot.style.background = (settings.gmailConnected || settings.outlookConnected || settings.smtpHost) ? 'var(--green)' : 'var(--text2)';
         }
 
         document.getElementById('btn-export-backup').addEventListener('click', () => {
@@ -788,10 +788,23 @@
                         showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
                     }
                     history.replaceState({}, '', location.pathname + '#smtp');
+                } else if (urlParams.get('outlook')) {
+                    document.querySelector('[data-target="smtp"]')?.click();
+                    if (urlParams.get('outlook') === 'connected') {
+                        const em = urlParams.get('email') || '';
+                        showToast(em ? `Outlook connected: ${em}` : 'Outlook connected successfully!');
+                        if (typeof window.completeSetupStep === 'function') {
+                            window.completeSetupStep('smtp');
+                        }
+                    } else if (urlParams.get('outlook') === 'error') {
+                        showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
+                    }
+                    history.replaceState({}, '', location.pathname + '#smtp');
                 } else if (location.hash === '#smtp') {
                     document.querySelector('[data-target="smtp"]')?.click();
                 }
                 renderGmailOAuthUI(settings);
+                renderOutlookOAuthUI(settings);
                 bindFormListeners();
                 refreshDataStats();
                 updateSaveStatus();
@@ -1124,8 +1137,83 @@
                 }
             }
             const dot = document.getElementById('smtp-status-dot');
-            if (dot) dot.style.background = (s.gmailConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
+            if (dot) dot.style.background = (s.gmailConnected || s.outlookConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
         }
+
+        function renderOutlookOAuthUI(s = {}) {
+            const statusText = document.getElementById('outlook-oauth-status-text');
+            const connectBtn = document.getElementById('btn-connect-outlook');
+            const disconnectBtn = document.getElementById('btn-disconnect-outlook');
+            const note = document.getElementById('outlook-oauth-note');
+            if (!statusText || !connectBtn || !disconnectBtn) return;
+
+            if (s.outlookConnected) {
+                statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.outlookEmail || 'Outlook account')}</strong> — ready to send directly from your Microsoft account.`;
+                connectBtn.innerHTML = '<i class="fa-brands fa-microsoft"></i> Reconnect';
+                disconnectBtn.style.display = 'inline-flex';
+                if (note) note.style.display = 'none';
+            } else {
+                statusText.textContent = 'Send directly from your Outlook, Hotmail, or Microsoft 365 account — no App Password needed.';
+                connectBtn.innerHTML = '<i class="fa-brands fa-microsoft"></i> Connect Outlook';
+                disconnectBtn.style.display = 'none';
+                if (note) {
+                    const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
+                    if (s.outlookConfigured === false && isAdmin) {
+                        note.style.display = 'block';
+                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_CLIENT_SECRET</code> in Render environment variables to enable 1-click Outlook OAuth.';
+                    } else {
+                        note.style.display = 'none';
+                    }
+                }
+            }
+            const dot = document.getElementById('smtp-status-dot');
+            if (dot) dot.style.background = (s.gmailConnected || s.outlookConnected || s.smtpHost) ? 'var(--green)' : 'var(--text2)';
+        }
+
+        document.getElementById('btn-connect-outlook')?.addEventListener('click', async () => {
+            const btn = document.getElementById('btn-connect-outlook');
+            const prev = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Opening Microsoft…';
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/outlook/connect?returnOrigin=${encodeURIComponent(location.origin)}`, { headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success || !data.url) {
+                    showToast(data.error || 'Outlook connection is unavailable right now.', 'err');
+                    btn.disabled = false;
+                    btn.innerHTML = prev;
+                    return;
+                }
+                location.href = data.url;
+            } catch {
+                showToast('Network error starting Microsoft sign-in.', 'err');
+                btn.disabled = false;
+                btn.innerHTML = prev;
+            }
+        });
+
+        document.getElementById('btn-disconnect-outlook')?.addEventListener('click', async () => {
+            if (!confirm('Disconnect your Outlook account from MailPilot?')) return;
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/outlook/disconnect`, { method: 'POST', headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || 'Failed to disconnect Outlook.', 'err');
+                    return;
+                }
+                settings.outlookConnected = false;
+                settings.outlookEmail = '';
+                const sanitized = { ...settings };
+                delete sanitized.smtpPass;
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
+                renderOutlookOAuthUI(settings);
+                showToast('Outlook disconnected.');
+            } catch {
+                showToast('Network error disconnecting Outlook.', 'err');
+            }
+        });
 
         document.getElementById('btn-connect-gmail')?.addEventListener('click', async () => {
             const btn = document.getElementById('btn-connect-gmail');

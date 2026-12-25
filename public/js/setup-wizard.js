@@ -8,12 +8,12 @@
       id: 'smtp',
       num: 1,
       short: 'Connect email',
-      title: 'Step 1: Connect your Gmail account',
-      desc: 'Click Connect Gmail once — no App Password needed! MailPilot keeps your account connected securely.',
+      title: 'Step 1: Connect Gmail or Outlook',
+      desc: 'Click Connect Gmail or Connect Outlook once — no App Password needed! MailPilot keeps your account connected securely.',
       page: 'setting.html',
-      cta: 'Connect Gmail',
+      cta: 'Connect email',
       helpUrl: 'setting.html#smtp',
-      helpLabel: '1-Click Gmail'
+      helpLabel: '1-Click Connect'
     },
     {
       id: 'members',
@@ -95,7 +95,7 @@
       try {
         const s = JSON.parse(localStorage.getItem('mf_settings') || '{}');
         const m = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
-        if (s.gmailConnected || (s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
+        if (s.gmailConnected || s.outlookConnected || (s.smtpHost && s.fromEmail) || (m.smtpHost && m.smtpFromEmail)) {
           doneMap.smtp = true;
           changed = true;
         }

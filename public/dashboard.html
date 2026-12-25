@@ -158,7 +158,11 @@
           const data = await res.json();
           if (data.success && data.settings) {
             const s = data.settings;
-            if (s.gmailConnected) {
+            if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || !s.gmailConnected)) {
+              host = 'Outlook';
+              port = 'Connected';
+              user = s.outlookEmail || s.fromEmail || '—';
+            } else if (s.gmailConnected) {
               host = 'Gmail';
               port = 'Connected';
               user = s.gmailEmail || s.fromEmail || '—';

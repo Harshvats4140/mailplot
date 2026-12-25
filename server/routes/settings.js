@@ -6,21 +6,28 @@ const { validateSmtpHost, createVerifyTransporter, detectHttpApiProvider, format
 const { serviceHeaders } = require('../middleware/auth');
 
 const { isGmailOAuthConfigured } = require('../lib/gmailApi');
+const { isOutlookOAuthConfigured } = require('../lib/outlookApi');
 
 function publicSettings(settings) {
   const {
     aiApiKey, aiProvider, aiModel, aiBaseUrl,
     gmailAccessToken, gmailRefreshToken, gmailTokenExpiry,
+    outlookAccessToken, outlookRefreshToken, outlookTokenExpiry,
     ...rest
   } = settings;
   const gmailConnected = Boolean(gmailRefreshToken);
+  const outlookConnected = Boolean(outlookRefreshToken);
   return {
     ...rest,
     smtpPass: settings.smtpPass ? '••••••••' : '',
     gmailConnected,
     gmailConfigured: isGmailOAuthConfigured(),
     gmailEmail: gmailConnected ? (settings.gmailEmail || '') : '',
-    gmailConnectedAt: gmailConnected ? (settings.gmailConnectedAt || '') : ''
+    gmailConnectedAt: gmailConnected ? (settings.gmailConnectedAt || '') : '',
+    outlookConnected,
+    outlookConfigured: isOutlookOAuthConfigured(),
+    outlookEmail: outlookConnected ? (settings.outlookEmail || '') : '',
+    outlookConnectedAt: outlookConnected ? (settings.outlookConnectedAt || '') : ''
   };
 }
 
@@ -60,12 +67,17 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
         return res.status(400).json({ success: false, error: 'Invalid settings.' });
       }
       const saved = { ...current, ...next };
-      // Never allow client POST /api/settings to tamper with server-managed Gmail OAuth tokens
+      // Never allow client POST /api/settings to tamper with server-managed OAuth tokens
       saved.gmailAccessToken = current.gmailAccessToken;
       saved.gmailRefreshToken = current.gmailRefreshToken;
       saved.gmailTokenExpiry = current.gmailTokenExpiry;
       saved.gmailEmail = current.gmailEmail;
       saved.gmailConnectedAt = current.gmailConnectedAt;
+      saved.outlookAccessToken = current.outlookAccessToken;
+      saved.outlookRefreshToken = current.outlookRefreshToken;
+      saved.outlookTokenExpiry = current.outlookTokenExpiry;
+      saved.outlookEmail = current.outlookEmail;
+      saved.outlookConnectedAt = current.outlookConnectedAt;
       if (next.smtpPass === undefined || next.smtpPass === '••••••••') saved.smtpPass = current.smtpPass;
       else saved.smtpPass = encrypt(next.smtpPass);
       if (next.smtpPass && !saved.smtpPass) {
@@ -91,6 +103,13 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
           success: true,
           mode: 'gmail-oauth',
           message: `Connected with Gmail (${savedSettings.gmailEmail || 'Gmail'}).`
+        });
+      }
+      if ((!host || !user || !decryptedPass) && savedSettings.outlookRefreshToken) {
+        return res.json({
+          success: true,
+          mode: 'outlook-oauth',
+          message: `Connected with Outlook (${savedSettings.outlookEmail || 'Outlook'}).`
         });
       }
 

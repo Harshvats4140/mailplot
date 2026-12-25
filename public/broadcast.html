@@ -111,20 +111,25 @@
               </div>
             </div>
 
-            <!-- 1-Click Connect Gmail CTA (shown when not yet connected) -->
+            <!-- 1-Click Connect Email CTA (shown when not yet connected) -->
             <div id="bc-gmail-connect-box" style="display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap; padding:0.85rem 1rem; border-radius:var(--r); background:linear-gradient(135deg,rgba(234,67,53,0.08),var(--bg2) 65%); border:1px solid rgba(234,67,53,0.35); margin-bottom:0.5rem">
               <div style="display:flex; align-items:center; gap:0.7rem; min-width:0; flex:1">
                 <span style="width:36px; height:36px; border-radius:9px; background:rgba(234,67,53,0.14); color:#ea4335; display:inline-flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0">
                   <i class="fa-brands fa-google"></i>
                 </span>
                 <div>
-                  <div style="font-weight:700; font-size:0.88rem; color:var(--text)">Connect Gmail in 1 click</div>
-                  <div style="font-size:0.76rem; color:var(--text2)">Send directly from your Gmail or Google Workspace account — no App Password needed.</div>
+                  <div style="font-weight:700; font-size:0.88rem; color:var(--text)">Connect Gmail or Outlook in 1 click</div>
+                  <div style="font-size:0.76rem; color:var(--text2)">Send directly from your own account — no App Password needed.</div>
                 </div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gmail-broadcast">
-                <i class="fa-brands fa-google"></i> Connect Gmail
-              </button>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-connect-gmail-broadcast">
+                  <i class="fa-brands fa-google"></i> Connect Gmail
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-connect-outlook-broadcast">
+                  <i class="fa-brands fa-microsoft" style="color:#0078d4"></i> Connect Outlook
+                </button>
+              </div>
             </div>
 
             <div id="smtp-saved-summary" style="display:none; margin-bottom:0.25rem; padding:0.65rem 0.85rem; border-radius:var(--r); background:var(--tint); border:1px solid var(--border); font-size:0.82rem; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap">

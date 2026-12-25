@@ -27,6 +27,7 @@ const { createSendRouter } = require('./routes/send');
 const { createAiRouter } = require('./routes/ai');
 const { createAdminsRouter } = require('./routes/admins');
 const { createGmailRouter } = require('./routes/gmail');
+const { createOutlookRouter } = require('./routes/outlook');
 
 const app = express();
 app.set('trust proxy', 1); // Preserve HTTPS protocol & real client IP behind Render/Railway/Nginx/Cloudflare
@@ -141,6 +142,7 @@ app.use(createSendRouter(store, requireAuth, sendLimiter));
 app.use(createAiRouter(store, requireAuth, sendLimiter));
 app.use(createAdminsRouter(store, requireAuth));
 app.use(createGmailRouter(store, requireAuth));
+app.use(createOutlookRouter(store, requireAuth));
 
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {

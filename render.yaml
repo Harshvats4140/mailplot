@@ -38,3 +38,11 @@ services:
       # Optional: defaults to <TRACKING_BASE_URL>/api/gmail/callback
       # - key: GOOGLE_REDIRECT_URI
       #   sync: false
+      # Optional: 1-Click "Connect Outlook / Microsoft 365" (Microsoft Graph API over HTTPS port 443)
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      # Optional: defaults to "common" (supports personal Outlook/Hotmail + work/school M365)
+      # - key: MICROSOFT_TENANT_ID
+      #   value: common

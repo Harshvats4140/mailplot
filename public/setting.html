@@ -1489,6 +1489,34 @@
                     <div id="gmail-oauth-note" style="display:none;font-size:0.78rem;color:var(--text2);padding-top:0.4rem;border-top:1px solid var(--border)"></div>
                 </div>
 
+                <!-- 1-Click Connect Outlook / Microsoft 365 (Microsoft Graph API over HTTPS 443) -->
+                <div class="s-card" id="outlook-oauth-card" style="border:1px solid rgba(0,120,212,0.35);background:linear-gradient(135deg,rgba(0,120,212,0.06),var(--bg2) 60%)">
+                    <div class="s-card-head" style="flex-wrap:wrap;gap:0.75rem">
+                        <div style="display:flex;align-items:center;gap:0.75rem">
+                            <span style="width:40px;height:40px;border-radius:10px;background:rgba(0,120,212,0.12);color:#0078d4;display:inline-flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0">
+                                <i class="fa-brands fa-microsoft"></i>
+                            </span>
+                            <div>
+                                <h3 style="margin:0;display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                                    Connect Outlook / Microsoft 365
+                                </h3>
+                                <p id="outlook-oauth-status-text" style="margin:2px 0 0;font-size:0.8rem;color:var(--text2)">
+                                    Send directly from your Outlook, Hotmail, or Microsoft 365 account — no App Password needed.
+                                </p>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;align-items:center">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-connect-outlook">
+                                <i class="fa-brands fa-microsoft"></i> Connect Outlook
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-disconnect-outlook" style="display:none;color:var(--red2);border-color:rgba(218,54,51,0.35)">
+                                Disconnect
+                            </button>
+                        </div>
+                    </div>
+                    <div id="outlook-oauth-note" style="display:none;font-size:0.78rem;color:var(--text2);padding-top:0.4rem;border-top:1px solid var(--border)"></div>
+                </div>
+
                 <details class="s-card" id="advanced-smtp-details" style="cursor:default">
                     <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;font-weight:650;font-size:0.9rem;color:var(--text)">
                         <span style="display:flex;align-items:center;gap:0.5rem"><i class="fa-solid fa-sliders" style="color:var(--text2)"></i> Advanced: Manual SMTP / API Key <span style="font-size:0.72rem;font-weight:500;color:var(--text2)">(optional)</span></span>

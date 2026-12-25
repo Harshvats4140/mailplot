@@ -2,6 +2,7 @@ const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl } = require('../lib/config');
 const { encrypt, decrypt, createPreferenceToken } = require('../lib/crypto');
 const { sendGmailApi } = require('../lib/gmailApi');
+const { sendOutlookApi } = require('../lib/outlookApi');
 const {
   validateSmtpHost,
   getPooledTransporter,
@@ -147,17 +148,21 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     }
 
     const hasGmailOAuth = Boolean(settings.gmailRefreshToken);
-    const useGmailApi = hasGmailOAuth && !(pass && pass !== '••••••••');
+    const hasOutlookOAuth = Boolean(settings.outlookRefreshToken);
+    const explicitManualPass = Boolean(pass && pass !== '••••••••');
+    const preferredMethod = settings.sendMethod || (hasGmailOAuth ? 'gmail-oauth' : (hasOutlookOAuth ? 'outlook-oauth' : ''));
+    const useOutlookApi = !explicitManualPass && hasOutlookOAuth && (preferredMethod === 'outlook-oauth' || !hasGmailOAuth);
+    const useGmailApi = !explicitManualPass && !useOutlookApi && hasGmailOAuth;
 
     if (passVal && (passVal.startsWith('enc:') || passVal.startsWith('gcm:'))) {
       passVal = decrypt(passVal);
     }
 
-    if (!useGmailApi) {
+    if (!useGmailApi && !useOutlookApi) {
       if (!passVal || passVal === '••••••••') {
         return res.status(400).json({
           success: false,
-          error: 'Missing SMTP password. Connect Gmail in Settings or enter SMTP credentials.'
+          error: 'Connect Gmail or Outlook in Settings, or enter SMTP credentials before sending.'
         });
       }
 
@@ -290,6 +295,45 @@ function createSendRouter(store, requireAuth, sendLimiter) {
             publicMsg = 'Your Gmail daily sending limit was reached. Please try again later.';
           } else {
             publicMsg = 'Could not send via Gmail right now. Please try again shortly.';
+          }
+        }
+        return respond(500, { success: false, error: publicMsg });
+      }
+    }
+
+    // 0b. 1-Click Outlook / Microsoft 365 Graph API (HTTPS port 443)
+    if (useOutlookApi) {
+      try {
+        const info = await sendOutlookApi({
+          accessToken: decrypt(settings.outlookAccessToken),
+          refreshToken: decrypt(settings.outlookRefreshToken),
+          expiresAt: settings.outlookTokenExpiry,
+          onTokenRefresh: ({ accessToken, refreshToken, expiresAt }) => {
+            const latest = store.read(req.user.id, 'settings') || {};
+            store.write(req.user.id, 'settings', {
+              ...latest,
+              outlookAccessToken: encrypt(accessToken),
+              ...(refreshToken ? { outlookRefreshToken: encrypt(refreshToken) } : {}),
+              outlookTokenExpiry: expiresAt
+            });
+          },
+          to,
+          subject,
+          html: trackedHtml,
+          unsubscribeUrl: optOut
+        });
+        return respond(200, { success: true, messageId: info.id, transport: 'outlook-api' });
+      } catch (error) {
+        console.error('Outlook API send failed:', error.message);
+        const admin = isAdminUser(req);
+        let publicMsg = error.message;
+        if (!admin) {
+          if (/expired|revoked|invalid_grant/i.test(error.message)) {
+            publicMsg = 'Your Outlook connection expired. Please open Settings and reconnect Outlook.';
+          } else if (/throttl|rate limit|quota/i.test(error.message)) {
+            publicMsg = 'Your Outlook sending limit was reached. Please try again later.';
+          } else {
+            publicMsg = 'Could not send via Outlook right now. Please try again shortly.';
           }
         }
         return respond(500, { success: false, error: publicMsg });

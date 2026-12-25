@@ -1,0 +1,153 @@
+const express = require('express');
+const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
+const { encrypt } = require('../lib/crypto');
+const { createOAuthState, verifyOAuthState } = require('../lib/gmailApi');
+const {
+  getMicrosoftCredentials,
+  isOutlookOAuthConfigured,
+  buildOutlookAuthUrl,
+  exchangeOutlookCode,
+  fetchOutlookUserEmail
+} = require('../lib/outlookApi');
+const { isAdminUser } = require('../middleware/auth');
+
+function resolveReturnOrigin(req, candidate = '') {
+  const host = req.get('host');
+  const proto = req.headers['x-forwarded-proto']
+    ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+    : (req.protocol || 'http');
+  const selfOrigin = host ? `${proto}://${host}` : '';
+  const origins = [
+    req.headers.origin,
+    candidate,
+    ...ALLOWED_ORIGINS,
+    selfOrigin,
+    resolvePublicBaseUrl(req)
+  ].filter(Boolean);
+
+  for (const raw of origins) {
+    try {
+      const origin = new URL(raw).origin;
+      if (origin === selfOrigin || ALLOWED_ORIGINS.includes(origin)) return origin;
+    } catch { /* skip invalid */ }
+  }
+  return ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
+}
+
+function resolveCallbackUri(req) {
+  const { redirectUri } = getMicrosoftCredentials();
+  if (redirectUri) return redirectUri;
+  return `${resolvePublicBaseUrl(req)}/api/outlook/callback`;
+}
+
+function createOutlookRouter(store, requireAuth) {
+  const router = express.Router();
+
+  router.get('/api/outlook/status', requireAuth, (req, res) => {
+    const settings = store.read(req.user.id, 'settings') || {};
+    const connected = Boolean(settings.outlookRefreshToken);
+    res.json({
+      success: true,
+      configured: isOutlookOAuthConfigured(),
+      connected,
+      email: connected ? (settings.outlookEmail || '') : '',
+      connectedAt: connected ? (settings.outlookConnectedAt || '') : ''
+    });
+  });
+
+  router.get('/api/outlook/connect', requireAuth, (req, res) => {
+    if (!isOutlookOAuthConfigured()) {
+      return res.status(503).json({
+        success: false,
+        error: isAdminUser(req)
+          ? 'Microsoft OAuth is not configured on the server yet (missing MICROSOFT_CLIENT_ID / MICROSOFT_CLIENT_SECRET).'
+          : '1-click Outlook connection is temporarily unavailable. Please contact your administrator.'
+      });
+    }
+    const returnOrigin = resolveReturnOrigin(req, String(req.query.returnOrigin || ''));
+    const returnPage = String(req.query.returnPage || 'setting.html');
+    const redirectUri = resolveCallbackUri(req);
+    const state = createOAuthState({ userId: req.user.id, returnOrigin, returnPage });
+    const url = buildOutlookAuthUrl(redirectUri, state);
+    res.json({ success: true, url });
+  });
+
+  router.get('/api/outlook/callback', async (req, res) => {
+    const verified = verifyOAuthState(String(req.query.state || ''));
+    const fallbackOrigin = ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
+    const targetOrigin = verified?.returnOrigin
+      ? resolveReturnOrigin(req, verified.returnOrigin)
+      : fallbackOrigin;
+    const targetPage = verified?.returnPage || 'setting.html';
+
+    const redirectError = (reason) =>
+      res.redirect(`${targetOrigin}/${targetPage}?outlook=error&reason=${encodeURIComponent(reason)}`);
+
+    if (req.query.error) {
+      return redirectError(String(req.query.error_description || req.query.error));
+    }
+    if (!verified) {
+      return redirectError('Session expired. Please click Connect Outlook again.');
+    }
+    const code = String(req.query.code || '');
+    if (!code) {
+      return redirectError('Missing authorization code from Microsoft.');
+    }
+
+    try {
+      const redirectUri = resolveCallbackUri(req);
+      const tokens = await exchangeOutlookCode({ code, redirectUri });
+      const email = await fetchOutlookUserEmail(tokens.accessToken);
+
+      const current = store.read(verified.userId, 'settings') || {};
+      const refreshToSave = tokens.refreshToken
+        ? encrypt(tokens.refreshToken)
+        : current.outlookRefreshToken;
+
+      if (!refreshToSave) {
+        return redirectError('Microsoft did not return a refresh token. Please reconnect and allow offline access.');
+      }
+
+      store.write(verified.userId, 'settings', {
+        ...current,
+        outlookEmail: email,
+        outlookAccessToken: encrypt(tokens.accessToken),
+        outlookRefreshToken: refreshToSave,
+        outlookTokenExpiry: tokens.expiresAt,
+        outlookConnectedAt: new Date().toISOString(),
+        fromEmail: current.fromEmail || email,
+        sendMethod: 'outlook-oauth'
+      });
+
+      return res.redirect(`${targetOrigin}/${targetPage}?outlook=connected&email=${encodeURIComponent(email)}`);
+    } catch (err) {
+      console.error('Outlook OAuth callback error:', err.message);
+      return redirectError(err.message || 'Could not connect Outlook.');
+    }
+  });
+
+  router.post('/api/outlook/disconnect', requireAuth, (req, res) => {
+    try {
+      const current = store.read(req.user.id, 'settings') || {};
+      const updated = { ...current };
+      delete updated.outlookEmail;
+      delete updated.outlookAccessToken;
+      delete updated.outlookRefreshToken;
+      delete updated.outlookTokenExpiry;
+      delete updated.outlookConnectedAt;
+      if (updated.sendMethod === 'outlook-oauth') {
+        updated.sendMethod = updated.gmailRefreshToken ? 'gmail-oauth' : undefined;
+        if (!updated.sendMethod) delete updated.sendMethod;
+      }
+      store.write(req.user.id, 'settings', updated);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Outlook disconnect error:', err.message);
+      res.status(500).json({ success: false, error: 'Could not disconnect Outlook.' });
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createOutlookRouter };
