@@ -235,7 +235,10 @@ function createSendRouter(store, requireAuth, sendLimiter) {
 
     let optOutToken;
     try {
-      optOutToken = createPreferenceToken(to, req.body.memberId, 'unsubscribe');
+      optOutToken = createPreferenceToken(to, req.body.memberId, 'unsubscribe', {
+        ownerId: req.user.id,
+        ownerEmail: req.user.email
+      });
     } catch {
       return respond(503, { success: false, error: 'Preference signing is not configured.' });
     }

@@ -80,12 +80,16 @@ function preferenceSecret() {
   return process.env.PREFERENCE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 }
 
-function createPreferenceToken(email, id, action) {
+function createPreferenceToken(email, id, action, scope = {}) {
   const secret = preferenceSecret();
   if (!secret) throw new Error('Preference signing is not configured.');
+  const ownerId = typeof scope?.ownerId === 'string' ? scope.ownerId.trim() : '';
+  const ownerEmail = typeof scope?.ownerEmail === 'string' ? scope.ownerEmail.trim().toLowerCase() : '';
   const payload = Buffer.from(JSON.stringify({
     email: String(email).trim().toLowerCase(),
     id: typeof id === 'string' ? id : '',
+    ...(ownerId ? { ownerId } : {}),
+    ...(ownerEmail ? { ownerEmail } : {}),
     action,
     exp: Math.floor(Date.now() / 1000) + (180 * 24 * 60 * 60)
   })).toString('base64url');

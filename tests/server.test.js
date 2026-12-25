@@ -482,24 +482,42 @@ test('members: user-portal isolation prevents owner/admin from seeing other user
   }
 });
 
-test('preferences: unsubscribe fallback matches by email even when stale mp_ ID differs', () => {
+test('preferences: unsubscribe is strictly scoped to ONE sender and never affects other users lists', () => {
   const store = openStore(':memory:');
   try {
-    const user = { id: 'u-1', email: 'sender@example.com' };
-    store.identify(user);
-    const [saved] = store.saveContacts(user, false, [{ name: 'Alice', email: 'Alice@Example.com', group: 'General' }]);
+    const senderA = { id: 'sender-a', email: 'a@example.com' };
+    const senderB = { id: 'sender-b', email: 'b@example.com' };
+    store.identify(senderA);
+    store.identify(senderB);
 
-    // Stale ID (e.g. after DB reset/re-import) fails by ID (0 rows), succeeds by case-insensitive email fallback (>=1)
-    assert.equal(store.setPreference('alice@example.com', true, 'mp_old_deleted_id'), 0);
-    assert.ok(store.setPreference('alice@example.com', true) >= 1);
+    const [aContact] = store.saveContacts(senderA, false, [{ name: 'Rahul', email: 'Rahul@Example.com', group: 'General' }]);
+    const [bContact] = store.saveContacts(senderB, false, [{ name: 'Rahul', email: 'rahul@example.com', group: 'General' }]);
 
-    const after = store.contacts(user, false).find(c => c.id === saved.id);
-    assert.equal(after.custom.unsubscribed, true);
+    // Token carries senderA's owner scope
+    const tokA = createPreferenceToken('rahul@example.com', aContact.id, 'unsubscribe', {
+      ownerId: senderA.id,
+      ownerEmail: senderA.email
+    });
+    const verifiedA = verifyPreferenceToken(tokA, 'unsubscribe');
+    assert.equal(verifiedA.ownerId, senderA.id);
+    assert.equal(verifiedA.ownerEmail, senderA.email);
 
-    // Resubscribe restores cleanly
-    assert.ok(store.setPreference('alice@example.com', false) >= 1);
-    const resub = store.contacts(user, false).find(c => c.id === saved.id);
-    assert.equal(Boolean(resub.custom.unsubscribed), false);
+    // Stale ID under senderA still falls back strictly to senderA (never touches senderB)
+    assert.equal(store.setPreference('rahul@example.com', true, 'mp_old_deleted_id', senderA.id), 0);
+    assert.equal(store.setPreference('rahul@example.com', true, undefined, senderA.id), 1);
+
+    const aAfter = store.contacts(senderA, false).find(c => c.id === aContact.id);
+    const bAfter = store.contacts(senderB, false).find(c => c.id === bContact.id);
+    assert.equal(aAfter.custom.unsubscribed, true);
+    assert.equal(Boolean(bAfter.custom.unsubscribed), false);
+
+    // Calling without both id and ownerId refuses to mass-unsubscribe across users
+    assert.equal(store.setPreference('rahul@example.com', true), 0);
+
+    // Resubscribe senderA only
+    assert.equal(store.setPreference('rahul@example.com', false, aContact.id, senderA.id), 1);
+    assert.equal(Boolean(store.contacts(senderA, false).find(c => c.id === aContact.id).custom.unsubscribed), false);
+    assert.equal(Boolean(store.contacts(senderB, false).find(c => c.id === bContact.id).custom.unsubscribed), false);
   } finally {
     store.close();
   }

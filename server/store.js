@@ -189,10 +189,16 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       data.custom = { ...(data.custom || {}), user_hidden: true };
       run('UPDATE directory SET data=? WHERE id=?',JSON.stringify(data),id);
     },
-    setPreference(email,unsubscribe,id) {
+    setPreference(email,unsubscribe,id,ownerId) {
       return atomic(()=>{
-        const rows = id ? all('SELECT * FROM directory WHERE email=? AND id=?',email,id) :
-          all('SELECT * FROM directory WHERE email=?',email);
+        const normEmail = String(email || '').trim().toLowerCase();
+        const rows = id && ownerId
+          ? all('SELECT * FROM directory WHERE LOWER(email)=? AND id=? AND owner=?',normEmail,id,ownerId)
+          : id
+            ? all('SELECT * FROM directory WHERE LOWER(email)=? AND id=?',normEmail,id)
+            : ownerId
+              ? all('SELECT * FROM directory WHERE LOWER(email)=? AND owner=?',normEmail,ownerId)
+              : [];
         for (const row of rows) {
           const data = JSON.parse(row.data);
           if (unsubscribe) data.custom.unsubscribed=true;

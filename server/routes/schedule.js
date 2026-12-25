@@ -69,7 +69,11 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
       if (!eventId) { failed = recipients.length - sent - skipped; item.error = 'Monthly quota reached.'; break; }
 
       try {
-        const optOutToken = createPreferenceToken(recipient.email, recipient.id, 'unsubscribe');
+        const ownerEmail = String(item.ownerEmail || item.fromEmail || settings.gmailEmail || settings.outlookEmail || settings.zohoEmail || settings.fromEmail || '').trim().toLowerCase();
+        const optOutToken = createPreferenceToken(recipient.email, recipient.id, 'unsubscribe', {
+          ownerId: owner,
+          ownerEmail
+        });
         const optOut = `${baseUrl}/unsubscribe.html?${new URLSearchParams({
           email: recipient.email,
           ...(recipient.id ? { id: recipient.id } : {}),

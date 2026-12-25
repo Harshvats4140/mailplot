@@ -26,6 +26,8 @@ function createPreferencesRouter(store, authLimiter) {
       }
 
       const id = String(preference.id || '').trim();
+      const ownerId = String(preference.ownerId || '').trim();
+      const ownerEmail = String(preference.ownerEmail || '').trim().toLowerCase();
 
       // Handle test emails sent from Composer/Broadcast cleanly
       if (id === 'test') {
@@ -37,28 +39,39 @@ function createPreferencesRouter(store, authLimiter) {
         });
       }
 
-      // 1) Update local SQLite store (by ID first, then by email fallback across restarts)
-      let updatedLocal = false;
-      if (!id || id.startsWith('mp_')) {
-        updatedLocal = store.setPreference(email, unsubscribe, id || undefined) ||
-          (id ? store.setPreference(email, unsubscribe) : false);
-      } else {
-        updatedLocal = store.setPreference(email, unsubscribe);
+      // 1) Update local SQLite store — STRICTLY scoped to the sending owner (never all users!)
+      let updatedLocal = 0;
+      if (ownerId) {
+        updatedLocal = store.setPreference(email, unsubscribe, id || undefined, ownerId) ||
+          (id ? store.setPreference(email, unsubscribe, undefined, ownerId) : 0);
+      } else if (id && id.startsWith('mp_')) {
+        // Legacy token without ownerId: only update the exact single record ID.
+        updatedLocal = store.setPreference(email, unsubscribe, id);
       }
 
-      // 2) Always check Supabase users (case-insensitive) so Render restarts or dual records never cause 404s
+      // 2) Update Supabase users — STRICTLY scoped to the sending owner (or exact single row ID).
       let updatedRemote = false;
       try {
-        const fetchResponse = await fetch(
-          `${SUPABASE_URL}/rest/v1/${table}?email=ilike.${encodeURIComponent(email)}&select=id,email,custom`,
-          { headers: serviceHeaders() }
-        );
+        const query = new URLSearchParams({
+          select: 'id,email,custom',
+          email: `ilike.${email}`
+        });
+        if (id && !id.startsWith('mp_')) {
+          query.set('id', `eq.${id}`);
+        } else if (ownerEmail) {
+          query.set('custom->>created_by', `ilike.${ownerEmail}`);
+        } else {
+          // Legacy token missing both exact Supabase ID and ownerEmail: refuse to broadcast-unsubscribe across users.
+          query.set('id', 'eq.__none__');
+        }
+
+        const fetchResponse = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
+          headers: serviceHeaders()
+        });
         if (fetchResponse.ok) {
           const users = await fetchResponse.json();
           if (Array.isArray(users) && users.length > 0) {
-            const exact = id && !id.startsWith('mp_') ? users.filter(u => u.id === id) : [];
-            const targets = exact.length ? exact : users;
-            for (const user of targets) {
+            for (const user of users) {
               const custom = { ...(user.custom || {}) };
               if (unsubscribe) custom.unsubscribed = true;
               else delete custom.unsubscribed;
@@ -81,13 +94,13 @@ function createPreferencesRouter(store, authLimiter) {
       if (!updatedLocal && !updatedRemote) {
         return res.status(404).json({
           success: false,
-          error: 'This email address is no longer on the sender’s list.'
+          error: 'This email address is no longer on this sender’s list.'
         });
       }
 
       res.json({
         success: true,
-        message: unsubscribe ? 'Successfully unsubscribed' : 'Successfully resubscribed'
+        message: unsubscribe ? 'Successfully unsubscribed from this sender' : 'Successfully resubscribed to this sender'
       });
     } catch (err) {
       console.error(`Error in ${unsubscribe ? '/api/unsubscribe' : '/api/resubscribe'}:`, err.message);
