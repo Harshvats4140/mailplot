@@ -1,15 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="110" viewBox="0 0 1280 110" role="img" aria-label="MailPilot Studio by Ascent Circle">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="140" viewBox="0 0 1280 140" role="img" aria-label="MailPilot Studio — Built by Ascent Circle">
   <defs>
-    <linearGradient id="sky"><stop stop-color="#062978"/><stop offset=".36" stop-color="#073cb8" stop-opacity=".64"/><stop offset=".64" stop-color="#003eae" stop-opacity="0"/></linearGradient>
-    <linearGradient id="pearl" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#d9ebff"/></linearGradient>
-    <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff5a6"/><stop offset="1" stop-color="#ffbf38"/></linearGradient>
-    <linearGradient id="night" x2=".9" y2=".35"><stop stop-color="#10245c"/><stop offset="1" stop-color="#0d43b4"/></linearGradient>
-    <clipPath id="round"><rect width="1280" height="110" rx="34"/></clipPath>
-  </defs>
-  <style>text{font-family:Arial,Helvetica,sans-serif}</style>
-  <g clip-path="url(#round)">
-  <rect width="1280" height="110" fill="url(#night)"/>
-  <path class="trail" stroke="#9edbff" stroke-width="2" stroke-dasharray="6 4" d="M0 90Q145 28 220 64T382 48C453 -14 283 -4 390 65Q439 93 500 55M855 52Q950 -18 1066 55T1290 41" fill="none"/>
-  <text x="650" y="66" fill="white" font-weight="bold" font-size="26" text-anchor="middle" letter-spacing="-.75">MailPilot Studio</text><g class="still"><polygon fill="#668ae1" points="1174.9,89.7 1228.0,80.9 1229.3,82.0 1174.9,91.1"></polygon><polygon fill="#9bc1ff" points="1169.0,53.7 1174.9,89.7 1174.9,91.1 1168.8,54.1"></polygon><polygon fill="#83a3ee" points="1224.5,45.9 1228.0,80.9 1229.3,82.0 1225.9,46.1"></polygon><polygon fill="#eca730" points="1168.8,54.1 1225.9,46.1 1229.3,82.0 1174.9,91.1"></polygon><polygon fill="#ffcd52" points="1174.9,91.1 1200.0,66.2 1229.3,82.0"></polygon><polygon fill="url(#gold)" points="1168.8,54.1 1225.9,46.1 1201.2,73.7"></polygon></g>
-  <path transform="translate(518 55) scale(0.8)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/><path transform="translate(781 55) scale(0.8)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/></g>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#04194a"/>
+    <stop offset=".38" stop-color="#073cb8" stop-opacity=".78"/>
+    <stop offset=".72" stop-color="#003eae" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#04194a" stop-opacity=".28"/>
+  </linearGradient>
+  <linearGradient id="bg-deep" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#07112b"/>
+    <stop offset=".52" stop-color="#0d2254"/>
+    <stop offset="1" stop-color="#0b3688"/>
+  </linearGradient>
+  <linearGradient id="bg-slate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#091536"/>
+    <stop offset="1" stop-color="#061028"/>
+  </linearGradient>
+  <linearGradient id="pearl" x1="0" y1="0" x2=".8" y2="1">
+    <stop stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#cfe4ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".4" y2="1">
+    <stop stop-color="#fff6b0"/>
+    <stop offset=".5" stop-color="#ffcf4a"/>
+    <stop offset="1" stop-color="#e59a1a"/>
+  </linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#9cf2ff"/>
+    <stop offset="1" stop-color="#2ea8ff"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#6ef2be"/>
+    <stop offset="1" stop-color="#179b68"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#c8a8ff"/>
+    <stop offset="1" stop-color="#6c45dc"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#9bc1ff" stop-opacity=".04"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#01081c" flood-opacity=".55"/>
+  </filter>
+<clipPath id="round-footer"><rect width="1280" height="140" rx="28"/></clipPath></defs>
+  <style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
+  <g clip-path="url(#round-footer)">
+  <rect width="1280" height="140" fill="url(#bg-slate)"/>
+  <line x1="0" y1="66.0" x2="1280" y2="66.0" stroke="#6ba4ff" stroke-opacity="0.05" stroke-width="1"/><line x1="0" y1="68.2" x2="1280" y2="68.2" stroke="#6ba4ff" stroke-opacity="0.07" stroke-width="1"/><line x1="0" y1="73.8" x2="1280" y2="73.8" stroke="#6ba4ff" stroke-opacity="0.09" stroke-width="1"/><line x1="0" y1="82.1" x2="1280" y2="82.1" stroke="#6ba4ff" stroke-opacity="0.11" stroke-width="1"/><line x1="0" y1="93.0" x2="1280" y2="93.0" stroke="#6ba4ff" stroke-opacity="0.13" stroke-width="1"/><line x1="0" y1="106.4" x2="1280" y2="106.4" stroke="#6ba4ff" stroke-opacity="0.15" stroke-width="1"/><line x1="0" y1="122.1" x2="1280" y2="122.1" stroke="#6ba4ff" stroke-opacity="0.17" stroke-width="1"/><line x1="0" y1="140.0" x2="1280" y2="140.0" stroke="#6ba4ff" stroke-opacity="0.19" stroke-width="1"/><line x1="-32.6" y1="66" x2="-485.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="42.2" y1="66" x2="-360.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="116.9" y1="66" x2="-235.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="191.6" y1="66" x2="-110.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="266.4" y1="66" x2="15.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="341.1" y1="66" x2="140.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="415.8" y1="66" x2="265.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="490.5" y1="66" x2="390.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="565.3" y1="66" x2="515.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="640.0" y1="66" x2="640.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="714.7" y1="66" x2="765.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="789.5" y1="66" x2="890.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="864.2" y1="66" x2="1015.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="938.9" y1="66" x2="1140.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1013.6" y1="66" x2="1265.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1088.4" y1="66" x2="1390.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1163.1" y1="66" x2="1515.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1237.8" y1="66" x2="1640.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1312.6" y1="66" x2="1765.0" y2="140" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/>
+  <path class="trail" stroke="#9edbff" stroke-width="2" stroke-dasharray="6 4" d="M0 96Q150 28 240 68T440 50M840 50Q1030 98 1120 56T1290 42" fill="none" opacity=".75"/>
+  <g class="still"><polygon fill="#4a72d4" stroke="#ffffff44" stroke-width=".6" points="69.7,78.1 107.0,98.2 103.5,99.1 66.2,78.4"></polygon><polygon fill="#89b4ff" stroke="#ffffff44" stroke-width=".6" points="75.4,46.5 69.7,78.1 66.2,78.4 71.9,46.1"></polygon><polygon fill="#6f99f0" stroke="#ffffff44" stroke-width=".6" points="116.5,59.2 107.0,98.2 103.5,99.1 113.1,59.0"></polygon><polygon fill="#b8d7ff" stroke="#ffffff44" stroke-width=".6" points="71.9,46.1 113.1,59.0 103.5,99.1 66.2,78.4"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="66.2,78.4 86.5,67.7 103.5,99.1"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="71.9,46.1 113.1,59.0 83.6,75.1"></polygon></g>
+  <g class="still"><polygon fill="#b8700a" stroke="#fff2b055" stroke-width=".6" points="1165.9,96.5 1217.3,87.6 1219.5,88.6 1166.6,97.8"></polygon><polygon fill="#d9901c" stroke="#fff2b055" stroke-width=".6" points="1161.3,58.9 1165.9,96.5 1166.6,97.8 1162.0,59.0"></polygon><polygon fill="#c98014" stroke="#fff2b055" stroke-width=".6" points="1215.0,53.4 1217.3,87.6 1219.5,88.6 1217.1,53.3"></polygon><polygon fill="#efa92e" stroke="#fff2b055" stroke-width=".6" points="1162.0,59.0 1217.1,53.3 1219.5,88.6 1166.6,97.8"></polygon><polygon fill="#ffd159" stroke="#fff2b055" stroke-width=".6" points="1166.6,97.8 1192.6,72.3 1219.5,88.6"></polygon><polygon fill="url(#gold)" stroke="#fff2b055" stroke-width=".6" points="1162.0,59.0 1217.1,53.3 1194.0,80.2"></polygon></g>
+  <path transform="translate(492 68) scale(0.85)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/><path transform="translate(788 68) scale(0.85)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/>
+  <text x="640" y="66" fill="white" font-weight="800" font-size="29" text-anchor="middle" letter-spacing="-.8">MailPilot <tspan font-weight="400" fill="#a8cbff">Studio</tspan></text>
+  <text x="640" y="96" fill="#ffdf6b" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="2.2">POWERED BY ASCENT CIRCLE</text>
+</g>
+  <rect x=".75" y=".75" width="1278.5" height="138.5" rx="28" fill="none" stroke="#85baff" stroke-opacity=".22" stroke-width="1.5"/>
 </svg>

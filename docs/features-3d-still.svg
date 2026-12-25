@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="390" viewBox="0 0 1280 390" role="img" aria-label="MailPilot Studio 3D Feature Modules">
+  <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#04194a"/>
+    <stop offset=".38" stop-color="#073cb8" stop-opacity=".78"/>
+    <stop offset=".72" stop-color="#003eae" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#04194a" stop-opacity=".28"/>
+  </linearGradient>
+  <linearGradient id="bg-deep" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#07112b"/>
+    <stop offset=".52" stop-color="#0d2254"/>
+    <stop offset="1" stop-color="#0b3688"/>
+  </linearGradient>
+  <linearGradient id="bg-slate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#091536"/>
+    <stop offset="1" stop-color="#061028"/>
+  </linearGradient>
+  <linearGradient id="pearl" x1="0" y1="0" x2=".8" y2="1">
+    <stop stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#cfe4ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".4" y2="1">
+    <stop stop-color="#fff6b0"/>
+    <stop offset=".5" stop-color="#ffcf4a"/>
+    <stop offset="1" stop-color="#e59a1a"/>
+  </linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#9cf2ff"/>
+    <stop offset="1" stop-color="#2ea8ff"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#6ef2be"/>
+    <stop offset="1" stop-color="#179b68"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#c8a8ff"/>
+    <stop offset="1" stop-color="#6c45dc"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#9bc1ff" stop-opacity=".04"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#01081c" flood-opacity=".55"/>
+  </filter>
+<clipPath id="round-features-3d"><rect width="1280" height="390" rx="28"/></clipPath></defs>
+  <style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
+  <g clip-path="url(#round-features-3d)">
+  <rect width="1280" height="390" fill="url(#bg-deep)"/>
+  <line x1="0" y1="220.0" x2="1280" y2="220.0" stroke="#5f9aff" stroke-opacity="0.05" stroke-width="1"/><line x1="0" y1="225.1" x2="1280" y2="225.1" stroke="#5f9aff" stroke-opacity="0.07" stroke-width="1"/><line x1="0" y1="237.8" x2="1280" y2="237.8" stroke="#5f9aff" stroke-opacity="0.09" stroke-width="1"/><line x1="0" y1="257.0" x2="1280" y2="257.0" stroke="#5f9aff" stroke-opacity="0.11" stroke-width="1"/><line x1="0" y1="282.1" x2="1280" y2="282.1" stroke="#5f9aff" stroke-opacity="0.13" stroke-width="1"/><line x1="0" y1="312.8" x2="1280" y2="312.8" stroke="#5f9aff" stroke-opacity="0.15" stroke-width="1"/><line x1="0" y1="348.8" x2="1280" y2="348.8" stroke="#5f9aff" stroke-opacity="0.17" stroke-width="1"/><line x1="0" y1="390.0" x2="1280" y2="390.0" stroke="#5f9aff" stroke-opacity="0.19" stroke-width="1"/><line x1="198.0" y1="220" x2="-485.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="247.1" y1="220" x2="-360.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="296.3" y1="220" x2="-235.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="345.4" y1="220" x2="-110.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="394.5" y1="220" x2="15.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="443.6" y1="220" x2="140.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="492.7" y1="220" x2="265.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="541.8" y1="220" x2="390.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="590.9" y1="220" x2="515.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="640.0" y1="220" x2="640.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="689.1" y1="220" x2="765.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="738.2" y1="220" x2="890.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="787.3" y1="220" x2="1015.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="836.4" y1="220" x2="1140.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="885.5" y1="220" x2="1265.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="934.6" y1="220" x2="1390.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="983.8" y1="220" x2="1515.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="1032.9" y1="220" x2="1640.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/><line x1="1082.0" y1="220" x2="1765.0" y2="390" stroke="#5f9aff" stroke-opacity=".1" stroke-width="1"/>
+  <text x="640" y="48" text-anchor="middle" fill="#8bc2ff" font-size="12" font-weight="800" letter-spacing="3.2">ENGINEERED FOR MODERN EMAIL TEAMS</text>
+  <text x="640" y="84" text-anchor="middle" fill="#ffffff" font-size="32" font-weight="800" letter-spacing="-1">Six Core Modules, Zero Paid APIs Required</text>
+  <g class="still">
+      <g transform="translate(228 178)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#1864ab" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#0f4175" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="url(#cyan)" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">DESIGN</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">Composer Pro</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">1-click themes, inline</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">signatures &amp; Block Builder</text>
+      </g>
+    </g><g class="still">
+      <g transform="translate(640 178)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#b8760e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#804f06" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="url(#gold)" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">SEND</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">1-Click OAuth</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">Gmail, Outlook &amp; Zoho</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">over free HTTPS port 443</text>
+      </g>
+    </g><g class="still">
+      <g transform="translate(1052 178)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#0d6f49" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#08472e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="url(#emerald)" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">TRACK</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">Live Analytics</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">Per-campaign open rate,</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">click tracking &amp; CTR</text>
+      </g>
+    </g><g class="still">
+      <g transform="translate(228 322)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#4f2fa6" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#331d73" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="url(#violet)" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">FLOW</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">Automations</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">Welcome &amp; birthday drips,</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">A/B tests &amp; scheduling</text>
+      </g>
+    </g><g class="still">
+      <g transform="translate(640 322)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#9b2d47" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#691b2d" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="#ff99aa" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">ACCESS</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">4-Role IAM</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">Owner, Admin, per-campaign</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">Manager &amp; isolated User</text>
+      </g>
+    </g><g class="still">
+      <g transform="translate(1052 322)">
+        
+    <polygon points="-118,44 -66,20 -118,0 -170,20" fill="#020817" opacity=".42"/>
+    <polygon points="-164,-12 -118,10 -118,34 -164,12" fill="#1c569e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,10 -72,-12 -72,12 -118,34" fill="#113766" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="-118,-34 -72,-12 -118,10 -164,-12" fill="#90d0ff" stroke="#ffffff26" stroke-width="1"/>
+  
+        <text x="-118" y="2" text-anchor="middle" fill="#07112b" font-size="10" font-weight="900" letter-spacing=".5">SECURE</text>
+        <rect x="-56" y="-44" width="218" height="96" rx="16" fill="#0e2458" fill-opacity=".82" stroke="#85baff" stroke-opacity=".35" stroke-width="1.2"/>
+        <text x="-38" y="-12" fill="#ffffff" font-size="19" font-weight="800">Strict Isolation</text>
+        <text x="-38" y="13" fill="#b8d4ff" font-size="13">Private member lists, RFC</text>
+        <text x="-38" y="32" fill="#b8d4ff" font-size="13">8058 unsubscribe &amp; AES-GCM</text>
+      </g>
+    </g>
+</g>
+  <rect x=".75" y=".75" width="1278.5" height="388.5" rx="28" fill="none" stroke="#85baff" stroke-opacity=".22" stroke-width="1.5"/>
+</svg>

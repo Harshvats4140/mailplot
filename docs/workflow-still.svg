@@ -1,30 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="238" viewBox="0 0 1280 238" role="img" aria-label="From connected sender to campaign results">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="276" viewBox="0 0 1280 276" role="img" aria-label="3D Five-Stage Email Campaign Workflow">
   <defs>
-    <linearGradient id="sky"><stop stop-color="#062978"/><stop offset=".36" stop-color="#073cb8" stop-opacity=".64"/><stop offset=".64" stop-color="#003eae" stop-opacity="0"/></linearGradient>
-    <linearGradient id="pearl" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#d9ebff"/></linearGradient>
-    <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff5a6"/><stop offset="1" stop-color="#ffbf38"/></linearGradient>
-    <linearGradient id="night" x2=".9" y2=".35"><stop stop-color="#10245c"/><stop offset="1" stop-color="#0d43b4"/></linearGradient>
-    <clipPath id="round"><rect width="1280" height="238" rx="34"/></clipPath>
-  </defs>
-  <style>text{font-family:Arial,Helvetica,sans-serif}</style>
-  <g clip-path="url(#round)">
-  <rect width="1280" height="238" fill="url(#night)"/>
-  <path class="trail" fill="none" d="M-10 49Q80 12 148 79T394 79T640 79T886 79T1132 79T1378 79" stroke="#89baff" stroke-width="2.4" stroke-dasharray="6 6"/>
-  <circle cx="148" cy="79" r="51" fill="#204fb6" stroke="#85baff" stroke-width="1.2"/>
-      <g class="still"><polygon fill="#668ae1" points="126.7,88.5 171.0,108.9 167.9,110.0 123.4,89.1"></polygon><polygon fill="#9bc1ff" points="131.3,52.9 126.7,88.5 123.4,89.1 127.9,52.9"></polygon><polygon fill="#83a3ee" points="179.4,66.1 171.0,108.9 167.9,110.0 176.3,66.4"></polygon><polygon fill="#b7d4ff" points="127.9,52.9 176.3,66.4 167.9,110.0 123.4,89.1"></polygon><polygon fill="url(#pearl)" points="123.4,89.1 146.6,76.5 167.9,110.0"></polygon><polygon fill="url(#pearl)" points="127.9,52.9 176.3,66.4 144.1,84.5"></polygon></g>
-      <g text-anchor="middle"><text x="148" y="170" font-size="26" font-weight="bold" fill="white">Connect</text>
-      <text x="148" y="201" font-size="18" fill="#c9dcff">Choose a sender</text></g><circle cx="394" cy="79" r="51" fill="#204fb6" stroke="#85baff" stroke-width="1.2"/>
-      <g class="still"><polygon fill="#668ae1" points="365.6,107.0 424.6,98.7 426.1,99.9 365.5,108.4"></polygon><polygon fill="#9bc1ff" points="360.1,66.8 365.6,107.0 365.5,108.4 359.9,67.1"></polygon><polygon fill="#83a3ee" points="421.7,59.8 424.6,98.7 426.1,99.9 423.1,60.0"></polygon><polygon fill="#b7d4ff" points="359.9,67.1 423.1,60.0 426.1,99.9 365.5,108.4"></polygon><polygon fill="url(#pearl)" points="365.5,108.4 394.1,81.5 426.1,99.9"></polygon><polygon fill="url(#pearl)" points="359.9,67.1 423.1,60.0 395.2,89.8"></polygon></g>
-      <g text-anchor="middle"><text x="394" y="170" font-size="26" font-weight="bold" fill="white">Grow</text>
-      <text x="394" y="201" font-size="18" fill="#c9dcff">Collect signups</text></g><circle cx="640" cy="79" r="51" fill="#204fb6" stroke="#85baff" stroke-width="1.2"/>
-      <g class="still"><polygon fill="#668ae1" points="612.0,96.6 664.4,115.5 662.8,116.4 609.4,97.0"></polygon><polygon fill="#9bc1ff" points="620.0,60.0 612.0,96.6 609.4,97.0 617.5,59.5"></polygon><polygon fill="#83a3ee" points="675.4,74.0 664.4,115.5 662.8,116.4 674.0,73.8"></polygon><polygon fill="#b7d4ff" points="617.5,59.5 674.0,73.8 662.8,116.4 609.4,97.0"></polygon><polygon fill="url(#pearl)" points="609.4,97.0 639.4,83.7 662.8,116.4"></polygon><polygon fill="url(#pearl)" points="617.5,59.5 674.0,73.8 636.7,91.6"></polygon></g>
-      <g text-anchor="middle"><text x="640" y="170" font-size="26" font-weight="bold" fill="white">Design</text>
-      <text x="640" y="201" font-size="18" fill="#c9dcff">Build an email</text></g><circle cx="886" cy="79" r="51" fill="#204fb6" stroke="#85baff" stroke-width="1.2"/>
-      <g class="still"><polygon fill="#668ae1" points="858.5,111.5 910.1,99.1 913.0,99.8 860.6,112.7"></polygon><polygon fill="#9bc1ff" points="853.6,68.2 858.5,111.5 860.6,112.7 855.7,68.3"></polygon><polygon fill="#83a3ee" points="907.7,62.2 910.1,99.1 913.0,99.8 910.6,62.1"></polygon><polygon fill="#eca730" points="855.7,68.3 910.6,62.1 913.0,99.8 860.6,112.7"></polygon><polygon fill="#ffcd52" points="860.6,112.7 887.2,82.9 913.0,99.8"></polygon><polygon fill="url(#gold)" points="855.7,68.3 910.6,62.1 888.9,91.1"></polygon></g>
-      <g text-anchor="middle"><text x="886" y="170" font-size="26" font-weight="bold" fill="white">Deliver</text>
-      <text x="886" y="201" font-size="18" fill="#c9dcff">Schedule or automate</text></g><circle cx="1132" cy="79" r="51" fill="#204fb6" stroke="#85baff" stroke-width="1.2"/>
-      <g class="still"><polygon fill="#668ae1" points="1099.9,94.0 1158.3,106.1 1158.5,107.7 1098.5,95.3"></polygon><polygon fill="#9bc1ff" points="1105.6,55.3 1099.9,94.0 1098.5,95.3 1104.3,55.6"></polygon><polygon fill="#83a3ee" points="1167.0,67.1 1158.3,106.1 1158.5,107.7 1167.4,67.7"></polygon><polygon fill="#b7d4ff" points="1104.3,55.6 1167.4,67.7 1158.5,107.7 1098.5,95.3"></polygon><polygon fill="url(#pearl)" points="1098.5,95.3 1132.2,79.3 1158.5,107.7"></polygon><polygon fill="url(#pearl)" points="1104.3,55.6 1167.4,67.7 1130.5,87.6"></polygon></g>
-      <g text-anchor="middle"><text x="1132" y="170" font-size="26" font-weight="bold" fill="white">Learn</text>
-      <text x="1132" y="201" font-size="18" fill="#c9dcff">Compare results</text></g>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#04194a"/>
+    <stop offset=".38" stop-color="#073cb8" stop-opacity=".78"/>
+    <stop offset=".72" stop-color="#003eae" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#04194a" stop-opacity=".28"/>
+  </linearGradient>
+  <linearGradient id="bg-deep" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#07112b"/>
+    <stop offset=".52" stop-color="#0d2254"/>
+    <stop offset="1" stop-color="#0b3688"/>
+  </linearGradient>
+  <linearGradient id="bg-slate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#091536"/>
+    <stop offset="1" stop-color="#061028"/>
+  </linearGradient>
+  <linearGradient id="pearl" x1="0" y1="0" x2=".8" y2="1">
+    <stop stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#cfe4ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".4" y2="1">
+    <stop stop-color="#fff6b0"/>
+    <stop offset=".5" stop-color="#ffcf4a"/>
+    <stop offset="1" stop-color="#e59a1a"/>
+  </linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#9cf2ff"/>
+    <stop offset="1" stop-color="#2ea8ff"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#6ef2be"/>
+    <stop offset="1" stop-color="#179b68"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#c8a8ff"/>
+    <stop offset="1" stop-color="#6c45dc"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#9bc1ff" stop-opacity=".04"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#01081c" flood-opacity=".55"/>
+  </filter>
+<clipPath id="round-workflow"><rect width="1280" height="276" rx="28"/></clipPath></defs>
+  <style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
+  <g clip-path="url(#round-workflow)">
+  <rect width="1280" height="276" fill="url(#bg-deep)"/>
+  <line x1="0" y1="125.0" x2="1280" y2="125.0" stroke="#6ba4ff" stroke-opacity="0.05" stroke-width="1"/><line x1="0" y1="129.5" x2="1280" y2="129.5" stroke="#6ba4ff" stroke-opacity="0.07" stroke-width="1"/><line x1="0" y1="140.8" x2="1280" y2="140.8" stroke="#6ba4ff" stroke-opacity="0.09" stroke-width="1"/><line x1="0" y1="157.9" x2="1280" y2="157.9" stroke="#6ba4ff" stroke-opacity="0.11" stroke-width="1"/><line x1="0" y1="180.1" x2="1280" y2="180.1" stroke="#6ba4ff" stroke-opacity="0.13" stroke-width="1"/><line x1="0" y1="207.4" x2="1280" y2="207.4" stroke="#6ba4ff" stroke-opacity="0.15" stroke-width="1"/><line x1="0" y1="239.4" x2="1280" y2="239.4" stroke="#6ba4ff" stroke-opacity="0.17" stroke-width="1"/><line x1="0" y1="276.0" x2="1280" y2="276.0" stroke="#6ba4ff" stroke-opacity="0.19" stroke-width="1"/><line x1="165.9" y1="125" x2="-485.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="218.5" y1="125" x2="-360.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="271.2" y1="125" x2="-235.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="323.9" y1="125" x2="-110.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="376.6" y1="125" x2="15.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="429.3" y1="125" x2="140.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="482.0" y1="125" x2="265.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="534.6" y1="125" x2="390.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="587.3" y1="125" x2="515.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="640.0" y1="125" x2="640.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="692.7" y1="125" x2="765.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="745.4" y1="125" x2="890.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="798.0" y1="125" x2="1015.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="850.7" y1="125" x2="1140.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="903.4" y1="125" x2="1265.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="956.1" y1="125" x2="1390.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1008.8" y1="125" x2="1515.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1061.5" y1="125" x2="1640.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/><line x1="1114.1" y1="125" x2="1765.0" y2="276" stroke="#6ba4ff" stroke-opacity=".1" stroke-width="1"/>
+  <path id="wf-arc" class="trail" fill="none" d="M128 118 Q256 42 384 118 T640 118 T896 118 T1152 118" stroke="#89c4ff" stroke-width="2.6" stroke-dasharray="7 6"/>
+  
+  
+  
+      <g>
+        <g class="still">
+    <polygon points="128,190 206,160 128,134 50,160" fill="#020817" opacity=".42"/>
+    <polygon points="56,130 128,158 128,180 56,152" fill="#1e4ea8" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="128,158 200,130 200,152 128,180" fill="#13316d" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="128,102 200,130 128,158 56,130" fill="#3b82f6" stroke="#ffffff26" stroke-width="1"/>
+  </g>
+        <g class="still"><polygon fill="#4a72d4" stroke="#ffffff44" stroke-width=".6" points="111.3,103.4 146.4,121.8 143.3,122.8 108.1,103.8"></polygon><polygon fill="#89b4ff" stroke="#ffffff44" stroke-width=".6" points="115.5,74.0 111.3,103.4 108.1,103.8 112.2,73.8"></polygon><polygon fill="#6f99f0" stroke="#ffffff44" stroke-width=".6" points="154.1,85.7 146.4,121.8 143.3,122.8 151.0,85.9"></polygon><polygon fill="#b8d7ff" stroke="#ffffff44" stroke-width=".6" points="112.2,73.8 151.0,85.9 143.3,122.8 108.1,103.8"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="108.1,103.8 126.5,93.9 143.3,122.8"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="112.2,73.8 151.0,85.9 124.1,100.9"></polygon></g>
+        <text x="128" y="196" text-anchor="middle" fill="#ffdf6b" font-size="11" font-weight="800" letter-spacing="1.6">STEP 01</text>
+        <text x="128" y="222" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800">Connect</text>
+        <text x="128" y="246" text-anchor="middle" fill="#bdd6ff" font-size="13.5">Gmail · Outlook · Zoho</text>
+      </g>
+    
+      <g>
+        <g class="still">
+    <polygon points="384,190 462,160 384,134 306,160" fill="#020817" opacity=".42"/>
+    <polygon points="312,130 384,158 384,180 312,152" fill="#117488" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="384,158 456,130 456,152 384,180" fill="#0a4a58" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="384,102 456,130 384,158 312,130" fill="#22b8cf" stroke="#ffffff26" stroke-width="1"/>
+  </g>
+        <g class="still"><polygon fill="#4a72d4" stroke="#ffffff44" stroke-width=".6" points="360.1,120.3 409.1,112.9 410.7,114.0 360.2,121.7"></polygon><polygon fill="#89b4ff" stroke="#ffffff44" stroke-width=".6" points="355.4,86.4 360.1,120.3 360.2,121.7 355.4,86.7"></polygon><polygon fill="#6f99f0" stroke="#ffffff44" stroke-width=".6" points="406.7,80.6 409.1,112.9 410.7,114.0 408.3,80.7"></polygon><polygon fill="#b8d7ff" stroke="#ffffff44" stroke-width=".6" points="355.4,86.7 408.3,80.7 410.7,114.0 360.2,121.7"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="360.2,121.7 384.2,98.7 410.7,114.0"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="355.4,86.7 408.3,80.7 385.3,106.1"></polygon></g>
+        <text x="384" y="196" text-anchor="middle" fill="#ffdf6b" font-size="11" font-weight="800" letter-spacing="1.6">STEP 02</text>
+        <text x="384" y="222" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800">Grow</text>
+        <text x="384" y="246" text-anchor="middle" fill="#bdd6ff" font-size="13.5">CSV, Excel &amp; signup forms</text>
+      </g>
+    
+      <g>
+        <g class="still">
+    <polygon points="640,190 718,160 640,134 562,160" fill="#020817" opacity=".42"/>
+    <polygon points="568,130 640,158 640,180 568,152" fill="#5630a8" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="640,158 712,130 712,152 640,180" fill="#361d6e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="640,102 712,130 640,158 568,130" fill="#8b5cf6" stroke="#ffffff26" stroke-width="1"/>
+  </g>
+        <g class="still"><polygon fill="#4a72d4" stroke="#ffffff44" stroke-width=".6" points="616.1,110.6 660.2,127.2 658.9,128.2 613.7,110.9"></polygon><polygon fill="#89b4ff" stroke="#ffffff44" stroke-width=".6" points="623.5,80.0 616.1,110.6 613.7,110.9 621.2,79.5"></polygon><polygon fill="#6f99f0" stroke="#ffffff44" stroke-width=".6" points="670.3,92.8 660.2,127.2 658.9,128.2 669.2,92.6"></polygon><polygon fill="#b8d7ff" stroke="#ffffff44" stroke-width=".6" points="621.2,79.5 669.2,92.6 658.9,128.2 613.7,110.9"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="613.7,110.9 639.5,100.3 658.9,128.2"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="621.2,79.5 669.2,92.6 637.0,107.2"></polygon></g>
+        <text x="640" y="196" text-anchor="middle" fill="#ffdf6b" font-size="11" font-weight="800" letter-spacing="1.6">STEP 03</text>
+        <text x="640" y="222" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800">Design</text>
+        <text x="640" y="246" text-anchor="middle" fill="#bdd6ff" font-size="13.5">Themes, blocks &amp; signature</text>
+      </g>
+    
+      <g>
+        <g class="still">
+    <polygon points="896,190 974,160 896,134 818,160" fill="#020817" opacity=".42"/>
+    <polygon points="824,130 896,158 896,180 824,152" fill="#b56e06" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="896,158 968,130 968,152 896,180" fill="#784702" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="896,102 968,130 896,158 824,130" fill="#f59e0b" stroke="#ffffff26" stroke-width="1"/>
+  </g>
+        <g class="still"><polygon fill="#b8700a" stroke="#fff2b055" stroke-width=".6" points="874.5,123.7 914.1,110.6 917.1,111.1 877.1,124.8"></polygon><polygon fill="#d9901c" stroke="#fff2b055" stroke-width=".6" points="869.4,86.9 874.5,123.7 877.1,124.8 872.0,86.9"></polygon><polygon fill="#c98014" stroke="#fff2b055" stroke-width=".6" points="911.5,80.4 914.1,110.6 917.1,111.1 914.5,80.3"></polygon><polygon fill="#efa92e" stroke="#fff2b055" stroke-width=".6" points="872.0,86.9 914.5,80.3 917.1,111.1 877.1,124.8"></polygon><polygon fill="#ffd159" stroke="#fff2b055" stroke-width=".6" points="877.1,124.8 897.4,98.3 917.1,111.1"></polygon><polygon fill="url(#gold)" stroke="#fff2b055" stroke-width=".6" points="872.0,86.9 914.5,80.3 899.3,105.4"></polygon></g>
+        <text x="896" y="196" text-anchor="middle" fill="#ffdf6b" font-size="11" font-weight="800" letter-spacing="1.6">STEP 04</text>
+        <text x="896" y="222" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800">Deliver</text>
+        <text x="896" y="246" text-anchor="middle" fill="#bdd6ff" font-size="13.5">Schedule, A/B &amp; automate</text>
+      </g>
+    
+      <g>
+        <g class="still">
+    <polygon points="1152,190 1230,160 1152,134 1074,160" fill="#020817" opacity=".42"/>
+    <polygon points="1080,130 1152,158 1152,180 1080,152" fill="#0b7854" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1152,158 1224,130 1224,152 1152,180" fill="#064d36" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1152,102 1224,130 1152,158 1080,130" fill="#10b981" stroke="#ffffff26" stroke-width="1"/>
+  </g>
+        <g class="still"><polygon fill="#4a72d4" stroke="#ffffff44" stroke-width=".6" points="1125.5,106.1 1174.3,115.3 1174.5,117.0 1124.3,107.6"></polygon><polygon fill="#89b4ff" stroke="#ffffff44" stroke-width=".6" points="1129.3,74.0 1125.5,106.1 1124.3,107.6 1128.0,74.5"></polygon><polygon fill="#6f99f0" stroke="#ffffff44" stroke-width=".6" points="1181.2,83.0 1174.3,115.3 1174.5,117.0 1181.7,83.8"></polygon><polygon fill="#b8d7ff" stroke="#ffffff44" stroke-width=".6" points="1128.0,74.5 1181.7,83.8 1174.5,117.0 1124.3,107.6"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="1124.3,107.6 1152.1,94.0 1174.5,117.0"></polygon><polygon fill="url(#pearl)" stroke="#ffffff44" stroke-width=".6" points="1128.0,74.5 1181.7,83.8 1150.8,101.3"></polygon></g>
+        <text x="1152" y="196" text-anchor="middle" fill="#ffdf6b" font-size="11" font-weight="800" letter-spacing="1.6">STEP 05</text>
+        <text x="1152" y="222" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800">Learn</text>
+        <text x="1152" y="246" text-anchor="middle" fill="#bdd6ff" font-size="13.5">Opens, clicks &amp; CTR</text>
+      </g>
+    
 </g>
+  <rect x=".75" y=".75" width="1278.5" height="274.5" rx="28" fill="none" stroke="#85baff" stroke-opacity=".22" stroke-width="1.5"/>
 </svg>

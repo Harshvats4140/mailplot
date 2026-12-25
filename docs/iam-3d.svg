@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="286" viewBox="0 0 1280 286" role="img" aria-label="MailPilot 4-Role 3D IAM Hierarchy">
+  <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#04194a"/>
+    <stop offset=".38" stop-color="#073cb8" stop-opacity=".78"/>
+    <stop offset=".72" stop-color="#003eae" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#04194a" stop-opacity=".28"/>
+  </linearGradient>
+  <linearGradient id="bg-deep" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#07112b"/>
+    <stop offset=".52" stop-color="#0d2254"/>
+    <stop offset="1" stop-color="#0b3688"/>
+  </linearGradient>
+  <linearGradient id="bg-slate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#091536"/>
+    <stop offset="1" stop-color="#061028"/>
+  </linearGradient>
+  <linearGradient id="pearl" x1="0" y1="0" x2=".8" y2="1">
+    <stop stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#cfe4ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".4" y2="1">
+    <stop stop-color="#fff6b0"/>
+    <stop offset=".5" stop-color="#ffcf4a"/>
+    <stop offset="1" stop-color="#e59a1a"/>
+  </linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#9cf2ff"/>
+    <stop offset="1" stop-color="#2ea8ff"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#6ef2be"/>
+    <stop offset="1" stop-color="#179b68"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#c8a8ff"/>
+    <stop offset="1" stop-color="#6c45dc"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#9bc1ff" stop-opacity=".04"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#01081c" flood-opacity=".55"/>
+  </filter>
+<clipPath id="round-iam-3d"><rect width="1280" height="286" rx="28"/></clipPath></defs>
+  <style>
+  text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}
+  .trail{animation:flow 3.2s linear infinite}
+  .pulse{animation:pulse 2.8s ease-in-out infinite}
+  @keyframes flow{to{stroke-dashoffset:-100}}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  @media(prefers-reduced-motion:reduce){
+    .trail,.pulse{animation:none}
+    .moving{display:none}
+    .still{display:inline}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    .still{display:none}
+  }
+</style>
+  <g clip-path="url(#round-iam-3d)">
+  <rect width="1280" height="286" fill="url(#bg-deep)"/>
+  <line x1="0" y1="198.0" x2="1280" y2="198.0" stroke="#72a8ff" stroke-opacity="0.05" stroke-width="1"/><line x1="0" y1="200.7" x2="1280" y2="200.7" stroke="#72a8ff" stroke-opacity="0.07" stroke-width="1"/><line x1="0" y1="207.2" x2="1280" y2="207.2" stroke="#72a8ff" stroke-opacity="0.09" stroke-width="1"/><line x1="0" y1="217.1" x2="1280" y2="217.1" stroke="#72a8ff" stroke-opacity="0.11" stroke-width="1"/><line x1="0" y1="230.1" x2="1280" y2="230.1" stroke="#72a8ff" stroke-opacity="0.13" stroke-width="1"/><line x1="0" y1="246.0" x2="1280" y2="246.0" stroke="#72a8ff" stroke-opacity="0.15" stroke-width="1"/><line x1="0" y1="264.7" x2="1280" y2="264.7" stroke="#72a8ff" stroke-opacity="0.17" stroke-width="1"/><line x1="0" y1="286.0" x2="1280" y2="286.0" stroke="#72a8ff" stroke-opacity="0.19" stroke-width="1"/><line x1="15.0" y1="198" x2="-485.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="84.4" y1="198" x2="-360.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="153.9" y1="198" x2="-235.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="223.3" y1="198" x2="-110.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="292.8" y1="198" x2="15.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="362.2" y1="198" x2="140.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="431.7" y1="198" x2="265.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="501.1" y1="198" x2="390.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="570.6" y1="198" x2="515.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="640.0" y1="198" x2="640.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="709.4" y1="198" x2="765.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="778.9" y1="198" x2="890.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="848.3" y1="198" x2="1015.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="917.8" y1="198" x2="1140.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="987.2" y1="198" x2="1265.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="1056.7" y1="198" x2="1390.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="1126.1" y1="198" x2="1515.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="1195.6" y1="198" x2="1640.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/><line x1="1265.0" y1="198" x2="1765.0" y2="286" stroke="#72a8ff" stroke-opacity=".1" stroke-width="1"/>
+  <text x="64" y="54" fill="#ffdf6b" font-size="12" font-weight="800" letter-spacing="2.8">IDENTITY &amp; ACCESS MANAGEMENT</text>
+  <text x="64" y="88" fill="#ffffff" font-size="30" font-weight="800" letter-spacing="-.9">4-Role Ascending Access Model</text>
+  <text x="64" y="114" fill="#b8d4ff" font-size="15">A person can be a regular User on their own campaigns and a Manager on someone else's.</text>
+  <g class="still">
+      
+    <polygon points="210,264 292,232 210,204 128,232" fill="#020817" opacity=".42"/>
+    <polygon points="134,190 210,220 210,254 134,224" fill="#334155" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="210,220 286,190 286,224 210,254" fill="#1e293b" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="210,160 286,190 210,220 134,190" fill="#64748b" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="210" y="180" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">USER</text>
+      <text x="210" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Own workspace only</text>
+      <text x="210" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">Add/remove own managers</text>
+      
+    </g><g class="moving">
+      
+    <polygon points="210,264 292,232 210,204 128,232" fill="#020817" opacity=".42"/>
+    <polygon points="134,190 210,220 210,254 134,224" fill="#334155" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="210,220 286,190 286,224 210,254" fill="#1e293b" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="210,160 286,190 210,220 134,190" fill="#64748b" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="210" y="180" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">USER</text>
+      <text x="210" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Own workspace only</text>
+      <text x="210" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">Add/remove own managers</text>
+      
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="4.2s" begin="0s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" keyTimes="0;.5;1"/></g><g class="still">
+      
+    <polygon points="496,264 578,232 496,204 414,232" fill="#020817" opacity=".42"/>
+    <polygon points="420,162 496,192 496,254 420,224" fill="#0d6f49" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="496,192 572,162 572,224 496,254" fill="#07472e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="496,132 572,162 496,192 420,162" fill="url(#emerald)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="496" y="152" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">MANAGER</text>
+      <text x="496" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Per-campaign access</text>
+      <text x="496" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">No Admin Panel</text>
+      
+    </g><g class="moving">
+      
+    <polygon points="496,264 578,232 496,204 414,232" fill="#020817" opacity=".42"/>
+    <polygon points="420,162 496,192 496,254 420,224" fill="#0d6f49" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="496,192 572,162 572,224 496,254" fill="#07472e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="496,132 572,162 496,192 420,162" fill="url(#emerald)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="496" y="152" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">MANAGER</text>
+      <text x="496" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Per-campaign access</text>
+      <text x="496" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">No Admin Panel</text>
+      
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="4.45s" begin="0.35s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" keyTimes="0;.5;1"/></g><g class="still">
+      
+    <polygon points="782,264 864,232 782,204 700,232" fill="#020817" opacity=".42"/>
+    <polygon points="706,132 782,162 782,254 706,224" fill="#1c63ad" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="782,162 858,132 858,224 782,254" fill="#103e70" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="782,102 858,132 782,162 706,132" fill="url(#cyan)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="782" y="122" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">ADMIN</text>
+      <text x="782" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Full Admin Panel</text>
+      <text x="782" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">Read-only IAM view</text>
+      
+    </g><g class="moving">
+      
+    <polygon points="782,264 864,232 782,204 700,232" fill="#020817" opacity=".42"/>
+    <polygon points="706,132 782,162 782,254 706,224" fill="#1c63ad" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="782,162 858,132 858,224 782,254" fill="#103e70" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="782,102 858,132 782,162 706,132" fill="url(#cyan)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="782" y="122" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">ADMIN</text>
+      <text x="782" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Full Admin Panel</text>
+      <text x="782" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">Read-only IAM view</text>
+      
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="4.7s" begin="0.7s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" keyTimes="0;.5;1"/></g><g class="still">
+      
+    <polygon points="1068,264 1150,232 1068,204 986,232" fill="#020817" opacity=".42"/>
+    <polygon points="992,100 1068,130 1068,254 992,224" fill="#b8760e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1068,130 1144,100 1144,224 1068,254" fill="#7a4b04" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1068,70 1144,100 1068,130 992,100" fill="url(#gold)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="1068" y="90" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">OWNER</text>
+      <text x="1068" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Full control + sole</text>
+      <text x="1068" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">global role editor</text>
+      <path transform="translate(1068 62) scale(1.15)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/>
+    </g><g class="moving">
+      
+    <polygon points="1068,264 1150,232 1068,204 986,232" fill="#020817" opacity=".42"/>
+    <polygon points="992,100 1068,130 1068,254 992,224" fill="#b8760e" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1068,130 1144,100 1144,224 1068,254" fill="#7a4b04" stroke="#ffffff26" stroke-width=".8"/>
+    <polygon points="1068,70 1144,100 1068,130 992,100" fill="url(#gold)" stroke="#ffffff26" stroke-width="1"/>
+  
+      <text x="1068" y="90" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" letter-spacing="1.2">OWNER</text>
+      <text x="1068" y="250" text-anchor="middle" fill="#dcebff" font-size="12.5" font-weight="600">Full control + sole</text>
+      <text x="1068" y="268" text-anchor="middle" fill="#9bc1ff" font-size="12">global role editor</text>
+      <path transform="translate(1068 62) scale(1.15)" fill="#ffdf70" d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="4.95s" begin="1.0499999999999998s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" keyTimes="0;.5;1"/></g>
+</g>
+  <rect x=".75" y=".75" width="1278.5" height="284.5" rx="28" fill="none" stroke="#85baff" stroke-opacity=".22" stroke-width="1.5"/>
+</svg>
