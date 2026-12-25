@@ -210,7 +210,7 @@ function refreshAll() {
 window.refreshAll = refreshAll;
 
 function updateMemberCounts() {
-  const activeMembers = STATE.members.filter(m => !m.is_deleted);
+  const activeMembers = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
   const unsubscribedCount = activeMembers.filter(m => m.custom && m.custom.unsubscribed === true).length;
   updateMemberBadge();
   
@@ -277,7 +277,7 @@ async function bulkDeleteSelectedMembers() {
     const res = await fetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ ids, hard: hardMode })
+      body: JSON.stringify({ ids, hard: hardMode, ...(hardMode ? {} : { scope: 'user' }) })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
@@ -289,7 +289,9 @@ async function bulkDeleteSelectedMembers() {
       STATE.members = STATE.members.filter(m => !idSet.has(String(m.id)));
     } else {
       for (const m of STATE.members) {
-        if (idSet.has(String(m.id))) m.is_deleted = true;
+        if (idSet.has(String(m.id))) {
+          m.custom = { ...(m.custom || {}), user_hidden: true };
+        }
       }
     }
     if (STATE.previewMemberId && idSet.has(String(STATE.previewMemberId))) {
@@ -332,6 +334,7 @@ function renderMemberTable(filter = '', group = 'all') {
   let list = STATE.members.filter(m => {
     if (m.is_deleted && !showDeleted) return false;
     if (showDeleted && !m.is_deleted) return false;
+    if (!showDeleted && m.custom?.user_hidden) return false;
 
     const q = filter.toLowerCase();
     const match = !q || 
@@ -438,14 +441,14 @@ window.editMember = function(id) {
 };
 
 window.deleteMember = function(id) {
-  if (!confirm('Delete this member?')) return;
-  const m = STATE.members.find(x => x.id === id);
+  if (!confirm('Remove this member from your list?')) return;
+  const m = STATE.members.find(x => String(x.id) === String(id));
   if (m) {
-    m.is_deleted = true;
+    m.custom = { ...(m.custom || {}), user_hidden: true };
   }
   if (STATE.previewMemberId === id) STATE.previewMemberId = null;
-  deleteMemberFromDatabase(id, false);
-  save(); refreshAll(); showToast('Member deleted');
+  deleteMemberFromDatabase(id, false, 'user');
+  save(); refreshAll(); showToast('Member removed from your list');
 };
 
 window.restoreMember = async function(id) {

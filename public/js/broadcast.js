@@ -380,7 +380,7 @@ function getAudience() {
   const requireConsent = prefs.requireConsent === true;
 
   let activeMembers = (STATE.members || []).filter(m => {
-    if (m.is_deleted) return false;
+    if (m.is_deleted || m.custom?.user_hidden) return false;
     if (!includeUnsubscribed && m.custom && m.custom.unsubscribed === true) return false;
     if (validateEmails && !isValidEmail(m.email)) return false;
     if (requireConsent && !(m.custom && (m.custom.consent === true || m.custom.opted_in === true))) return false;

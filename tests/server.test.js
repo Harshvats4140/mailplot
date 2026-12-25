@@ -302,6 +302,17 @@ test('store: contact isolation, unsubscribe preference, quotas and opens', () =>
     // Admin sees all contacts
     assert.equal(store.contacts(bob, true).length, 1);
 
+    // User-side remove hides ONLY from user view; Admin still sees it as normal active member
+    store.hideContactForUser(alice, false, aliceContact.id);
+    assert.equal(store.contacts(alice, false).length, 0);
+    const adminView = store.contacts(bob, true);
+    assert.equal(adminView.length, 1);
+    assert.equal(adminView[0].is_deleted, false);
+    assert.equal(adminView[0].custom.user_hidden, true);
+    // Re-adding the same contact restores visibility for the user
+    store.saveContacts(alice, false, [{ email: 'lead@example.com', name: 'Lead One', group: 'VIP' }]);
+    assert.equal(store.contacts(alice, false).length, 1);
+
     // Unsubscribe and resubscribe
     assert.equal(store.setPreference('lead@example.com', true, aliceContact.id), 1);
     assert.equal(store.recipient(alice, false, 'lead@example.com', aliceContact.id).custom.unsubscribed, true);

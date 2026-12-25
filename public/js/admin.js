@@ -587,6 +587,7 @@
                     ${memberOwnerKey(m) !== '__unassigned__' && memberOwnerLabel(m).toLowerCase() !== memberOwnerKey(m)
                       ? `<div style="font-size:0.7rem;color:var(--text2)">${esc(memberOwnerKey(m))}</div>`
                       : ''}
+                    ${m.custom?.user_hidden ? `<div style="font-size:0.68rem;color:var(--gold2)">Removed from user list</div>` : ''}
                   </td>
                   <td>${m.group ? `<span class="badge" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
                   <td>${statusBadge}</td>

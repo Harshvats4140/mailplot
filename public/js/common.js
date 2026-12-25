@@ -475,11 +475,12 @@ async function fetchMembersFromSupabase() {
   }
 }
 
-async function deleteMemberFromDatabase(idOrEmail, hard = false) {
+async function deleteMemberFromDatabase(idOrEmail, hard = false, scope = '') {
   try {
     const table = getSupabaseTableName();
     const headers = await getAuthHeaders();
-    const response = await fetch(`${window.API_BASE_URL}/api/members/${encodeURIComponent(idOrEmail)}?table=${encodeURIComponent(table)}${hard ? '&hard=true' : ''}`, {
+    const qs = `table=${encodeURIComponent(table)}${hard ? '&hard=true' : ''}${scope ? `&scope=${encodeURIComponent(scope)}` : ''}`;
+    const response = await fetch(`${window.API_BASE_URL}/api/members/${encodeURIComponent(idOrEmail)}?${qs}`, {
       method: 'DELETE',
       headers: headers
     });
@@ -850,7 +851,7 @@ function initializeHeader() {
 
 function updateMemberBadge() {
   const badge = document.getElementById('sb-member-count');
-  if (badge) badge.textContent = STATE.members.filter(member => !member.is_deleted).length.toLocaleString();
+  if (badge) badge.textContent = STATE.members.filter(member => !member.is_deleted && !member.custom?.user_hidden).length.toLocaleString();
 }
 
 async function fetchCampaignsFromSupabase() {

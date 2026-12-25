@@ -98,7 +98,8 @@ function createMembersRouter(store, requireAuth) {
       let legacy = [];
       let warning;
       try {
-        legacy = (await legacyMembers(req)).map(row => publicMember(row, ownerNames));
+        const leg = (await legacyMembers(req)).map(row => publicMember(row, ownerNames));
+        legacy = admin ? leg : leg.filter(row => !row.custom?.user_hidden);
       } catch {
         warning = 'Supabase contacts are unavailable. Showing server contacts only.';
       }
@@ -157,6 +158,7 @@ function createMembersRouter(store, requireAuth) {
     try {
       const admin = isAdminUser(req);
       const hard = req.body?.hard === true;
+      const userScope = !hard && req.body?.scope === 'user';
       const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
       const ids = [...new Set(rawIds.map(id => String(id || '').trim()).filter(Boolean))];
       if (!ids.length) {
@@ -175,34 +177,61 @@ function createMembersRouter(store, requireAuth) {
 
       for (const id of localIds) {
         try {
-          store.removeContact(req.user, admin, id, hard);
+          if (userScope) store.hideContactForUser(req.user, admin, id);
+          else store.removeContact(req.user, admin, id, hard);
           deleted++;
         } catch { /* skip missing/unauthorized */ }
       }
 
-      const CHUNK = 150;
-      for (let i = 0; i < legacyIds.length; i += CHUNK) {
-        const chunk = legacyIds.slice(i, i + CHUNK);
-        const safeList = chunk.map(id => `"${id.replace(/"/g, '""')}"`).join(',');
-        const filter = `id=in.(${encodeURIComponent(safeList)})` +
-          (admin ? '' : `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`);
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/users?${filter}`, {
-          method: hard ? 'DELETE' : 'PATCH',
-          headers: serviceHeaders({
-            ...(hard ? {} : { 'Content-Type': 'application/json' }),
-            Prefer: 'return=minimal'
-          }),
-          body: hard ? undefined : JSON.stringify({ is_deleted: true })
-        });
-        if (!response.ok) {
-          const detail = await response.text().catch(() => '');
-          console.error(`Bulk ${hard ? 'DELETE' : 'PATCH'} failed (${response.status}):`, detail.slice(0, 300));
-          throw new Error(`Bulk delete failed at batch ${Math.floor(i / CHUNK) + 1} (HTTP ${response.status}).`);
+      if (userScope && legacyIds.length) {
+        // Hide only from user's list by setting custom.user_hidden = true (stays normal/active in Admin!)
+        const rows = [];
+        const CHUNK = 150;
+        for (let i = 0; i < legacyIds.length; i += CHUNK) {
+          const chunk = legacyIds.slice(i, i + CHUNK);
+          const safeList = chunk.map(id => `"${id.replace(/"/g, '""')}"`).join(',');
+          const filter = `id=in.(${encodeURIComponent(safeList)})` +
+            (admin ? '' : `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`);
+          const fetchRes = await fetch(`${SUPABASE_URL}/rest/v1/users?select=id,custom&${filter}`, {
+            headers: serviceHeaders()
+          });
+          if (!fetchRes.ok) throw new Error(`Failed reading members batch (HTTP ${fetchRes.status}).`);
+          rows.push(...await fetchRes.json());
         }
-        deleted += chunk.length;
+        for (const r of rows) {
+          const nextCustom = { ...(r.custom || {}), user_hidden: true };
+          await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(r.id)}`, {
+            method: 'PATCH',
+            headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+            body: JSON.stringify({ custom: nextCustom })
+          });
+          deleted++;
+        }
+      } else {
+        const CHUNK = 150;
+        for (let i = 0; i < legacyIds.length; i += CHUNK) {
+          const chunk = legacyIds.slice(i, i + CHUNK);
+          const safeList = chunk.map(id => `"${id.replace(/"/g, '""')}"`).join(',');
+          const filter = `id=in.(${encodeURIComponent(safeList)})` +
+            (admin ? '' : `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`);
+          const response = await fetch(`${SUPABASE_URL}/rest/v1/users?${filter}`, {
+            method: hard ? 'DELETE' : 'PATCH',
+            headers: serviceHeaders({
+              ...(hard ? {} : { 'Content-Type': 'application/json' }),
+              Prefer: 'return=minimal'
+            }),
+            body: hard ? undefined : JSON.stringify({ is_deleted: true })
+          });
+          if (!response.ok) {
+            const detail = await response.text().catch(() => '');
+            console.error(`Bulk ${hard ? 'DELETE' : 'PATCH'} failed (${response.status}):`, detail.slice(0, 300));
+            throw new Error(`Bulk delete failed at batch ${Math.floor(i / CHUNK) + 1} (HTTP ${response.status}).`);
+          }
+          deleted += chunk.length;
+        }
       }
 
-      await insertAuditLog(req, hard ? 'member_bulk_hard_delete' : 'member_bulk_soft_delete', `${hard ? 'Deleted' : 'Hidden'} ${deleted} member(s).`);
+      await insertAuditLog(req, hard ? 'member_bulk_hard_delete' : (userScope ? 'member_bulk_user_hide' : 'member_bulk_soft_delete'), `${hard ? 'Deleted' : (userScope ? 'Removed from user list:' : 'Moved to Trash:')} ${deleted} member(s).`);
       res.json({ success: true, deleted });
     } catch (error) {
       directoryError(res, error);
@@ -214,17 +243,23 @@ function createMembersRouter(store, requireAuth) {
       const { id } = req.params;
       const admin = isAdminUser(req);
       const hard = req.query.hard === 'true';
+      const userScope = !hard && req.query.scope === 'user';
       if (hard && !admin) {
         return res.status(403).json({ success: false, error: 'Only admins can permanently delete members.' });
       }
       if (id.startsWith('mp_')) {
-        store.removeContact(req.user, admin, id, hard);
+        if (userScope) store.hideContactForUser(req.user, admin, id);
+        else store.removeContact(req.user, admin, id, hard);
       } else {
         const [row] = await legacyMembers(req, { id: 'eq.' + id }, true);
         if (!row) return res.status(404).json({ success: false, error: 'Member not found.' });
-        await changeLegacy(id, hard ? 'DELETE' : 'PATCH', hard ? undefined : { is_deleted: true });
+        if (userScope) {
+          await changeLegacy(id, 'PATCH', { custom: { ...(row.custom || {}), user_hidden: true } });
+        } else {
+          await changeLegacy(id, hard ? 'DELETE' : 'PATCH', hard ? undefined : { is_deleted: true });
+        }
       }
-      await insertAuditLog(req, hard ? 'member_hard_delete' : 'member_soft_delete', (hard ? 'Deleted ' : 'Hidden ') + id);
+      await insertAuditLog(req, hard ? 'member_hard_delete' : (userScope ? 'member_user_hide' : 'member_soft_delete'), (hard ? 'Deleted ' : (userScope ? 'Removed from user list: ' : 'Moved to Trash: ')) + id);
       res.json({ success: true });
     } catch (error) {
       directoryError(res, error);

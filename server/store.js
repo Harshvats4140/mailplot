@@ -48,10 +48,15 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   `);
   // Migration for existing SQLite files missing the click URL column
   try { db.exec('ALTER TABLE mail_events ADD COLUMN url TEXT'); } catch { /* already exists */ }
+  for (const column of ['campaign', 'variant']) {
+    if (!db.prepare('PRAGMA table_info(mail_events)').all().some(c => c.name === column)) {
+      db.exec('ALTER TABLE mail_events ADD COLUMN ' + column + ' TEXT');
+    }
+  }
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
 
-  const kvSyncedKinds = new Set(['settings', 'admins', 'template', 'schedule']);
+  const kvSyncedKinds = new Set(['settings', 'admins', 'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator']);
   const kvUrl = process.env.SUPABASE_URL || '';
   const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   let kvEnabled = Boolean(location !== ':memory:' && kvUrl && kvKey);
@@ -141,8 +146,9 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   }
   return {
     contacts(user,admin) {
-      return (admin ? all('SELECT * FROM directory ORDER BY added DESC,id') :
+      const rows = (admin ? all('SELECT * FROM directory ORDER BY added DESC,id') :
         all('SELECT * FROM directory WHERE owner=? AND hidden=0 ORDER BY added DESC,id',user.id)).map(contact);
+      return admin ? rows : rows.filter(r => !r.custom?.user_hidden);
     },
     recipient(user,admin,email,id) {
       const row = id ? editable(user,admin,id) :
@@ -157,12 +163,12 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         if (!old && m.id?.startsWith('mp_')) problem('Member no longer exists. Refresh your list.',409);
         const owner = old?.owner || user.id;
         const prior = get('SELECT * FROM directory WHERE owner=? AND email=?',owner,email);
-        if (prior && !prior.hidden && prior.id!==old?.id) problem('This address is already on your list.',409);
+        if (prior && !prior.hidden && !contact(prior)?.custom?.user_hidden && prior.id!==old?.id) problem('This address is already on your list.',409);
         if (old && old.email!==email) run('UPDATE directory SET hidden=1 WHERE id=?',old.id);
         const id = prior?.id || 'mp_'+randomUUID();
         const existing = contact(prior);
         const custom = {...existing?.custom,...m.custom};
-        for (const key of ['settings','created_by','role','owner','unsubscribed']) delete custom[key];
+        for (const key of ['settings','created_by','role','owner','unsubscribed','user_hidden']) delete custom[key];
         if (preference ? m.custom?.unsubscribed===true : existing?.custom?.unsubscribed) custom.unsubscribed=true;
         const data = JSON.stringify({name:m.name || email.split('@')[0],college:m.college || '',phone:m.phone || '',
           group:m.group || 'General',custom});
@@ -175,6 +181,13 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       if (hard && !admin) problem('Admin access required.',403);
       if (!editable(user,admin,id)) problem('Member not found.',404);
       run(hard?'DELETE FROM directory WHERE id=?':'UPDATE directory SET hidden=1 WHERE id=?',id);
+    },
+    hideContactForUser(user,admin,id) {
+      const row = editable(user,admin,id);
+      if (!row) problem('Member not found.',404);
+      const data = JSON.parse(row.data);
+      data.custom = { ...(data.custom || {}), user_hidden: true };
+      run('UPDATE directory SET data=? WHERE id=?',JSON.stringify(data),id);
     },
     setPreference(email,unsubscribe,id) {
       return atomic(()=>{
@@ -246,13 +259,13 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         change(actor,id,action+' '+plan);
       });
     },
-    reserve(id,email,subject) {
+    reserve(id,email,subject,campaign='',variant='') {
       return atomic(() => {
         const {current,plans,used} = subscription(id);
         if (used >= plans.find(p=>p.id===current.plan).quota) return null;
         const key = randomUUID();
-        run("INSERT INTO mail_events(id,owner,kind,email,subject,timestamp) VALUES(?,?,'pending',?,?,?)",
-          key,id,email,subject,new Date().toISOString());
+        run("INSERT INTO mail_events(id,owner,kind,email,subject,timestamp,campaign,variant) VALUES(?,?,'pending',?,?,?,?,?)",
+          key,id,email,subject,new Date().toISOString(),campaign,variant);
         return key;
       });
     },
@@ -260,20 +273,24 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       run("UPDATE mail_events SET kind=? WHERE id=? AND kind='pending'",success?'sent':'failed',key);
     },
     open(key) {
-      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp)
-           SELECT ?,owner,'open',email,subject,? FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
+      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,campaign,variant)
+           SELECT ?,owner,'open',email,subject,?,campaign,variant FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
         randomUUID(),new Date().toISOString(),key);
     },
     click(key, url) {
-      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,url)
-           SELECT ?,owner,'click',email,subject,?,? FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
+      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,url,campaign,variant)
+           SELECT ?,owner,'click',email,subject,?,?,campaign,variant FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
         randomUUID(),new Date().toISOString(),String(url || '').slice(0, 1000),key);
     },
     logs(owner) {
-      return all("SELECT id,kind AS type,email,subject,timestamp,url FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
+      return all("SELECT id,kind AS type,email,subject,timestamp,url,campaign,variant FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
     },
     clear(owner) {
       run("UPDATE mail_events SET hidden=1,email='',subject='',url='' WHERE owner=? AND kind<>'pending'",owner);
+    },
+    lookup(kind,id) {
+      const row = get('SELECT owner,payload FROM workspace WHERE kind=? AND id=?',kind,id);
+      return row ? {...JSON.parse(row.payload),owner:row.owner,id} : null;
     },
     read(owner,kind,id='') {
       const row = get('SELECT payload FROM workspace WHERE owner=? AND kind=? AND id=?',owner,kind,id);
