@@ -10,12 +10,14 @@ function isGenericCampaignName(name) {
 }
 
 function cleanCampaignLabel(raw, maxLen = 80) {
-  const cleaned = String(raw || '')
+  let cleaned = String(raw || '')
     .replace(/\{\{[^}]+\}\}/g, '')
     .replace(/[|•·—–-]+\s*$/, '')
     .replace(/^\s*[|•·—–-]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
+  // Trim trailing dangling prepositions left behind after removing merge tags (e.g. "This Month at {{Org}}")
+  cleaned = cleaned.replace(/\s+(?:at|in|on|for|of|with|from|to|by|the|a|an|&)$/i, '').trim();
   if (!cleaned) return '';
   return cleaned.length > maxLen ? cleaned.slice(0, maxLen - 1).trimEnd() + '…' : cleaned;
 }

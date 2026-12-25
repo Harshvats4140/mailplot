@@ -10,6 +10,7 @@ window.API_BASE_URL = livePreview || location.protocol === 'file:' ? 'http://127
 const _currentPage = (() => {
   const p = window.location.pathname.split('/').pop() || '';
   if (p.includes('dashboard')) return 'dashboard';
+  if (p.includes('studio')) return 'studio';
   if (p.includes('guide')) return 'guide';
   if (p.includes('composer') || p === '') return 'composer';
   if (p.includes('members')) return 'members';
@@ -33,6 +34,7 @@ const _NAV_PAGES = {
   settings:  'setting.html',
   profile:   'profile.html',
   plans:     'plans.html',
+  studio:    'studio.html',
   guide:     'guide.html',
   admin:     'admin.html',
 };
@@ -82,6 +84,7 @@ function initSidebar() {
         ${link('composer', 'pen-line', 'Composer')}
         ${link('templates', 'panels-top-left', 'Templates')}
         ${link('broadcast', 'send', 'Broadcast')}
+        ${link('studio', 'activity', 'Campaign tools')}
         <h2>Account</h2>
         ${link('profile', 'circle-user-round', 'Profile')}
         ${link('plans', 'credit-card', 'Plans')}
@@ -678,7 +681,8 @@ async function checkAuth() {
         console.warn('Error cleaning up legacy local storage SMTP keys:', e);
       }
 
-      updateSidebarUser(session.user); // update sidebar with logged-in user
+      updateSidebarUser(session.user);
+      window.dispatchEvent(new CustomEvent('pilot:ready',{detail:{id:session.user.id}})); // update sidebar with logged-in user
       
       // Check banner dismissal state in Supabase metadata
       if (session.user?.user_metadata?.dismissed_smtp_banner) {
@@ -912,12 +916,13 @@ function isGenericCampaignName(name) {
   return _GENERIC_CAMPAIGN_NAMES.has(String(name || '').trim().toLowerCase());
 }
 function cleanCampaignLabel(raw, maxLen = 80) {
-  const cleaned = String(raw || '')
+  let cleaned = String(raw || '')
     .replace(/\{\{[^}]+\}\}/g, '')
     .replace(/[|•·—–-]+\s*$/, '')
     .replace(/^\s*[|•·—–-]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
+  cleaned = cleaned.replace(/\s+(?:at|in|on|for|of|with|from|to|by|the|a|an|&)$/i, '').trim();
   if (!cleaned) return '';
   return cleaned.length > maxLen ? cleaned.slice(0, maxLen - 1).trimEnd() + '…' : cleaned;
 }
