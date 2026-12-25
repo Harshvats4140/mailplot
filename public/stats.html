@@ -9,6 +9,10 @@
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
 </head>
 <body class="view-stats">
 
@@ -136,6 +140,33 @@
         </div>
       </div>
 
+      <!-- Per-Campaign Analytics Table -->
+      <div class="stats-log-panel" style="margin-bottom:1.25rem">
+        <div class="panel-head">
+          <h3><i class="fa-solid fa-chart-column"></i> Per-campaign performance</h3>
+        </div>
+        <div class="stats-log-table-wrapper">
+          <table class="stats-log-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Sent</th>
+                <th>Opens (unique)</th>
+                <th>Open rate</th>
+                <th>Clicks</th>
+                <th>CTR</th>
+                <th>Failed</th>
+              </tr>
+            </thead>
+            <tbody id="campaign-breakdown-body">
+              <tr>
+                <td colspan="7" style="text-align:center;color:var(--text2);padding:1.5rem">Send a campaign to see open &amp; click analytics here.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Delivery log Table -->
       <div class="stats-log-panel">
         <div class="panel-head">
@@ -148,8 +179,9 @@
             <div style="display:flex;gap:2px">
               <button class="btn btn-sm btn-outline feed-filter active" data-filter="all">All</button>
               <button class="btn btn-sm btn-outline feed-filter" data-filter="sent">Sent</button>
-              <button class="btn btn-sm btn-outline feed-filter" data-filter="failed">Failed</button>
+              <button class="btn btn-sm btn-outline feed-filter" data-filter="open">Opens</button>
               <button class="btn btn-sm btn-outline feed-filter" data-filter="click">Clicks</button>
+              <button class="btn btn-sm btn-outline feed-filter" data-filter="failed">Failed</button>
             </div>
           </div>
         </div>
@@ -185,6 +217,8 @@
   <!-- Core Scripts -->
   <script src="assets/supabase.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
   <script src="js/stats.js"></script>
 </body>
 </html>

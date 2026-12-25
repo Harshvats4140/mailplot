@@ -22,8 +22,9 @@ async function fetchStats() {
     const data = await response.json();
     if (data.success) {
       summaryStats = data.summary || {};
-      allDeliveryLogs = (data.logs || []).filter(l => l.type === 'sent' || l.type === 'failed' || l.type === 'click');
+      allDeliveryLogs = (data.logs || []).filter(l => ['sent', 'failed', 'open', 'click'].includes(l.type));
       updateStatsCards();
+      renderCampaignBreakdown();
       renderDeliveryFeed();
     } else {
       throw new Error('Bad response');
@@ -66,6 +67,47 @@ function updateStatsCards() {
   if (el('lbl-failed-pct'))  el('lbl-failed-pct').textContent  = failedPct + '%';
 }
 
+// ── PER-CAMPAIGN BREAKDOWN (OPENS, CLICKS, CTR) ────────────
+function renderCampaignBreakdown() {
+  const tbody = document.getElementById('campaign-breakdown-body');
+  if (!tbody) return;
+  const map = new Map();
+  for (const log of allDeliveryLogs) {
+    const subj = (log.subject || '').trim() || '(No subject)';
+    if (!map.has(subj)) {
+      map.set(subj, { subject: subj, sent: 0, failed: 0, openEmails: new Set(), clickEmails: new Set(), totalClicks: 0, latest: '' });
+    }
+    const row = map.get(subj);
+    const em = String(log.email || '').toLowerCase();
+    if (log.timestamp && log.timestamp > row.latest) row.latest = log.timestamp;
+    if (log.type === 'sent') row.sent++;
+    else if (log.type === 'failed') row.failed++;
+    else if (log.type === 'open' && em) row.openEmails.add(em);
+    else if (log.type === 'click') {
+      row.totalClicks++;
+      if (em) row.clickEmails.add(em);
+    }
+  }
+  const rows = [...map.values()].sort((a, b) => String(b.latest).localeCompare(String(a.latest)));
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text2);padding:1.5rem">Send a campaign to see open &amp; click analytics here.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const openRate = r.sent > 0 ? Math.round((r.openEmails.size / r.sent) * 100) + '%' : '—';
+    const ctr = r.sent > 0 ? Math.round((r.clickEmails.size / r.sent) * 100) + '%' : '—';
+    return `<tr>
+      <td style="font-weight:600;color:var(--text)">${esc(r.subject)}</td>
+      <td>${r.sent}</td>
+      <td>${r.openEmails.size}</td>
+      <td><span class="badge badge-gold">${openRate}</span></td>
+      <td>${r.totalClicks}</td>
+      <td><span class="badge badge-blue">${ctr}</span></td>
+      <td style="color:${r.failed ? 'var(--red)' : 'var(--text2)'}">${r.failed}</td>
+    </tr>`;
+  }).join('');
+}
+
 // ── RENDER DELIVERY LOG TABLE ──────────────────────────────
 function renderDeliveryFeed() {
   const tbody = document.getElementById('activity-feed-body');
@@ -95,9 +137,11 @@ function renderDeliveryFeed() {
   tbody.innerHTML = filtered.map(log => {
     const badge = log.type === 'sent'
       ? '<span class="badge badge-green"><i class="fa-solid fa-paper-plane"></i> Sent</span>'
-      : log.type === 'click'
-        ? '<span class="badge badge-blue"><i class="fa-solid fa-arrow-pointer"></i> Clicked</span>'
-        : '<span class="badge badge-red"><i class="fa-solid fa-circle-xmark"></i> Failed</span>';
+      : log.type === 'open'
+        ? '<span class="badge badge-gold"><i class="fa-solid fa-envelope-open-text"></i> Opened</span>'
+        : log.type === 'click'
+          ? '<span class="badge badge-blue"><i class="fa-solid fa-arrow-pointer"></i> Clicked</span>'
+          : '<span class="badge badge-red"><i class="fa-solid fa-circle-xmark"></i> Failed</span>';
     const detail = log.type === 'click' && log.url
       ? `${esc(log.subject || 'Link')} · <span style="color:var(--accent)">${esc(log.url.slice(0, 60))}</span>`
       : esc(log.subject || '—');
@@ -127,7 +171,9 @@ async function clearAllStats() {
     if (response.ok) {
       showToast('Statistics cleared.');
       allDeliveryLogs = [];
+      summaryStats = {};
       updateStatsCards();
+      renderCampaignBreakdown();
       renderDeliveryFeed();
     } else {
       throw new Error();
