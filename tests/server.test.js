@@ -356,14 +356,18 @@ test('store: contact isolation, unsubscribe preference, quotas and opens', () =>
   }
 });
 
-test('iam: hierarchical roles, owner protection, and role promotion/demotion', () => {
+test('iam: 4-role model (owner/admin/manager/user), owner-only role changes, and per-campaign managers', () => {
   const { ADMIN_EMAILS } = require('../server/lib/config');
   const {
     attachAdminStore,
     getUserRole,
     hasRole,
+    isOwnerUser,
     isAdminEmail,
-    isProtectedAdminEmail
+    isAdminUser,
+    isProtectedAdminEmail,
+    isManagerForCampaign,
+    getCampaignManagerGrantsForUser
   } = require('../server/middleware/auth');
 
   const store = openStore(':memory:');
@@ -371,48 +375,82 @@ test('iam: hierarchical roles, owner protection, and role promotion/demotion', (
     attachAdminStore(store);
 
     const ownerEmail = ADMIN_EMAILS[0];
+    const verified = (email) => ({ user: { email, email_confirmed_at: '2026-01-01T00:00:00Z' } });
+
     if (ownerEmail) {
       assert.equal(getUserRole(ownerEmail), 'owner');
       assert.equal(isProtectedAdminEmail(ownerEmail), true);
-      assert.equal(isAdminEmail(ownerEmail), true);
-      assert.equal(hasRole({ user: { email: ownerEmail, email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'owner'), true);
+      assert.equal(isOwnerUser(verified(ownerEmail)), true);
+      assert.equal(isAdminUser(verified(ownerEmail)), true);
+      assert.equal(hasRole(verified(ownerEmail), 'owner'), true);
     }
 
-    assert.equal(getUserRole('regular@example.com'), 'member');
-    assert.equal(isAdminEmail('regular@example.com'), false);
-    assert.equal(hasRole({ user: { email: 'regular@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'viewer'), false);
+    // Standard account defaults to 'user'
+    assert.equal(getUserRole('alice@example.com'), 'user');
+    assert.equal(isAdminEmail('alice@example.com'), false);
+    assert.equal(isOwnerUser(verified('alice@example.com')), false);
 
-    // Assign viewer, manager, admin roles via iam_roles store
+    // Assign Admin globally; legacy viewer/manager/owner overrides normalize safely
     store.write('__system__', 'iam_roles', {
-      'view@example.com': 'viewer',
-      'mgr@example.com': 'manager',
       'adm@example.com': 'admin',
-      'bad@example.com': 'owner' // disallowed override
+      'legacy-viewer@example.com': 'viewer',
+      'bad@example.com': 'owner'
     });
 
-    assert.equal(getUserRole('view@example.com'), 'viewer');
-    assert.equal(hasRole({ user: { email: 'view@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'viewer'), true);
-    assert.equal(hasRole({ user: { email: 'view@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'manager'), false);
-    assert.equal(isAdminEmail('view@example.com'), false);
-
-    assert.equal(getUserRole('mgr@example.com'), 'manager');
-    assert.equal(hasRole({ user: { email: 'mgr@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'manager'), true);
-    assert.equal(hasRole({ user: { email: 'mgr@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'admin'), false);
-
     assert.equal(getUserRole('adm@example.com'), 'admin');
-    assert.equal(isAdminEmail('adm@example.com'), true);
-    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'admin'), true);
-    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'owner'), false);
+    assert.equal(isAdminUser(verified('adm@example.com')), true);
+    assert.equal(isOwnerUser(verified('adm@example.com')), false); // Admin can view Admin Panel but CANNOT change global roles
+    assert.equal(hasRole(verified('adm@example.com'), 'owner'), false);
 
-    // Unverified email cannot hold elevated access
-    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: null } }, 'viewer'), false);
+    // Unverified admin cannot hold elevated access
+    assert.equal(isAdminUser({ user: { email: 'adm@example.com', email_confirmed_at: null } }), false);
 
-    // Invalid role value 'owner' is ignored
-    assert.equal(getUserRole('bad@example.com'), 'member');
+    // Non-admin values in iam_roles cannot grant global access
+    assert.equal(getUserRole('legacy-viewer@example.com'), 'user');
+    assert.equal(getUserRole('bad@example.com'), 'user');
 
-    // Demote back to member
-    store.write('__system__', 'iam_roles', { 'view@example.com': 'viewer' });
-    assert.equal(getUserRole('adm@example.com'), 'member');
+    // Per-campaign Manager delegation: Alice adds Bob as Manager ONLY on camp_1 (not camp_2)
+    store.write('owner-alice', 'campaign_manager', {
+      id: 'grant-1',
+      ownerId: 'owner-alice',
+      ownerEmail: 'alice@example.com',
+      managerEmail: 'bob@example.com',
+      scope: 'campaign',
+      campaignId: 'camp_1',
+      campaignName: 'Spring Launch'
+    }, 'grant-1');
+
+    // Bob stays 'user' globally (no Admin Panel access), manages ONLY Alice's camp_1
+    assert.equal(getUserRole('bob@example.com'), 'user');
+    assert.equal(isAdminUser(verified('bob@example.com')), false);
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-alice', 'camp_1'), true);
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-alice', 'camp_2'), false);
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-charlie', 'camp_1'), false);
+    assert.equal(getCampaignManagerGrantsForUser('bob@example.com').length, 1);
+
+    // Unverified manager email is denied
+    assert.equal(isManagerForCampaign({ user: { email: 'bob@example.com', email_confirmed_at: null } }, 'owner-alice', 'camp_1'), false);
+
+    // All-campaign grant allows Bob to manage any campaign of Charlie (still not Admin Panel)
+    store.write('owner-charlie', 'campaign_manager', {
+      id: 'grant-2',
+      ownerId: 'owner-charlie',
+      ownerEmail: 'charlie@example.com',
+      managerEmail: 'bob@example.com',
+      scope: 'all',
+      campaignId: ''
+    }, 'grant-2');
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-charlie', 'any_camp'), true);
+    assert.equal(getCampaignManagerGrantsForUser('bob@example.com').length, 2);
+
+    // Remove grant-1: Bob loses access to Alice's camp_1 while keeping Charlie's grant
+    store.removeItem('owner-alice', 'campaign_manager', 'grant-1');
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-alice', 'camp_1'), false);
+    assert.equal(isManagerForCampaign(verified('bob@example.com'), 'owner-charlie', 'any_camp'), true);
+
+    // Demote admin back to user
+    store.write('__system__', 'iam_roles', {});
+    assert.equal(getUserRole('adm@example.com'), 'user');
     assert.equal(isAdminEmail('adm@example.com'), false);
   } finally {
     attachAdminStore(null);

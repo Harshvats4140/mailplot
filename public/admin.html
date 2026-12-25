@@ -858,7 +858,6 @@
             <div class="nav-group">
                 <div class="nav-group-title">System</div>
                 <div class="nav-item" data-target="logs"><i class="fa-solid fa-terminal"></i> Activity Logs</div>
-                <div class="nav-item" data-target="ai"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Agent</div>
                 <div class="nav-item" data-target="health"><i class="fa-solid fa-heart-pulse"></i> System Health</div>
             </div>
         </nav>
@@ -1177,10 +1176,19 @@
                 <div class="page-head">
                     <div>
                         <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Identity &amp; Access (IAM)</h1>
-                        <p>Manage workspace users, assign granular roles, and review permission access. Changes sync automatically with Supabase <code>app_kv</code>.</p>
+                        <p>4 roles: <strong>Owner</strong>, <strong>Admin</strong>, <strong>Manager</strong> (per campaign), and <strong>User</strong>. Only Owners can change global roles; Users add or remove Managers on their own campaigns.</p>
                     </div>
                     <div class="page-head-actions">
+                        <a href="profile.html#managers" class="btn btn-outline btn-sm"><i class="fa-solid fa-people-arrows"></i> My Managers</a>
                         <button class="btn btn-outline btn-sm" id="btn-refresh-admins"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <!-- Read-only notice for non-Owner Admins -->
+                <div class="a-card" id="iam-readonly-banner" style="display:none;margin-bottom:1rem;border-color:rgba(245,166,35,0.35);background:rgba(245,166,35,0.08)">
+                    <div style="display:flex;align-items:center;gap:0.65rem;font-size:0.84rem">
+                        <i class="fa-solid fa-lock" style="color:var(--gold2)"></i>
+                        <span><strong>Read-only IAM view:</strong> You have full Admin Panel access, but only an <strong>Owner</strong> can grant, change, or revoke global Admin roles.</span>
                     </div>
                 </div>
 
@@ -1189,13 +1197,13 @@
                     <div class="kpi-card"><div class="kpi-lbl">Total Users</div><div class="kpi-val" id="iam-stat-total">0</div></div>
                     <div class="kpi-card"><div class="kpi-lbl">Owners</div><div class="kpi-val" id="iam-stat-owners" style="color:var(--gold2)">0</div></div>
                     <div class="kpi-card"><div class="kpi-lbl">Admins</div><div class="kpi-val" id="iam-stat-admins" style="color:var(--accent)">0</div></div>
-                    <div class="kpi-card"><div class="kpi-lbl">Managers / Viewers</div><div class="kpi-val" id="iam-stat-staff" style="color:var(--green)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Manager Grants</div><div class="kpi-val" id="iam-stat-staff" style="color:var(--green)">0</div></div>
                 </div>
 
-                <!-- Grant Role Form -->
-                <div class="a-card" style="margin-bottom:1rem">
+                <!-- Grant Admin Role Form (Owner only) -->
+                <div class="a-card" id="iam-assign-card" style="margin-bottom:1rem">
                     <div class="a-card-head">
-                        <h3><i class="fa-solid fa-user-plus"></i> Assign Role</h3>
+                        <h3><i class="fa-solid fa-user-plus"></i> Grant Admin Access <span class="badge badge-gold" style="margin-left:0.4rem">Owner only</span></h3>
                     </div>
                     <form id="form-add-admin" style="display:flex;flex-wrap:wrap;gap:0.7rem;align-items:flex-end">
                         <div class="field" style="flex:2;min-width:220px;margin:0">
@@ -1203,16 +1211,9 @@
                             <input type="email" id="new-admin-email" list="iam-email-datalist" placeholder="teammate@gmail.com" required>
                             <datalist id="iam-email-datalist"></datalist>
                         </div>
-                        <div class="field" style="flex:1;min-width:150px;margin:0">
-                            <label for="new-admin-role">Role</label>
-                            <select id="new-admin-role">
-                                <option value="admin">Admin (Full access)</option>
-                                <option value="manager">Manager (Campaigns &amp; Support)</option>
-                                <option value="viewer">Viewer (Read-only)</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary" id="btn-add-admin-submit"><i class="fa-solid fa-shield-halved"></i> Grant Role</button>
+                        <button type="submit" class="btn btn-primary" id="btn-add-admin-submit"><i class="fa-solid fa-shield-halved"></i> Make Admin</button>
                     </form>
+                    <p style="font-size:0.76rem;color:var(--text2);margin-top:0.65rem">Need someone to manage only one campaign instead of the whole Admin Panel? Have the campaign owner add them as a <strong>Manager</strong> in <a href="profile.html#managers" style="color:var(--accent)">Profile → Campaign Managers</a>.</p>
                 </div>
 
                 <!-- Permissions Matrix -->
@@ -1226,12 +1227,10 @@
                             <thead>
                                 <tr>
                                     <th>Role</th>
-                                    <th>Members</th>
-                                    <th>Campaigns</th>
-                                    <th>Support</th>
-                                    <th>Plans</th>
-                                    <th>AI Key</th>
-                                    <th>IAM</th>
+                                    <th style="text-align:center">Own Workspace</th>
+                                    <th style="text-align:center">Assigned Campaigns</th>
+                                    <th style="text-align:center">Admin Panel</th>
+                                    <th style="text-align:center">Change Global Roles</th>
                                 </tr>
                             </thead>
                             <tbody id="iam-matrix-body"></tbody>
@@ -1240,19 +1239,18 @@
                 </details>
 
                 <!-- IAM Filter Bar & Directory -->
-                <div class="a-card" style="padding:0;overflow:hidden">
+                <div class="a-card" style="padding:0;overflow:hidden;margin-bottom:1rem">
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;padding:0.9rem 1rem;border-bottom:1px solid var(--border)">
                         <div class="search-box" style="flex:1;min-width:200px"><i class="fa-solid fa-magnifying-glass"></i>
                             <input type="search" id="iam-search" placeholder="Search users by name or email…">
                         </div>
                         <select id="iam-role-filter" aria-label="Filter by role" style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
-                            <option value="all">All Users</option>
-                            <option value="privileged">Privileged Only</option>
+                            <option value="all">All Accounts</option>
+                            <option value="privileged">Owners &amp; Admins</option>
                             <option value="owner">Owners</option>
                             <option value="admin">Admins</option>
-                            <option value="manager">Managers</option>
-                            <option value="viewer">Viewers</option>
-                            <option value="member">Regular Members</option>
+                            <option value="has-manager">Campaign Managers</option>
+                            <option value="user">Users</option>
                         </select>
                     </div>
                     <div class="tbl-scroll" style="max-height:560px">
@@ -1260,14 +1258,39 @@
                             <thead>
                                 <tr>
                                     <th>User</th>
-                                    <th>Role</th>
+                                    <th>Global Role</th>
+                                    <th>Manages</th>
                                     <th>Source</th>
                                     <th>Last Active</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="admins-table-body">
-                                <tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>
+                                <tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Per-Campaign Manager Delegations Overview -->
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="a-card-head" style="padding:0.9rem 1rem;margin:0;border-bottom:1px solid var(--border)">
+                        <h3><i class="fa-solid fa-people-arrows" style="color:var(--green)"></i> Active Campaign Manager Delegations</h3>
+                        <span class="badge badge-green" id="iam-grants-count">0 active</span>
+                    </div>
+                    <div class="tbl-scroll" style="max-height:360px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Manager Email</th>
+                                    <th>Campaign / Scope</th>
+                                    <th>Campaign Owner</th>
+                                    <th>Added</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iam-grants-body">
+                                <tr><td colspan="5" style="text-align:center;padding:1.2rem;color:var(--text2)">No per-campaign managers assigned yet.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1290,51 +1313,6 @@
                 </div>
                 <div class="a-card">
                     <div class="log-terminal" id="admin-log-terminal"></div>
-                </div>
-            </section>
-
-            <!-- ═══════════ AI AGENT (OWNER-PROVIDED KEY) ═══════════ -->
-            <section class="admin-section" id="sec-ai">
-                <div class="page-head">
-                    <div>
-                        <h1><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--gold2)"></i> Shared AI HTML Agent</h1>
-                        <p>Add your Gemini or OpenAI API key once here (or in <code>.env</code>). All members automatically use it in Composer without entering any key.</p>
-                    </div>
-                </div>
-                <div class="a-card">
-                    <div class="a-card-head">
-                        <h3><i class="fa-solid fa-robot"></i> Server-Side Provider Key</h3>
-                        <span class="badge" id="admin-ai-status-badge">Loading…</span>
-                    </div>
-                    <div style="display:grid;gap:0.9rem;max-width:680px">
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0.8rem">
-                            <div class="field">
-                                <label>AI Provider</label>
-                                <select id="admin-ai-provider">
-                                    <option value="gemini">Google Gemini (Recommended)</option>
-                                    <option value="openai">OpenAI</option>
-                                    <option value="custom">Custom OpenAI-Compatible</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>Model Name</label>
-                                <input type="text" id="admin-ai-model" placeholder="gemini-3.5-flash-lite">
-                            </div>
-                        </div>
-                        <div class="field">
-                            <label>Shared API Key (Admin Only)</label>
-                            <input type="password" id="admin-ai-key" autocomplete="off" placeholder="Paste your Gemini or OpenAI API key">
-                            <div style="font-size:0.75rem;color:var(--text2);margin-top:0.35rem">Encrypted with AES-256-GCM on the server and never exposed to members. Leave as <code>••••••••</code> to keep your saved key.</div>
-                        </div>
-                        <div class="field">
-                            <label>Custom Base URL (only for Custom OpenAI-Compatible providers)</label>
-                            <input type="text" id="admin-ai-base-url" placeholder="https://api.openai.com/v1">
-                        </div>
-                        <div style="display:flex;gap:0.6rem">
-                            <button type="button" class="btn btn-primary" id="btn-save-admin-ai"><i class="fa-solid fa-floppy-disk"></i> Save Shared AI Key</button>
-                            <button type="button" class="btn btn-outline" id="btn-clear-admin-ai">Remove Saved Key</button>
-                        </div>
-                    </div>
                 </div>
             </section>
 

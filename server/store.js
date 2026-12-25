@@ -56,7 +56,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
 
-  const kvSyncedKinds = new Set(['settings', 'admins', 'iam_roles', 'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator', 'support_ticket']);
+  const kvSyncedKinds = new Set(['settings', 'admins', 'iam_roles', 'campaign_manager', 'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator', 'support_ticket']);
   const kvUrl = process.env.SUPABASE_URL || '';
   const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   let kvEnabled = Boolean(location !== ':memory:' && kvUrl && kvKey);

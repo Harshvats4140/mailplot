@@ -1027,7 +1027,7 @@ function updateTopbarCampaignSelect() {
   if (!select) return;
   
   select.replaceChildren(...STATE.campaigns.map(c =>
-    new Option(c.name, c.id, false, STATE.activeCampaign?.id === c.id)
+    new Option(c.accessRole === 'manager' ? `${c.name} (Manager)` : c.name, c.id, false, STATE.activeCampaign?.id === c.id)
   ));
   if (!select.options.length) select.add(new Option('No campaigns', ''));
   select.disabled = !STATE.campaigns.length;

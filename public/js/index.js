@@ -193,16 +193,16 @@ function buildEmailHTML(member) {
 
   const sigToggleEl = document.getElementById('toggle-org-signature');
   const includeOrgSig = sigToggleEl ? sigToggleEl.checked : true;
-  const orgSettings = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
-  const sigBlock = includeOrgSig && typeof window.buildOrgSignatureHTML === 'function'
-    ? window.buildOrgSignatureHTML({
-        ...orgSettings,
-        signature: sig,
-        orgName: orgName || orgSettings.orgName,
-        orgUrl: orgUrl || orgSettings.orgUrl,
-        sigEnabled: orgSettings.sigEnabled !== false
-      }, { isDark, accentFallback: accent, font })
-    : `<p style="margin:0 0 4px;font-size:14px;color:${textSub}">${esc(sig)}</p>`;
+  const sigBlock = buildComposerSignatureBlock({
+    closing: sig,
+    orgName,
+    orgUrl,
+    includeCard: includeOrgSig,
+    isDark,
+    accent,
+    font,
+    textSub
+  });
 
   return [
     '<!DOCTYPE html>',
@@ -258,6 +258,107 @@ function buildEmailHTML(member) {
 function scheduleUpdate() {
   clearTimeout(updateTimer);
   updateTimer = setTimeout(updatePreview, 120);
+}
+
+function readInlineSignatureOverrides() {
+  const get = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  };
+  const overrides = {};
+  const layout = get('csig-layout');
+  const name = get('csig-name');
+  const role = get('csig-role');
+  const phone = get('csig-phone');
+  const email = get('csig-email');
+  const website = get('csig-website');
+  const color = get('csig-color');
+  if (layout) overrides.sigLayout = layout;
+  if (name) overrides.sigName = name;
+  if (role) overrides.sigRole = role;
+  if (phone) overrides.sigPhone = phone;
+  if (email) overrides.sigEmail = email;
+  if (website) overrides.sigWebsite = website;
+  if (color) overrides.sigColor = color;
+  return overrides;
+}
+
+function loadInlineSignatureInputs() {
+  const stored = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
+  const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+  set('csig-layout', stored.sigLayout || 'accent');
+  set('csig-name', stored.sigName || '');
+  set('csig-role', stored.sigRole || '');
+  set('csig-phone', stored.sigPhone || '');
+  set('csig-email', stored.sigEmail || '');
+  set('csig-website', stored.sigWebsite || stored.orgUrl || '');
+  set('csig-color', stored.sigColor || stored.accentColor || '#1f6feb');
+}
+
+function saveInlineSignatureDefaults() {
+  try {
+    const stored = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
+    const next = { ...stored, ...readInlineSignatureOverrides(), sigEnabled: true };
+    localStorage.setItem('mf_settings', JSON.stringify(next));
+    if (typeof showToast === 'function') showToast('Default signature saved!');
+  } catch {
+    if (typeof showToast === 'function') showToast('Could not save signature.', 'err');
+  }
+}
+
+function buildComposerSignatureBlock({ closing = '', orgName = '', orgUrl = '', includeCard = true, isDark = false, accent = '#1f6feb', font = 'Arial, sans-serif', textSub = '#555' } = {}) {
+  const orgSettings = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
+  const merged = {
+    ...orgSettings,
+    ...readInlineSignatureOverrides(),
+    signature: closing,
+    orgName: orgName || orgSettings.orgName,
+    orgUrl: orgUrl || orgSettings.orgUrl,
+    sigEnabled: true
+  };
+  const inner = includeCard && typeof window.buildOrgSignatureHTML === 'function'
+    ? window.buildOrgSignatureHTML(merged, { isDark, accentFallback: accent, font })
+    : (closing ? `<p style="margin:0 0 4px;font-size:14px;color:${textSub}">${esc(closing)}</p>` : '');
+  return inner ? `<!-- MP_SIG_START -->\n${inner}\n<!-- MP_SIG_END -->` : '';
+}
+
+function syncSignatureInCustomHtml() {
+  const codeArea = document.getElementById('code-textarea');
+  if (!codeArea || !codeArea.value.trim()) return;
+  const sigToggleEl = document.getElementById('toggle-org-signature');
+  const includeCard = sigToggleEl ? sigToggleEl.checked : false;
+  const closing = (document.getElementById('input-signature')?.value || '').trim();
+  const orgName = (document.getElementById('input-org-name')?.value || '').trim();
+  const orgUrl = (document.getElementById('input-org-url')?.value || '').trim();
+  const isDark = STATE.bgColor === '#0d1117';
+  const block = includeCard
+    ? `<div style="margin:18px 0 8px">${buildComposerSignatureBlock({
+        closing,
+        orgName,
+        orgUrl,
+        includeCard: true,
+        isDark,
+        accent: STATE.accentColor,
+        font: STATE.fontFamily,
+        textSub: isDark ? '#8b949e' : '#555'
+      })}</div>`
+    : '';
+
+  let html = codeArea.value;
+  const markerRe = /<div style="margin:18px 0 8px"><!-- MP_SIG_START -->[\s\S]*?<!-- MP_SIG_END --><\/div>\s*|<!-- MP_SIG_START -->[\s\S]*?<!-- MP_SIG_END -->\s*/i;
+  if (markerRe.test(html)) {
+    html = html.replace(markerRe, block ? `${block}\n` : '');
+  } else if (block) {
+    // Insert right before unsubscribe link, closing table, or </body> — preserving the rest of the email intact.
+    if (/<p[^>]*>[\s\S]{0,120}unsubscribe/i.test(html)) {
+      html = html.replace(/(<p[^>]*>[\s\S]{0,120}unsubscribe)/i, `${block}\n$1`);
+    } else if (/<\/body>/i.test(html)) {
+      html = html.replace(/<\/body>/i, `${block}\n</body>`);
+    } else {
+      html = `${html}\n${block}`;
+    }
+  }
+  codeArea.value = html;
 }
 
 function updatePreview(persist = true) {
@@ -421,6 +522,7 @@ function refreshComposerMembers() {
 
 function initComposer() {
   loadComposer();
+  loadInlineSignatureInputs();
   
   refreshComposerMembers();
 
@@ -459,17 +561,34 @@ function initComposer() {
   document.getElementById('vp-mobile')?.addEventListener('click', () => setViewport('mobile'));
   document.getElementById('vp-code')?.addEventListener('click', () => setViewport('code'));
 
-  // Live input change watchers
+  // Live input change watchers — never discard custom/Block Builder/AI HTML when
+  // editing subject, closing line, or inline signature card options.
+  const keepCustomIds = new Set(['input-subject', 'input-signature', 'toggle-org-signature']);
   document.querySelectorAll('.composer-sidebar input, .composer-sidebar textarea, .composer-sidebar select').forEach(el => {
+    if (keepCustomIds.has(el.id) || el.closest('#composer-sig-editor')) return;
     el.addEventListener('input', () => {
-      if(el.id !== 'input-subject') STATE.codeEdited = false;
+      STATE.codeEdited = false;
       scheduleUpdate();
     });
     el.addEventListener('change', () => {
-      if(el.id !== 'input-subject') STATE.codeEdited = false;
+      STATE.codeEdited = false;
       scheduleUpdate();
     });
   });
+
+  // Inline signature card controls update custom HTML surgically without replacing the email
+  const onSigChange = () => {
+    if (STATE.codeEdited) syncSignatureInCustomHtml();
+    scheduleUpdate();
+  };
+  document.getElementById('input-subject')?.addEventListener('input', scheduleUpdate);
+  document.getElementById('input-signature')?.addEventListener('input', onSigChange);
+  document.getElementById('toggle-org-signature')?.addEventListener('change', onSigChange);
+  document.querySelectorAll('#composer-sig-editor input, #composer-sig-editor select').forEach(el => {
+    el.addEventListener('input', onSigChange);
+    el.addEventListener('change', onSigChange);
+  });
+  document.getElementById('btn-save-csig')?.addEventListener('click', saveInlineSignatureDefaults);
 
   // Manual code editor editing
   document.getElementById('code-textarea')?.addEventListener('input', () => {
@@ -503,7 +622,6 @@ function initComposer() {
     if (details) details.style.display = this.checked ? 'block' : 'none';
     scheduleUpdate();
   });
-  document.getElementById('toggle-org-signature')?.addEventListener('change', scheduleUpdate);
 
   // Color selection
   document.querySelectorAll('.c-dot:not(.accent-dot)').forEach(dot => {

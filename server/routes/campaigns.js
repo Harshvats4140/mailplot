@@ -1,7 +1,13 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
-const { serviceHeaders, isAdminUser, fetchAuthOwnerDirectory } = require('../middleware/auth');
+const {
+  serviceHeaders,
+  isAdminUser,
+  isManagerForCampaign,
+  getCampaignManagerGrantsForUser,
+  fetchAuthOwnerDirectory
+} = require('../middleware/auth');
 
 const GENERIC_CAMPAIGN_NAMES = new Set(['', 'default campaign', 'untitled campaign', 'new email draft']);
 
@@ -54,26 +60,73 @@ function createCampaignsRouter(store, requireAuth) {
       const userId = req.user.id;
       const isAdmin = isAdminUser(req);
       const getAll = req.query.all === 'true' && isAdmin;
-      const dir = isAdmin ? await fetchAuthOwnerDirectory() : { byId: {} };
+      const managerGrants = getAll ? [] : getCampaignManagerGrantsForUser(req.user.email);
+      const dir = (isAdmin || managerGrants.length) ? await fetchAuthOwnerDirectory() : { byId: {} };
+
+      const matchesGrant = (c) => managerGrants.find(g =>
+        c.user_id === g.ownerId && (g.scope === 'all' || (g.scope === 'campaign' && g.campaignId === c.id))
+      );
 
       if (LOCAL_CAMPAIGNS) {
-        const data = store.campaigns(getAll ? null : userId).map(c => enrichCampaign(c, dir.byId, req.user));
+        const allLocal = store.campaigns(null);
+        const visible = getAll
+          ? allLocal
+          : allLocal.filter(c => c.user_id === userId || Boolean(matchesGrant(c)));
+        const data = visible.map(c => {
+          const item = enrichCampaign(c, dir.byId, req.user);
+          const grant = c.user_id !== userId ? matchesGrant(c) : null;
+          item.accessRole = c.user_id === userId ? 'owner' : (grant ? 'manager' : 'admin');
+          if (grant) {
+            item.managedFrom = grant.ownerEmail || item.created_by_email;
+            item.managerGrantId = grant.id;
+          }
+          return item;
+        });
         return res.json({ success: true, data });
       }
 
       const headers = serviceHeaders();
-      let url = `${SUPABASE_URL}/rest/v1/campaigns?select=*&order=created_at.desc`;
-      if (!getAll) url += `&user_id=eq.${encodeURIComponent(userId)}`;
+      const baseUrl = `${SUPABASE_URL}/rest/v1/campaigns?select=*&order=created_at.desc`;
 
-      const response = await fetch(url, { headers });
-      if (!response.ok) {
-        const errorText = await response.text();
+      const ownRes = await fetch(getAll ? baseUrl : `${baseUrl}&user_id=eq.${encodeURIComponent(userId)}`, { headers });
+      if (!ownRes.ok) {
+        const errorText = await ownRes.text();
         console.error(`Supabase REST campaigns error response: ${errorText}`);
-        throw new Error(`Supabase REST error: ${response.status} ${response.statusText}`);
+        throw new Error(`Supabase REST error: ${ownRes.status} ${ownRes.statusText}`);
       }
-      const raw = await response.json();
-      const data = Array.isArray(raw) ? raw.map(c => enrichCampaign(c, dir.byId, req.user)) : [];
+      const ownRaw = await ownRes.json();
+      const merged = new Map();
+      if (Array.isArray(ownRaw)) {
+        for (const c of ownRaw) {
+          const item = enrichCampaign(c, dir.byId, req.user);
+          item.accessRole = c.user_id === userId ? 'owner' : 'admin';
+          merged.set(c.id, item);
+        }
+      }
 
+      if (!getAll && managerGrants.length) {
+        const ownerIds = [...new Set(managerGrants.map(g => g.ownerId).filter(id => id && id !== userId))];
+        if (ownerIds.length) {
+          const inList = ownerIds.map(id => `"${id}"`).join(',');
+          const mgrRes = await fetch(`${baseUrl}&user_id=in.(${encodeURIComponent(inList)})`, { headers });
+          if (mgrRes.ok) {
+            const mgrRows = await mgrRes.json();
+            if (Array.isArray(mgrRows)) {
+              for (const c of mgrRows) {
+                const grant = matchesGrant(c);
+                if (!grant || merged.has(c.id)) continue;
+                const item = enrichCampaign(c, dir.byId, req.user);
+                item.accessRole = 'manager';
+                item.managedFrom = grant.ownerEmail || item.created_by_email;
+                item.managerGrantId = grant.id;
+                merged.set(c.id, item);
+              }
+            }
+          }
+        }
+      }
+
+      const data = [...merged.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
       res.json({ success: true, data });
     } catch (err) {
       console.error('Error fetching campaigns:', err.message);
@@ -94,7 +147,9 @@ function createCampaignsRouter(store, requireAuth) {
       let existingCamps = [];
       let allExistingIds = new Map();
       if (LOCAL_CAMPAIGNS) {
-        existingCamps = store.campaigns(userId);
+        const allLocal = store.campaigns(null);
+        for (const r of allLocal) allExistingIds.set(r.id, r);
+        existingCamps = allLocal.filter(r => r.user_id === userId || isManagerForCampaign(req, r.user_id, r.id));
       } else {
         try {
           const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,name,smtp_pass`, {
@@ -103,7 +158,7 @@ function createCampaignsRouter(store, requireAuth) {
           if (!getRes.ok) throw new Error('Unavailable');
           const rows = await getRes.json();
           for (const r of rows) allExistingIds.set(r.id, r);
-          existingCamps = rows.filter(r => r.user_id === userId);
+          existingCamps = rows.filter(r => r.user_id === userId || isManagerForCampaign(req, r.user_id, r.id));
         } catch {
           return res.status(503).json({ success: false, error: 'Unable to verify campaign.' });
         }
@@ -112,8 +167,11 @@ function createCampaignsRouter(store, requireAuth) {
       const payload = campaigns.map(c => {
         let id = c.id || 'camp_' + Math.random().toString(36).substring(2, 11);
         const ownerRow = allExistingIds.get(id);
+        const canManageExisting = Boolean(ownerRow && ownerRow.user_id !== userId && isManagerForCampaign(req, ownerRow.user_id, id));
+        // Preserve original owner when an authorized Manager updates a delegated campaign.
+        const targetOwnerId = canManageExisting ? ownerRow.user_id : userId;
         // Prevent global primary-key collision on shared default IDs (e.g. camp_default) across users
-        if (!LOCAL_CAMPAIGNS && ownerRow && ownerRow.user_id !== userId) {
+        if (!LOCAL_CAMPAIGNS && ownerRow && ownerRow.user_id !== userId && !canManageExisting) {
           id = `${id}_${userId.slice(0, 8)}`;
         }
         const existing = existingCamps.find(ex => ex.id === id);
@@ -131,7 +189,7 @@ function createCampaignsRouter(store, requireAuth) {
 
         return {
           id,
-          user_id: userId,
+          user_id: targetOwnerId,
           name: smartName,
           subject: c.subject || '',
           title: c.title || '',
@@ -183,7 +241,7 @@ function createCampaignsRouter(store, requireAuth) {
       if (LOCAL_CAMPAIGNS) {
         for (const c of payload) {
           c.created_at = existingCamps.find(old => old.id === c.id)?.created_at || c.updated_at;
-          store.write(userId, 'campaign', c, c.id);
+          store.write(c.user_id, 'campaign', c, c.id);
         }
         return res.json({ success: true, count: payload.length, ids: payload.map(c => c.id), names: payload.map(c => c.name) });
       }

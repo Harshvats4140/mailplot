@@ -1,6 +1,7 @@
 /* ══════════════════════════════════════════════════════════
    MAILPILOT — Composer Pro UX Enhancements
-   1-Click Theme Presets, Cursor-Aware Merge Tag Chips, Live Counters
+   1-Click Theme Presets (works for BOTH template & custom/AI HTML),
+   Cursor-Aware Merge Tag Chips, Live Counters
    ══════════════════════════════════════════════════════════ */
 (() => {
   const THEME_PRESETS = [
@@ -14,12 +15,66 @@
 
   const MERGE_TAGS = ['{{Name}}', '{{Email}}', '{{College}}', '{{Group}}', '{{unsubscribe_url}}'];
 
+  function isDarkHex(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
+  }
+
+  function contrastText(hex) {
+    return isDarkHex(hex) ? '#ffffff' : '#111827';
+  }
+
+  /**
+   * Non-destructively re-theme custom / Block Builder / AI-generated HTML
+   * by injecting/replacing a clean <style id="mp-theme-override"> block and
+   * updating the primary background/button colors WITHOUT losing content.
+   */
+  function applyThemeToCustomHtml(html, preset) {
+    if (!html) return html;
+    const dark = isDarkHex(preset.bg);
+    const textMain = dark ? '#e6edf3' : '#1a1a2e';
+    const textSub = dark ? '#a1acb8' : '#4b5563';
+    const outerBg = dark ? '#080b10' : '#e8ecf0';
+    const cardBg = dark ? '#161b22' : '#f8f9fc';
+    const borderCol = dark ? '#30363d' : '#e5e7eb';
+    const btnText = contrastText(preset.btn);
+
+    const styleBlock = [
+      '<!-- MP_THEME_START -->',
+      '<style id="mp-theme-override">',
+      `body { background: ${outerBg} !important; color: ${textMain} !important; }`,
+      `body > table, body > table > tbody > tr > td { background: ${outerBg} !important; }`,
+      `table[width="600"], table[width="520"], table[width="680"], table[style*="max-width"] { background: ${preset.bg} !important; }`,
+      `table[style*="max-width"] > tbody > tr > td { background: ${preset.bg} !important; color: ${textMain} !important; }`,
+      `h1, h2, h3, h4 { color: ${textMain} !important; }`,
+      `p, li { color: ${textSub} !important; }`,
+      `td[style*="border-top"], div[style*="border-top"] { border-color: ${borderCol} !important; }`,
+      `table[style*="border:1px solid"] { background: ${cardBg} !important; border-color: ${borderCol} !important; }`,
+      `a[style*="display:inline-block"] { background: ${preset.btn} !important; color: ${btnText} !important; }`,
+      `td[style*="border-radius:8px"] { background: ${preset.btn} !important; }`,
+      `td[style*="height:4px"], td[style*="height:3px"] { background: linear-gradient(90deg, ${preset.accent}, ${preset.btn}) !important; }`,
+      '</style>',
+      '<!-- MP_THEME_END -->'
+    ].join('\n');
+
+    let updated = html.replace(/<!-- MP_THEME_START -->[\s\S]*?<!-- MP_THEME_END -->\s*/gi, '');
+    if (/<\/head>/i.test(updated)) {
+      updated = updated.replace(/<\/head>/i, `${styleBlock}\n</head>`);
+    } else {
+      updated = `${styleBlock}\n${updated}`;
+    }
+    return updated;
+  }
+
   function applyThemePreset(preset) {
     if (typeof STATE === 'undefined') return;
     STATE.bgColor = preset.bg;
     STATE.accentColor = preset.accent;
     STATE.btnColor = preset.btn;
-    STATE.codeEdited = false;
 
     const btnColorInput = document.getElementById('custom-btn-color');
     const accentColorInput = document.getElementById('custom-accent-color');
@@ -39,8 +94,22 @@
       el.classList.toggle('active', el.dataset.preset === preset.id);
     });
 
-    if (typeof renderPreview === 'function') renderPreview();
-    if (typeof saveComposerState === 'function') saveComposerState();
+    // If the user is editing a custom / Block Builder / AI HTML email, re-theme it
+    // non-destructively instead of wiping out their email content!
+    if (STATE.codeEdited) {
+      const codeArea = document.getElementById('code-textarea');
+      if (codeArea && codeArea.value.trim()) {
+        codeArea.value = applyThemeToCustomHtml(codeArea.value, preset);
+      }
+    }
+
+    if (typeof updatePreview === 'function') {
+      updatePreview(true);
+    } else if (typeof scheduleUpdate === 'function') {
+      scheduleUpdate();
+    } else if (typeof saveComposerState === 'function') {
+      saveComposerState();
+    }
     if (typeof showToast === 'function') showToast(`Applied "${preset.name}" theme`);
   }
 
@@ -149,6 +218,8 @@
     addMergeChipsFor('input-subject', ['{{Name}}', '{{College}}', '{{Group}}']);
     addMergeChipsFor('input-body', MERGE_TAGS);
   }
+
+  window.applyThemeToCustomHtml = applyThemeToCustomHtml;
 
   document.addEventListener('DOMContentLoaded', () => {
     injectThemePresets();

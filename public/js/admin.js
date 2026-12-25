@@ -103,7 +103,6 @@
             if (target === 'roles') renderAdminsTable();
             if (target === 'logs') renderAdminLogs();
             if (target === 'health') renderSystemHealth();
-            if (target === 'ai') loadAdminAiSettings();
             if (target === 'campaigns') renderCampaignsTable();
             if (target === 'templates') renderTemplateGallery();
         }
@@ -943,47 +942,47 @@
             showToast(`Group "${name}" created`);
         });
 
-        // ── IAM: ADMINS, ROLES & USER DIRECTORY (SERVER-MANAGED) ────
+        // ── IAM: OWNER, ADMIN, MANAGER (PER-CAMPAIGN) & USER ────────
         let _iamMembers = [];
+        let _iamGrants = [];
         let _iamCurrentEmail = '';
         let _iamRoles = [];
+        let _iamCanEdit = false;
 
         function iamRoleBadge(role) {
             switch (role) {
                 case 'owner': return '<span class="badge badge-gold">Owner</span>';
                 case 'admin': return '<span class="badge badge-blue">Admin</span>';
                 case 'manager': return '<span class="badge badge-green">Manager</span>';
-                case 'viewer': return '<span class="badge" style="background:rgba(163,113,247,0.16);color:#c4a7ff;border:1px solid rgba(163,113,247,0.35)">Viewer</span>';
-                default: return '<span class="badge" style="background:var(--surface2);color:var(--text2)">Member</span>';
+                default: return '<span class="badge" style="background:var(--surface2);color:var(--text2)">User</span>';
             }
         }
 
         function iamSourceBadge(source, isProtected) {
             if (isProtected || source === 'env') return '<span class="badge badge-gold">Owner (env)</span>';
-            if (source === 'panel') return '<span class="badge badge-blue">IAM Panel</span>';
+            if (source === 'panel') return '<span class="badge badge-blue">Admin Panel</span>';
             return '<span class="badge" style="background:var(--surface2);color:var(--text2)">Supabase Auth</span>';
         }
 
-        function updateIamKpis(members) {
+        function updateIamKpis(members, grants) {
             const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
             setTxt('iam-stat-total', members.length);
             setTxt('iam-stat-owners', members.filter(m => m.role === 'owner').length);
             setTxt('iam-stat-admins', members.filter(m => m.role === 'admin').length);
-            setTxt('iam-stat-staff', members.filter(m => m.role === 'manager' || m.role === 'viewer').length);
+            setTxt('iam-stat-staff', grants.length);
+            setTxt('iam-grants-count', `${grants.length} active`);
         }
 
         function renderIamMatrix(roles) {
             const matrixBody = document.getElementById('iam-matrix-body');
             if (!matrixBody) return;
-            const cols = ['members', 'campaigns', 'support', 'plans', 'ai', 'iam'];
+            const cols = ['ownWorkspace', 'managedCampaigns', 'adminPanel', 'changeRoles'];
             const tick = '<span style="color:var(--green);font-weight:700">✓</span>';
             const dash = '<span style="color:var(--text2);opacity:0.55">—</span>';
             matrixBody.innerHTML = (roles || []).map(r => `
                 <tr>
                     <td>
-                        <div style="display:flex;align-items:center;gap:0.45rem">
-                            ${iamRoleBadge(r.id)}
-                        </div>
+                        <div style="display:flex;align-items:center;gap:0.45rem">${iamRoleBadge(r.id)}</div>
                         <div style="font-size:0.72rem;color:var(--text2);margin-top:0.2rem">${esc(r.desc || '')}</div>
                     </td>
                     ${cols.map(c => `<td style="text-align:center">${r.perms && r.perms[c] ? tick : dash}</td>`).join('')}
@@ -1006,13 +1005,14 @@
             const q = (document.getElementById('iam-search')?.value || '').trim().toLowerCase();
             const filter = document.getElementById('iam-role-filter')?.value || 'all';
             const filtered = _iamMembers.filter(m => {
-                if (filter === 'privileged' && m.role === 'member') return false;
-                if (filter !== 'all' && filter !== 'privileged' && m.role !== filter) return false;
+                if (filter === 'privileged' && m.role === 'user') return false;
+                if (filter === 'has-manager' && !(m.managedCampaignCount > 0)) return false;
+                if (!['all', 'privileged', 'has-manager'].includes(filter) && m.role !== filter) return false;
                 if (q && !`${m.name || ''} ${m.email || ''} ${m.role || ''}`.toLowerCase().includes(q)) return false;
                 return true;
             });
             if (!filtered.length) {
-                body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No matching users found.</p></div></td></tr>';
+                body.innerHTML = '<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No matching users found.</p></div></td></tr>';
                 return;
             }
             body.innerHTML = filtered.map(m => {
@@ -1023,23 +1023,24 @@
                     : '<i class="fa-regular fa-clock" title="Pending verification" style="color:var(--gold2);font-size:0.72rem;margin-left:5px"></i>';
                 const roleCell = m.protected
                     ? iamRoleBadge('owner')
-                    : isSelf
-                        ? `${iamRoleBadge(m.role)} <span style="font-size:0.7rem;color:var(--text2);margin-left:4px">(locked)</span>`
+                    : !_iamCanEdit
+                        ? iamRoleBadge(m.role)
                         : `<select class="iam-role-select" data-email="${esc(m.email)}" data-prev-role="${esc(m.role)}" aria-label="Role for ${esc(m.email)}" style="padding:0.3rem 0.5rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.78rem;outline:none;cursor:pointer">
-                            <option value="member"${m.role === 'member' ? ' selected' : ''}>Member</option>
-                            <option value="viewer"${m.role === 'viewer' ? ' selected' : ''}>Viewer</option>
-                            <option value="manager"${m.role === 'manager' ? ' selected' : ''}>Manager</option>
+                            <option value="user"${m.role === 'user' ? ' selected' : ''}>User</option>
                             <option value="admin"${m.role === 'admin' ? ' selected' : ''}>Admin</option>
                           </select>`;
+                const managesCell = m.managedCampaignCount > 0
+                    ? `<span class="badge badge-green">${m.managedCampaignCount} ${m.managedCampaignCount === 1 ? 'campaign' : 'campaigns'}</span>`
+                    : '<span style="color:var(--text2)">—</span>';
                 const lastActive = m.lastSignIn
                     ? esc(typeof window.formatAppDate === 'function' ? window.formatAppDate(m.lastSignIn, true) : new Date(m.lastSignIn).toLocaleString())
                     : '<span style="color:var(--text2)">—</span>';
                 const action = m.protected
                     ? '<span style="font-size:0.75rem;color:var(--text2)">Protected</span>'
-                    : isSelf
-                        ? '<span style="font-size:0.75rem;color:var(--text2)">You</span>'
-                        : m.role !== 'member'
-                            ? `<button class="tbl-btn del" data-action="remove-admin" data-email="${esc(m.email)}" title="Revoke role back to Member"><i class="fa-solid fa-user-minus"></i></button>`
+                    : !_iamCanEdit
+                        ? '<span style="font-size:0.72rem;color:var(--text2)">Owner only</span>'
+                        : m.role === 'admin'
+                            ? `<button class="tbl-btn del" data-action="remove-admin" data-email="${esc(m.email)}" title="Revoke Admin back to User"><i class="fa-solid fa-user-minus"></i></button>`
                             : '<span style="font-size:0.72rem;color:var(--text2)">Standard</span>';
                 return `
                 <tr>
@@ -1053,6 +1054,7 @@
                     </div>
                   </td>
                   <td>${roleCell}</td>
+                  <td>${managesCell}</td>
                   <td>${iamSourceBadge(m.source, m.protected)}</td>
                   <td style="font-size:0.78rem;color:var(--text2);white-space:nowrap">${lastActive}</td>
                   <td><div class="td-actions">${action}</div></td>
@@ -1060,22 +1062,59 @@
             }).join('');
         }
 
+        function renderIamGrants(grants) {
+            const body = document.getElementById('iam-grants-body');
+            if (!body) return;
+            if (!grants.length) {
+                body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.2rem;color:var(--text2)">No per-campaign managers assigned yet. Users can add Managers in Profile → Campaign Managers.</td></tr>';
+                return;
+            }
+            body.innerHTML = grants.map(g => {
+                const scopeLabel = g.scope === 'all'
+                    ? '<span class="badge badge-blue">All campaigns</span>'
+                    : `<strong>${esc(g.campaignName || g.campaignId)}</strong>`;
+                const addedAt = g.createdAt
+                    ? esc(typeof window.formatAppDate === 'function' ? window.formatAppDate(g.createdAt, false) : new Date(g.createdAt).toLocaleDateString())
+                    : '—';
+                const action = _iamCanEdit
+                    ? `<button class="tbl-btn del" data-action="remove-manager-grant" data-id="${esc(g.id)}" data-owner-id="${esc(g.ownerId)}" title="Remove manager grant"><i class="fa-solid fa-trash"></i></button>`
+                    : '<span style="font-size:0.72rem;color:var(--text2)">Owner only</span>';
+                return `
+                <tr>
+                    <td><strong>${esc(g.managerEmail)}</strong></td>
+                    <td>${scopeLabel}</td>
+                    <td>${esc(g.ownerEmail || g.ownerName || 'Unknown')}</td>
+                    <td style="font-size:0.78rem;color:var(--text2)">${addedAt}</td>
+                    <td><div class="td-actions">${action}</div></td>
+                </tr>`;
+            }).join('');
+        }
+
         function applyIamPayload(data) {
             _iamCurrentEmail = data.currentEmail || _iamCurrentEmail;
+            if (typeof data.canEditRoles === 'boolean') _iamCanEdit = data.canEditRoles;
             if (Array.isArray(data.roles)) _iamRoles = data.roles;
+            _iamGrants = Array.isArray(data.managerGrants) ? data.managerGrants : _iamGrants;
             _iamMembers = Array.isArray(data.members) && data.members.length
                 ? data.members
-                : (data.admins || []).map(a => ({ ...a, name: (a.email || '').split('@')[0], verified: true, lastSignIn: '' }));
-            updateIamKpis(_iamMembers);
+                : (data.admins || []).map(a => ({ ...a, name: (a.email || '').split('@')[0], verified: true, lastSignIn: '', managedCampaignCount: 0 }));
+
+            const banner = document.getElementById('iam-readonly-banner');
+            const assignCard = document.getElementById('iam-assign-card');
+            if (banner) banner.style.display = _iamCanEdit ? 'none' : 'block';
+            if (assignCard) assignCard.style.display = _iamCanEdit ? 'block' : 'none';
+
+            updateIamKpis(_iamMembers, _iamGrants);
             renderIamMatrix(_iamRoles);
             populateIamDatalist(_iamMembers);
             renderIamRows();
+            renderIamGrants(_iamGrants);
         }
 
         async function renderAdminsTable() {
             const body = document.getElementById('admins-table-body');
             if (!body) return;
-            body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>';
+            body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>';
             try {
                 const headers = await getAuthHeaders();
                 const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, { headers });
@@ -1083,13 +1122,13 @@
                 if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load IAM directory.');
                 applyIamPayload(data);
             } catch (err) {
-                body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
             }
         }
 
         window.removeAdmin = function (email) {
             if (!email) return;
-            openConfirm('Revoke Elevated Role?', `Reset ${email} back to a standard Member account?`, async () => {
+            openConfirm('Revoke Admin Role?', `Reset ${email} back to a standard User account?`, async () => {
                 try {
                     const headers = await getAuthHeaders();
                     const res = await fetch(`${window.API_BASE_URL}/api/admin/roles/${encodeURIComponent(email)}`, {
@@ -1101,8 +1140,31 @@
                         showToast(data.error || 'Failed to revoke role', 'err');
                         return;
                     }
-                    showToast(`Revoked elevated role for ${email}`);
+                    showToast(`Revoked Admin role for ${email}`);
                     applyIamPayload(data);
+                } catch (err) {
+                    showToast(err.message || 'Network error', 'err');
+                }
+            });
+        };
+
+        window.removeManagerGrant = function (id, ownerId) {
+            if (!id) return;
+            openConfirm('Remove Campaign Manager?', 'Revoke this per-campaign Manager assignment?', async () => {
+                try {
+                    const headers = await getAuthHeaders();
+                    const qs = ownerId ? `?ownerId=${encodeURIComponent(ownerId)}` : '';
+                    const res = await fetch(`${window.API_BASE_URL}/api/managers/${encodeURIComponent(id)}${qs}`, {
+                        method: 'DELETE',
+                        headers
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        showToast(data.error || 'Failed to remove manager', 'err');
+                        return;
+                    }
+                    showToast('Campaign Manager removed');
+                    renderAdminsTable();
                 } catch (err) {
                     showToast(err.message || 'Network error', 'err');
                 }
@@ -1111,7 +1173,7 @@
 
         async function handleIamRoleChange(selectEl) {
             const email = selectEl.dataset.email;
-            const prevRole = selectEl.dataset.prevRole || 'member';
+            const prevRole = selectEl.dataset.prevRole || 'user';
             const nextRole = selectEl.value;
             if (!email || nextRole === prevRole) return;
             selectEl.disabled = true;
@@ -1149,10 +1211,8 @@
         document.getElementById('form-add-admin')?.addEventListener('submit', async (event) => {
             event.preventDefault();
             const input = document.getElementById('new-admin-email');
-            const roleSel = document.getElementById('new-admin-role');
             const btn = document.getElementById('btn-add-admin-submit');
             const email = (input?.value || '').trim().toLowerCase();
-            const role = (roleSel?.value || 'admin').trim().toLowerCase();
             if (!email) return;
             if (btn) btn.disabled = true;
             try {
@@ -1160,15 +1220,15 @@
                 const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify({ email, role })
+                    body: JSON.stringify({ email, role: 'admin' })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success) {
-                    showToast(data.error || 'Could not assign role.', 'err');
+                    showToast(data.error || 'Could not grant Admin role.', 'err');
                     return;
                 }
                 if (input) input.value = '';
-                showToast(`Granted ${role.toUpperCase()} role to ${email}`);
+                showToast(`Granted Admin access to ${email}`);
                 applyIamPayload(data);
             } catch (err) {
                 showToast(err.message || 'Network error', 'err');
@@ -1313,53 +1373,6 @@
                 case 'view-campaigns': viewCampaignsByUser(id, email); break;
                 case 'view-members': viewMembersByUser(id, email); break;
                 case 'remove-admin': removeAdmin(email); break;
+                case 'remove-manager-grant': removeManagerGrant(id, el.dataset.ownerId); break;
             }
         });
-
-        // ── SHARED AI AGENT SETTINGS (ADMIN ONLY) ──────────────────
-        async function loadAdminAiSettings() {
-            const badge = document.getElementById('admin-ai-status-badge');
-            try {
-                const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/admin/ai`, { headers });
-                const data = await res.json();
-                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load AI settings');
-                document.getElementById('admin-ai-provider').value = data.provider || 'gemini';
-                document.getElementById('admin-ai-model').value = data.model || '';
-                document.getElementById('admin-ai-base-url').value = data.baseUrl || '';
-                document.getElementById('admin-ai-key').value = data.apiKey || '';
-                if (badge) {
-                    badge.textContent = data.configured ? `Active (${data.source})` : 'Not configured';
-                    badge.className = data.configured ? 'badge badge-green' : 'badge badge-gold';
-                }
-            } catch (e) {
-                if (badge) badge.textContent = 'Error';
-                showToast(e.message, 'err');
-            }
-        }
-
-        async function saveAdminAiSettings(apiKeyOverride) {
-            try {
-                const payload = {
-                    provider: document.getElementById('admin-ai-provider').value,
-                    model: document.getElementById('admin-ai-model').value.trim(),
-                    baseUrl: document.getElementById('admin-ai-base-url').value.trim(),
-                    apiKey: apiKeyOverride !== undefined ? apiKeyOverride : document.getElementById('admin-ai-key').value.trim()
-                };
-                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-                const res = await fetch(`${window.API_BASE_URL}/api/admin/ai`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
-                showToast(apiKeyOverride === '' ? 'Saved AI key removed' : 'Shared AI key saved for all members');
-                loadAdminAiSettings();
-            } catch (e) {
-                showToast(e.message, 'err');
-            }
-        }
-
-        document.getElementById('btn-save-admin-ai')?.addEventListener('click', () => saveAdminAiSettings());
-        document.getElementById('btn-clear-admin-ai')?.addEventListener('click', () => saveAdminAiSettings(''));

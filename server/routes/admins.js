@@ -1,4 +1,5 @@
 const express = require('express');
+const { randomUUID } = require('node:crypto');
 const { ADMIN_EMAILS, SUPABASE_URL } = require('../lib/config');
 const {
   serviceHeaders,
@@ -6,8 +7,12 @@ const {
   getDynamicAdminEmails,
   getUserRole,
   ASSIGNABLE_ROLES,
+  CAMPAIGN_MANAGER_KIND,
   isProtectedAdminEmail,
+  isOwnerUser,
   isAdminUser,
+  getAllCampaignManagerGrants,
+  getCampaignManagerGrantsForUser,
   insertAuditLog
 } = require('../middleware/auth');
 
@@ -17,11 +22,30 @@ const SYSTEM_IAM_KIND = 'iam_roles';
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 const ROLE_DEFS = [
-  { id: 'owner', label: 'Owner', desc: 'Immutable server admin defined in ADMIN_EMAILS', perms: { members: true, campaigns: true, plans: true, ai: true, iam: true, support: true } },
-  { id: 'admin', label: 'Admin', desc: 'Full workspace, plans, AI key, support & IAM control', perms: { members: true, campaigns: true, plans: true, ai: true, iam: true, support: true } },
-  { id: 'manager', label: 'Manager', desc: 'Manage campaigns, templates, members & support tickets', perms: { members: true, campaigns: true, plans: false, ai: false, iam: false, support: true } },
-  { id: 'viewer', label: 'Viewer', desc: 'Read-only access to oversight dashboards & logs', perms: { members: false, campaigns: false, plans: false, ai: false, iam: false, support: false } },
-  { id: 'member', label: 'Member', desc: 'Standard user with private workspace only', perms: { members: false, campaigns: false, plans: false, ai: false, iam: false, support: false } }
+  {
+    id: 'owner',
+    label: 'Owner',
+    desc: 'Immutable server owner (ADMIN_EMAILS). Full Admin Panel access & sole role editor.',
+    perms: { ownWorkspace: true, managedCampaigns: true, adminPanel: true, changeRoles: true }
+  },
+  {
+    id: 'admin',
+    label: 'Admin',
+    desc: 'Full Admin Panel access. Can view IAM & campaigns, but cannot change global roles.',
+    perms: { ownWorkspace: true, managedCampaigns: true, adminPanel: true, changeRoles: false }
+  },
+  {
+    id: 'manager',
+    label: 'Manager',
+    desc: 'Per-campaign role added by a User. Can manage assigned campaigns without Admin Panel access.',
+    perms: { ownWorkspace: true, managedCampaigns: true, adminPanel: false, changeRoles: false }
+  },
+  {
+    id: 'user',
+    label: 'User',
+    desc: 'Standard account. Manages only their own workspace & can add/remove Managers on their campaigns.',
+    perms: { ownWorkspace: true, managedCampaigns: false, adminPanel: false, changeRoles: false }
+  }
 ];
 
 async function fetchAuthUsers() {
@@ -62,7 +86,10 @@ function saveIamState(store, nextMap) {
 }
 
 function mergedRoleMap() {
-  const map = { ...getIamRoleMap() };
+  const map = {};
+  for (const [k, v] of Object.entries(getIamRoleMap())) {
+    if (v === 'admin' && !isProtectedAdminEmail(k)) map[k] = 'admin';
+  }
   for (const email of getDynamicAdminEmails()) {
     if (!map[email] && !isProtectedAdminEmail(email)) map[email] = 'admin';
   }
@@ -88,9 +115,30 @@ function buildRoleList() {
   return [...envAdmins, ...dynamic];
 }
 
+function countGrantsByEmail(grants) {
+  const counts = {};
+  for (const g of grants) {
+    const email = String(g.managerEmail || '').trim().toLowerCase();
+    if (!email) continue;
+    counts[email] = (counts[email] || 0) + 1;
+  }
+  return counts;
+}
+
 async function buildIamDirectory() {
   const roleList = buildRoleList();
-  const byEmail = new Map(roleList.map(r => [r.email, { ...r, name: r.email.split('@')[0], verified: true, lastSignIn: '' }]));
+  const managerGrants = getAllCampaignManagerGrants()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const grantCounts = countGrantsByEmail(managerGrants);
+
+  const byEmail = new Map(roleList.map(r => [r.email, {
+    ...r,
+    name: r.email.split('@')[0],
+    verified: true,
+    lastSignIn: '',
+    managedCampaignCount: grantCounts[r.email] || 0
+  }]));
+
   const authUsers = await fetchAuthUsers();
   for (const u of authUsers) {
     const existing = byEmail.get(u.email);
@@ -106,34 +154,44 @@ async function buildIamDirectory() {
         source: 'auth',
         protected: false,
         verified: u.verified,
-        lastSignIn: u.lastSignIn
+        lastSignIn: u.lastSignIn,
+        managedCampaignCount: grantCounts[u.email] || 0
       });
     }
   }
-  const rank = { owner: 0, admin: 1, manager: 2, viewer: 3, member: 4 };
-  return [...byEmail.values()].sort((a, b) => (rank[a.role] ?? 9) - (rank[b.role] ?? 9) || a.email.localeCompare(b.email));
+
+  const rank = { owner: 0, admin: 1, user: 2 };
+  const members = [...byEmail.values()].sort(
+    (a, b) => (rank[a.role] ?? 9) - (rank[b.role] ?? 9) || a.email.localeCompare(b.email)
+  );
+  return { members, managerGrants };
 }
 
 function createAdminsRouter(store, requireAuth) {
   const router = express.Router();
 
+  // ── GLOBAL IAM (OWNER + ADMIN can view; ONLY OWNER can change roles) ──
   router.get('/api/admin/roles', requireAuth, async (req, res) => {
     if (!isAdminUser(req)) {
       return res.status(403).json({ success: false, error: 'Admin access required.' });
     }
-    const members = await buildIamDirectory();
+    const { members, managerGrants } = await buildIamDirectory();
+    const currentEmail = req.user.email.toLowerCase();
     res.json({
       success: true,
-      currentEmail: req.user.email.toLowerCase(),
+      currentEmail,
+      currentRole: getUserRole(currentEmail),
+      canEditRoles: isOwnerUser(req),
       roles: ROLE_DEFS,
       admins: buildRoleList(),
-      members
+      members,
+      managerGrants
     });
   });
 
   router.post('/api/admin/roles', requireAuth, async (req, res) => {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({ success: false, error: 'Admin access required.' });
+    if (!isOwnerUser(req)) {
+      return res.status(403).json({ success: false, error: 'Only Owners can assign or change global IAM roles.' });
     }
     const email = String(req.body?.email || '').trim().toLowerCase();
     const role = String(req.body?.role || 'admin').trim().toLowerCase();
@@ -141,63 +199,152 @@ function createAdminsRouter(store, requireAuth) {
       return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
     }
     if (!ASSIGNABLE_ROLES.has(role)) {
-      return res.status(400).json({ success: false, error: 'Role must be admin, manager, or viewer.' });
+      return res.status(400).json({ success: false, error: 'Only Admin can be assigned globally. Managers are added per campaign by each user.' });
     }
     if (isProtectedAdminEmail(email)) {
-      return res.status(409).json({ success: false, error: 'This email is already an owner admin in ADMIN_EMAILS.' });
+      return res.status(409).json({ success: false, error: 'This email is already an Owner in ADMIN_EMAILS.' });
     }
     const next = mergedRoleMap();
-    next[email] = role;
+    next[email] = 'admin';
     saveIamState(store, next);
-    await insertAuditLog(req, 'iam_role_assigned', `Assigned ${role.toUpperCase()} role to ${email}`);
-    res.json({ success: true, admins: buildRoleList(), members: await buildIamDirectory() });
+    await insertAuditLog(req, 'iam_role_assigned', `Assigned ADMIN role to ${email}`);
+    const { members, managerGrants } = await buildIamDirectory();
+    res.json({ success: true, canEditRoles: true, admins: buildRoleList(), members, managerGrants });
   });
 
   router.patch('/api/admin/roles/:email', requireAuth, async (req, res) => {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({ success: false, error: 'Admin access required.' });
+    if (!isOwnerUser(req)) {
+      return res.status(403).json({ success: false, error: 'Only Owners can change global IAM roles.' });
     }
     const email = decodeURIComponent(String(req.params.email || '')).trim().toLowerCase();
     const role = String(req.body?.role || '').trim().toLowerCase();
     if (!EMAIL_RE.test(email)) return res.status(400).json({ success: false, error: 'Invalid email.' });
-    if (isProtectedAdminEmail(email)) return res.status(400).json({ success: false, error: 'Owner roles cannot be changed here.' });
-    if (email === req.user.email.toLowerCase() && role !== 'admin') {
-      return res.status(400).json({ success: false, error: 'You cannot downgrade your own admin role.' });
+    if (isProtectedAdminEmail(email)) {
+      return res.status(400).json({ success: false, error: 'Owner roles cannot be changed here.' });
     }
     const next = mergedRoleMap();
-    if (role === 'member') {
+    if (role === 'user') {
       delete next[email];
-    } else if (ASSIGNABLE_ROLES.has(role)) {
-      next[email] = role;
+    } else if (role === 'admin') {
+      next[email] = 'admin';
     } else {
-      return res.status(400).json({ success: false, error: 'Invalid role.' });
+      return res.status(400).json({ success: false, error: 'Global role must be Admin or User. Add Managers per campaign.' });
     }
     saveIamState(store, next);
-    await insertAuditLog(req, 'iam_role_updated', `Changed ${email} role to ${role.toUpperCase()}`);
-    res.json({ success: true, admins: buildRoleList(), members: await buildIamDirectory() });
+    await insertAuditLog(req, 'iam_role_updated', `Changed ${email} global role to ${role.toUpperCase()}`);
+    const { members, managerGrants } = await buildIamDirectory();
+    res.json({ success: true, canEditRoles: true, admins: buildRoleList(), members, managerGrants });
   });
 
   router.delete('/api/admin/roles/:email', requireAuth, async (req, res) => {
-    if (!isAdminUser(req)) {
-      return res.status(403).json({ success: false, error: 'Admin access required.' });
+    if (!isOwnerUser(req)) {
+      return res.status(403).json({ success: false, error: 'Only Owners can revoke global IAM roles.' });
     }
     const email = decodeURIComponent(String(req.params.email || '')).trim().toLowerCase();
     if (!email) return res.status(400).json({ success: false, error: 'Email is required.' });
     if (isProtectedAdminEmail(email)) {
-      return res.status(400).json({ success: false, error: 'Owner admins configured in ADMIN_EMAILS cannot be removed here.' });
-    }
-    if (email === req.user.email.toLowerCase()) {
-      return res.status(400).json({ success: false, error: 'You cannot revoke your own admin access.' });
+      return res.status(400).json({ success: false, error: 'Owner roles configured in ADMIN_EMAILS cannot be removed here.' });
     }
     const next = mergedRoleMap();
-    if (!next[email]) return res.status(404).json({ success: false, error: 'Role assignment not found.' });
+    if (!next[email]) return res.status(404).json({ success: false, error: 'Admin assignment not found.' });
     delete next[email];
     saveIamState(store, next);
-    await insertAuditLog(req, 'admin_removed', `Revoked elevated role from ${email}`);
-    res.json({ success: true, admins: buildRoleList(), members: await buildIamDirectory() });
+    await insertAuditLog(req, 'admin_removed', `Revoked Admin role from ${email}`);
+    const { members, managerGrants } = await buildIamDirectory();
+    res.json({ success: true, canEditRoles: true, admins: buildRoleList(), members, managerGrants });
+  });
+
+  // ── PER-USER / PER-CAMPAIGN MANAGER DELEGATIONS ────────────────────────
+  router.get('/api/managers', requireAuth, (req, res) => {
+    const myGrants = store.items(req.user.id, CAMPAIGN_MANAGER_KIND)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const managedByMe = getCampaignManagerGrantsForUser(req.user.email)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    res.json({ success: true, myGrants, managedByMe });
+  });
+
+  router.post('/api/managers', requireAuth, async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const scope = req.body?.scope === 'all' ? 'all' : 'campaign';
+    const campaignId = scope === 'campaign' ? String(req.body?.campaignId || '').trim().slice(0, 120) : '';
+    const campaignName = scope === 'campaign' ? String(req.body?.campaignName || campaignId || 'Campaign').trim().slice(0, 120) : 'All my campaigns';
+
+    if (!req.user.email_confirmed_at) {
+      return res.status(403).json({ success: false, error: 'Verify your email before adding campaign managers.' });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ success: false, error: 'Enter a valid manager email address.' });
+    }
+    if (email === req.user.email.toLowerCase()) {
+      return res.status(400).json({ success: false, error: 'You already own your campaigns.' });
+    }
+    if (scope === 'campaign' && !campaignId) {
+      return res.status(400).json({ success: false, error: 'Select a campaign or choose All my campaigns.' });
+    }
+
+    const existing = store.items(req.user.id, CAMPAIGN_MANAGER_KIND);
+    const duplicate = existing.find(g =>
+      g.managerEmail === email &&
+      g.scope === scope &&
+      (scope === 'all' || g.campaignId === campaignId)
+    );
+    if (duplicate) {
+      return res.status(409).json({ success: false, error: `${email} is already a manager for this scope.` });
+    }
+
+    const id = randomUUID();
+    const ownerName = String(
+      req.user.user_metadata?.full_name ||
+      req.user.user_metadata?.name ||
+      req.user.email.split('@')[0]
+    ).trim();
+
+    const grant = {
+      id,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email.toLowerCase(),
+      ownerName,
+      managerEmail: email,
+      scope,
+      campaignId,
+      campaignName,
+      createdAt: new Date().toISOString()
+    };
+    store.write(req.user.id, CAMPAIGN_MANAGER_KIND, grant, id);
+    await insertAuditLog(req, 'manager_added', `Added ${email} as Manager for ${scope === 'all' ? 'all campaigns' : `campaign "${campaignName}"`}`);
+    res.json({ success: true, grant });
+  });
+
+  router.delete('/api/managers/:id', requireAuth, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!id) return res.status(400).json({ success: false, error: 'Grant ID is required.' });
+
+    // Owner can remove any grant globally by passing ?ownerId=<id>
+    const ownerTarget = req.query.ownerId && isOwnerUser(req)
+      ? String(req.query.ownerId).trim()
+      : req.user.id;
+
+    const existing = store.read(ownerTarget, CAMPAIGN_MANAGER_KIND, id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Manager assignment not found.' });
+    }
+    store.removeItem(ownerTarget, CAMPAIGN_MANAGER_KIND, id);
+    await insertAuditLog(req, 'manager_removed', `Removed ${existing.managerEmail} as Manager from ${existing.scope === 'all' ? 'all campaigns' : `campaign "${existing.campaignName}"`}`);
+    res.json({ success: true });
+  });
+
+  router.post('/api/managers/:id/leave', requireAuth, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const grant = getCampaignManagerGrantsForUser(req.user.email).find(g => g.id === id);
+    if (!grant) {
+      return res.status(404).json({ success: false, error: 'Manager assignment not found.' });
+    }
+    store.removeItem(grant.ownerId, CAMPAIGN_MANAGER_KIND, id);
+    await insertAuditLog(req, 'manager_left', `Left Manager role for ${grant.ownerEmail} (${grant.scope === 'all' ? 'all campaigns' : grant.campaignName})`);
+    res.json({ success: true });
   });
 
   return router;
 }
 
-module.exports = { createAdminsRouter, buildRoleList };
+module.exports = { createAdminsRouter, buildRoleList, ROLE_DEFS };

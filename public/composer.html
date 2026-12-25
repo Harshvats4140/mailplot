@@ -172,15 +172,41 @@ This is a unique opportunity to connect with like-minded individuals and grow to
               value="https://ascentcircle.in"></div>
 
           <div class="sec-head">Footer</div>
-          <div class="field"><label>Signature</label><input type="text" id="input-signature"
-              value="With excitement, Ascent Circle Team"></div>
+          <div class="field"><label>Signature Closing Line</label><input type="text" id="input-signature"
+              value="With excitement, Ascent Circle Team" placeholder="Best regards, Your Name"></div>
           <div class="toggle-row" style="margin-bottom:0.5rem">
             <label><input type="checkbox" id="toggle-org-signature" checked> Include organization signature card</label>
           </div>
-          <div class="sig-inline-note" style="margin-bottom:0.8rem">
-            <span>Uses your saved brand signature.</span>
-            <a href="setting.html">Customize signature →</a>
-          </div>
+          <details id="composer-sig-editor" style="margin-bottom:0.85rem;border:1px solid var(--border);border-radius:10px;padding:0.65rem 0.75rem;background:var(--bg2,rgba(255,255,255,0.03))">
+            <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;color:var(--accent);list-style:none;display:flex;justify-content:space-between;align-items:center">
+              <span><i class="fa-solid fa-signature" style="margin-right:0.35rem"></i> Customize Signature Here</span>
+              <span style="font-size:0.72rem;color:var(--text2)">Edit ▾</span>
+            </summary>
+            <div style="display:grid;gap:0.55rem;margin-top:0.7rem">
+              <div class="field" style="margin:0">
+                <label>Card Layout</label>
+                <select id="csig-layout">
+                  <option value="accent">Accent Bar (Recommended)</option>
+                  <option value="horizontal">Classic Horizontal</option>
+                  <option value="minimal">Stacked Minimal</option>
+                </select>
+              </div>
+              <div class="field-row" style="margin:0">
+                <div class="field" style="margin:0"><label>Full Name</label><input type="text" id="csig-name" placeholder="Harsh Vats"></div>
+                <div class="field" style="margin:0"><label>Role / Title</label><input type="text" id="csig-role" placeholder="Founder"></div>
+              </div>
+              <div class="field-row" style="margin:0">
+                <div class="field" style="margin:0"><label>Phone</label><input type="text" id="csig-phone" placeholder="+91 98765 43210"></div>
+                <div class="field" style="margin:0"><label>Email</label><input type="email" id="csig-email" placeholder="you@domain.com"></div>
+              </div>
+              <div class="field" style="margin:0"><label>Website</label><input type="text" id="csig-website" placeholder="https://ascentcircle.in"></div>
+              <div class="field" style="margin:0"><label>Accent Color</label><input type="color" id="csig-color" value="#1f6feb" style="height:34px;width:100%;padding:2px"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.2rem">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-csig" style="flex:1"><i class="fa-solid fa-floppy-disk"></i> Save as Default</button>
+                <a href="setting.html#sender" style="font-size:0.72rem;color:var(--text2);white-space:nowrap">More options →</a>
+              </div>
+            </div>
+          </details>
           <div class="field"><label>Footer Note</label><textarea id="input-footer-text"
               rows="2">You're receiving this because you're part of our community. {{Email}}</textarea></div>
           <div class="field"><label>Organization Name</label><input type="text" id="input-org-name"

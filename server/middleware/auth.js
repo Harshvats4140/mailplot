@@ -62,10 +62,13 @@ function createRequireAuth(store) {
 const SYSTEM_OWNER = '__system__';
 const SYSTEM_ADMINS_KIND = 'admins';
 const SYSTEM_IAM_KIND = 'iam_roles';
+const CAMPAIGN_MANAGER_KIND = 'campaign_manager';
 let _authStore = null;
 
-const ROLE_LEVEL = { member: 0, viewer: 1, manager: 2, admin: 3, owner: 4 };
-const ASSIGNABLE_ROLES = new Set(['admin', 'manager', 'viewer']);
+// Global hierarchy: owner (env ADMIN_EMAILS) > admin (assigned by owner) > user (default).
+// 'manager' is a delegated per-campaign/per-workspace role, never a global Admin Panel role.
+const ROLE_LEVEL = { user: 0, manager: 1, admin: 2, owner: 3 };
+const ASSIGNABLE_ROLES = new Set(['admin']);
 
 function attachAdminStore(store) {
   _authStore = store;
@@ -100,24 +103,33 @@ function getDynamicAdminEmails() {
 
 function getUserRole(email) {
   const normalized = String(email || '').trim().toLowerCase();
-  if (!normalized) return 'member';
+  if (!normalized) return 'user';
   if (ADMIN_EMAILS.includes(normalized)) return 'owner';
   const iamRole = getIamRoleMap()[normalized];
-  if (iamRole) return iamRole;
+  if (iamRole === 'admin') return 'admin';
   if (getDynamicAdminEmails().includes(normalized)) return 'admin';
-  return 'member';
+  return 'user';
 }
 
 function hasRole(req, minRole = 'admin') {
   const email = req.user?.email?.toLowerCase();
   if (!email || !req.user.email_confirmed_at) return false;
-  if (req.user.app_metadata?.role === 'admin') return true;
+  if (req.user.app_metadata?.role === 'admin' && (ROLE_LEVEL[minRole] ?? 99) <= ROLE_LEVEL.admin) return true;
   const role = getUserRole(email);
-  return (ROLE_LEVEL[role] || 0) >= (ROLE_LEVEL[minRole] || 99);
+  return (ROLE_LEVEL[role] ?? 0) >= (ROLE_LEVEL[minRole] ?? 99);
 }
 
 function isProtectedAdminEmail(email) {
   return Boolean(email && ADMIN_EMAILS.includes(String(email).trim().toLowerCase()));
+}
+
+function isOwnerEmail(email) {
+  return isProtectedAdminEmail(email);
+}
+
+function isOwnerUser(req) {
+  const email = req.user?.email?.toLowerCase();
+  return Boolean(email && req.user.email_confirmed_at && isProtectedAdminEmail(email));
 }
 
 function isAdminEmail(email) {
@@ -126,6 +138,29 @@ function isAdminEmail(email) {
 
 function isAdminUser(req) {
   return hasRole(req, 'admin');
+}
+
+function getAllCampaignManagerGrants() {
+  if (!_authStore) return [];
+  return _authStore.items(null, CAMPAIGN_MANAGER_KIND);
+}
+
+function getCampaignManagerGrantsForUser(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return [];
+  return getAllCampaignManagerGrants().filter(
+    g => String(g.managerEmail || '').trim().toLowerCase() === normalized
+  );
+}
+
+function isManagerForCampaign(req, ownerId, campaignId = '') {
+  const email = req.user?.email?.toLowerCase();
+  if (!email || !req.user.email_confirmed_at || !ownerId) return false;
+  return getCampaignManagerGrantsForUser(email).some(g => {
+    if (g.ownerId !== ownerId) return false;
+    if (g.scope === 'all') return true;
+    return Boolean(campaignId && g.scope === 'campaign' && g.campaignId === campaignId);
+  });
 }
 
 async function lookupAuditProfile(user) {
@@ -219,8 +254,14 @@ module.exports = {
   hasRole,
   ASSIGNABLE_ROLES,
   isProtectedAdminEmail,
+  isOwnerEmail,
+  isOwnerUser,
   isAdminEmail,
   isAdminUser,
+  CAMPAIGN_MANAGER_KIND,
+  getAllCampaignManagerGrants,
+  getCampaignManagerGrantsForUser,
+  isManagerForCampaign,
   lookupAuditProfile,
   fetchAuthOwnerDirectory,
   insertAuditLog
