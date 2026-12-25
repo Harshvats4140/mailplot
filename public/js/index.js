@@ -63,6 +63,7 @@ function saveComposerState() {
     customHtml: getVal('code-textarea', currentMeta.customHtml || ''),
   };
   localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+  window.recordDraft?.();
 
   if (STATE.activeCampaign) {
     mapMetaToCampaign(meta, STATE.activeCampaign);
@@ -150,6 +151,7 @@ function loadComposer() {
 
 // ── HTML TEMPLATE ENGINE ──────────────────────────────────
 function buildEmailHTML(member) {
+  if (STATE.codeEdited) return mergeTags(document.getElementById('code-textarea').value,member);
   const v = (id) => (document.getElementById(id) || {}).value || '';
   const bannerSel = v('select-banner');
   const banner = bannerSel === 'custom' ? v('input-banner-url') : bannerSel;
@@ -269,7 +271,7 @@ function updatePreview(persist = true) {
     html = buildEmailHTML(member);
     const codeArea = document.getElementById('code-textarea');
     if (codeArea && document.activeElement !== codeArea) {
-      codeArea.value = html;
+      codeArea.value = buildEmailHTML(null);
     }
   }
 
@@ -359,10 +361,7 @@ function setViewport(mode) {
   if (mode === 'code') {
     previewArea?.classList.add('hidden');
     codeView?.classList.add('visible');
-    if (!STATE.codeEdited && document.getElementById('code-textarea')) {
-      const activeMember = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
-      document.getElementById('code-textarea').value = buildEmailHTML(activeMember);
-    }
+    if (!STATE.codeEdited) document.getElementById('code-textarea').value = buildEmailHTML(null);
   } else {
     previewArea?.classList.remove('hidden');
     codeView?.classList.remove('visible');
@@ -406,6 +405,7 @@ function exportToCSV() {
 // ── INITIALIZE COMPOSER ────────────────────────────────────
 function showComposerPane(pane) {
   document.getElementById('panel-composer').dataset.current = pane;
+
   for (const button of document.querySelectorAll('[data-pane]')) {
     button.setAttribute('aria-pressed', String(button.dataset.pane === pane));
   }
@@ -428,6 +428,18 @@ function initComposer() {
     return;
   }
   window.composerInitialized = true;
+  // A sandboxed srcdoc loaded inside a hidden pane can remain blank in Chrome.
+  // Mount a fresh frame only when the preview gets its layout back.
+  const wrap = document.querySelector('.preview-frame-wrap');
+  let hidden = !wrap.offsetWidth;
+  new ResizeObserver(([entry]) => {
+    const visible = entry.contentRect.width > 0;
+    if (visible && hidden) {
+      const frame = document.getElementById('email-preview-iframe');
+      frame.replaceWith(frame.cloneNode(true));
+    }
+    hidden = !visible;
+  }).observe(wrap);
   for (const button of document.querySelectorAll('[data-pane]')) {
     button.addEventListener('click', () => showComposerPane(button.dataset.pane));
   }
@@ -450,11 +462,11 @@ function initComposer() {
   // Live input change watchers
   document.querySelectorAll('.composer-sidebar input, .composer-sidebar textarea, .composer-sidebar select').forEach(el => {
     el.addEventListener('input', () => {
-      STATE.codeEdited = false;
+      if(el.id !== 'input-subject') STATE.codeEdited = false;
       scheduleUpdate();
     });
     el.addEventListener('change', () => {
-      STATE.codeEdited = false;
+      if(el.id !== 'input-subject') STATE.codeEdited = false;
       scheduleUpdate();
     });
   });
@@ -470,6 +482,7 @@ function initComposer() {
     card.addEventListener('click', () => {
       document.querySelectorAll('.tpl-card').forEach(c => c.classList.remove('active'));
       card.classList.add('active');
+      STATE.codeEdited = false;
       STATE.template = card.dataset.template;
       applyTemplateDefaults(card.dataset.template);
       scheduleUpdate();

@@ -30,7 +30,9 @@ const { createGmailRouter } = require('./routes/gmail');
 const { createOutlookRouter } = require('./routes/outlook');
 const { createZohoRouter } = require('./routes/zoho');
 const { createTemplatesRouter } = require('./routes/templates');
+const { createStudioRouter } = require('./routes/studio');
 const { createScheduleRouter } = require('./routes/schedule');
+const { createSupportRouter } = require('./routes/support');
 
 const app = express();
 app.set('trust proxy', 1); // Preserve HTTPS protocol & real client IP behind Render/Railway/Nginx/Cloudflare
@@ -89,6 +91,14 @@ const authLimiter = rateLimit({
   legacyHeaders: false
 });
 
+const publicSignupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Please wait before trying again.' }
+});
+
 const sendLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
@@ -107,6 +117,7 @@ app.use(express.urlencoded({ limit: '2mb', extended: true }));
 app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { maxAge: '1d' }));
 app.use('/css', express.static(path.join(PUBLIC_DIR, 'css')));
 app.use('/js', express.static(path.join(PUBLIC_DIR, 'js')));
+app.get('/sw.js', (req,res) => res.sendFile(path.join(PUBLIC_DIR, 'sw.js')));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'landing.html')));
 app.get('/:file', (req, res, next) => {
   if (!FRONTEND_HTML.test(req.params.file)) return next();
@@ -148,7 +159,9 @@ app.use(createGmailRouter(store, requireAuth));
 app.use(createOutlookRouter(store, requireAuth));
 app.use(createZohoRouter(store, requireAuth));
 app.use(createTemplatesRouter(store, requireAuth));
+app.use(createStudioRouter(store, requireAuth, publicSignupLimiter));
 app.use(createScheduleRouter(store, requireAuth));
+app.use(createSupportRouter(store, requireAuth));
 
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {

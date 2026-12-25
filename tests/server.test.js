@@ -355,3 +355,67 @@ test('store: contact isolation, unsubscribe preference, quotas and opens', () =>
     store.close();
   }
 });
+
+test('iam: hierarchical roles, owner protection, and role promotion/demotion', () => {
+  const { ADMIN_EMAILS } = require('../server/lib/config');
+  const {
+    attachAdminStore,
+    getUserRole,
+    hasRole,
+    isAdminEmail,
+    isProtectedAdminEmail
+  } = require('../server/middleware/auth');
+
+  const store = openStore(':memory:');
+  try {
+    attachAdminStore(store);
+
+    const ownerEmail = ADMIN_EMAILS[0];
+    if (ownerEmail) {
+      assert.equal(getUserRole(ownerEmail), 'owner');
+      assert.equal(isProtectedAdminEmail(ownerEmail), true);
+      assert.equal(isAdminEmail(ownerEmail), true);
+      assert.equal(hasRole({ user: { email: ownerEmail, email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'owner'), true);
+    }
+
+    assert.equal(getUserRole('regular@example.com'), 'member');
+    assert.equal(isAdminEmail('regular@example.com'), false);
+    assert.equal(hasRole({ user: { email: 'regular@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'viewer'), false);
+
+    // Assign viewer, manager, admin roles via iam_roles store
+    store.write('__system__', 'iam_roles', {
+      'view@example.com': 'viewer',
+      'mgr@example.com': 'manager',
+      'adm@example.com': 'admin',
+      'bad@example.com': 'owner' // disallowed override
+    });
+
+    assert.equal(getUserRole('view@example.com'), 'viewer');
+    assert.equal(hasRole({ user: { email: 'view@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'viewer'), true);
+    assert.equal(hasRole({ user: { email: 'view@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'manager'), false);
+    assert.equal(isAdminEmail('view@example.com'), false);
+
+    assert.equal(getUserRole('mgr@example.com'), 'manager');
+    assert.equal(hasRole({ user: { email: 'mgr@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'manager'), true);
+    assert.equal(hasRole({ user: { email: 'mgr@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'admin'), false);
+
+    assert.equal(getUserRole('adm@example.com'), 'admin');
+    assert.equal(isAdminEmail('adm@example.com'), true);
+    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'admin'), true);
+    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, 'owner'), false);
+
+    // Unverified email cannot hold elevated access
+    assert.equal(hasRole({ user: { email: 'adm@example.com', email_confirmed_at: null } }, 'viewer'), false);
+
+    // Invalid role value 'owner' is ignored
+    assert.equal(getUserRole('bad@example.com'), 'member');
+
+    // Demote back to member
+    store.write('__system__', 'iam_roles', { 'view@example.com': 'viewer' });
+    assert.equal(getUserRole('adm@example.com'), 'member');
+    assert.equal(isAdminEmail('adm@example.com'), false);
+  } finally {
+    attachAdminStore(null);
+    store.close();
+  }
+});

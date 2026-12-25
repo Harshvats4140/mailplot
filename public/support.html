@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Help &amp; Support — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <style>
+    .support-page { padding: var(--gutter, 22px); max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+    .support-hero {
+      background: linear-gradient(135deg, var(--tint), var(--bg2) 68%);
+      border: 1px solid var(--border); border-radius: 18px; padding: 26px 28px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+    }
+    .support-hero h1 { font: 760 26px/1.2 var(--font-d); margin: 0 0 6px; letter-spacing: -0.025em; }
+    .support-hero p { margin: 0; color: var(--text2); font-size: 14px; max-width: 540px; }
+    .support-search {
+      display: flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg2); min-width: min(100%, 300px);
+    }
+    .support-search input { border: 0; outline: none; background: transparent; color: var(--text); width: 100%; font-size: 13.5px; }
+    .support-quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .support-quick {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      text-decoration: none; color: inherit; display: grid; gap: 6px; transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .support-quick:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .support-quick i { color: var(--accent); font-size: 16px; }
+    .support-quick strong { font-size: 14px; }
+    .support-quick span { font-size: 12.5px; color: var(--text2); }
+    .support-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+    .support-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 22px; display: grid; gap: 14px; }
+    .support-card h2 { font: 700 17px/1.3 var(--font-d); margin: 0; display: flex; align-items: center; gap: 8px; }
+    .faq-item { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 12px 14px; }
+    .faq-item summary { cursor: pointer; font-weight: 650; font-size: 13.8px; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+    .faq-item summary::after { content: '+'; color: var(--text2); font-weight: 700; }
+    .faq-item[open] summary::after { content: '−'; }
+    .faq-item p { margin: 8px 0 0; font-size: 13.2px; color: var(--text2); line-height: 1.55; }
+    .ticket-row { border: 1px solid var(--border); border-radius: 11px; background: var(--bg); padding: 12px 14px; display: grid; gap: 4px; }
+    .ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .ticket-meta { font-size: 12px; color: var(--text2); }
+    .ticket-reply { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--tint); font-size: 12.5px; color: var(--text); border-left: 3px solid var(--accent); }
+    @media (max-width: 860px) { .support-grid { grid-template-columns: 1fr; } }
+  </style>
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
+</head>
+<body class="view-support">
+
+  <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar">
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg>
+    </button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a>
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Help &amp; Support</span>
+    </div>
+    <div class="topbar-right">
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+  <main class="page-scroll">
+    <div class="support-page">
+      <section class="support-hero">
+        <div>
+          <h1>How can we help you today?</h1>
+          <p>Find quick answers below, check setup guides, or send a message directly to the MailPilot Studio team.</p>
+        </div>
+        <label class="support-search" aria-label="Search help articles">
+          <i class="fa-solid fa-magnifying-glass" style="color:var(--text2)"></i>
+          <input type="search" id="support-search" placeholder="Search Gmail, analytics, CSV, limits…">
+        </label>
+      </section>
+
+      <section class="support-quick-grid">
+        <a href="guide.html" class="support-quick">
+          <i class="fa-solid fa-rocket"></i>
+          <strong>Getting Started Guide</strong>
+          <span>4-step wizard from connecting Gmail to sending.</span>
+        </a>
+        <a href="setting.html#smtp" class="support-quick">
+          <i class="fa-brands fa-google"></i>
+          <strong>Connect Gmail / Zoho</strong>
+          <span>1-click OAuth setup with no App Password.</span>
+        </a>
+        <a href="sample-email.html" target="_blank" rel="noopener" class="support-quick">
+          <i class="fa-solid fa-code"></i>
+          <strong>Sample Email Template</strong>
+          <span>Preview or download a ready-to-send HTML file.</span>
+        </a>
+        <a href="mailto:ascentcircle.official@gmail.com" class="support-quick">
+          <i class="fa-solid fa-envelope"></i>
+          <strong>Email Support</strong>
+          <span>ascentcircle.official@gmail.com</span>
+        </a>
+      </section>
+
+      <div class="support-grid">
+        <section class="support-card">
+          <h2><i class="fa-solid fa-circle-question" style="color:var(--accent)"></i> Frequently asked questions</h2>
+          <div id="support-faq-list" style="display:grid;gap:10px">
+            <details class="faq-item" open>
+              <summary>How do I connect Gmail to start sending?</summary>
+              <p>Open <strong>Settings → Email Connection</strong> (or <strong>Broadcast</strong>) and click <strong>Connect Gmail</strong>. Sign in and approve access — no 16-character App Password required.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How do open tracking and link click tracking (CTR) work?</summary>
+              <p>Every sent email automatically includes a tiny 1×1 tracking pixel and signed link tracking. View unique opens, open rate, clicked URLs, CTR, and per-campaign performance inside <strong>Analytics</strong>.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Why didn't my monthly quota change when a send failed?</summary>
+              <p>Only successfully delivered emails count against your monthly UTC quota. Interrupted or failed sends are never deducted.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How do I clean duplicate or invalid contacts from my list?</summary>
+              <p>Uploading a CSV or Excel sheet automatically skips duplicates and invalid addresses in the preview. You can also click the <strong>⋯</strong> menu on <strong>Members → Clean list</strong> anytime.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How do I schedule a broadcast for later?</summary>
+              <p>Connect Gmail or Zoho Mail, go to <strong>Broadcast</strong>, choose your audience, and click <strong>Schedule</strong>. You can view or cancel queued broadcasts right on the Broadcast page.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can I save my email design and reuse it later?</summary>
+              <p>Yes! In <strong>Composer</strong>, click <strong>Save Template</strong> (inside the more menu or toolbar). It appears under <strong>Templates → My Saved Templates</strong> for 1-click reuse.</p>
+            </details>
+            <details class="faq-item">
+              <summary>I clicked "Forgot password" and got an error</summary>
+              <p>If you signed up using Google, just click <strong>Continue with Google</strong> on the sign-in screen — no password is needed.</p>
+            </details>
+          </div>
+          <p id="support-faq-empty" style="display:none;color:var(--text2);font-size:13.5px;margin:0">No matching FAQ found. Submit a ticket on the right and we'll help you directly!</p>
+        </section>
+
+        <section class="support-card">
+          <h2><i class="fa-solid fa-headset" style="color:var(--accent)"></i> Contact support</h2>
+          <form id="support-form" style="display:grid;gap:12px">
+            <div class="field">
+              <label for="sup-category">Category</label>
+              <select id="sup-category">
+                <option>Email Connection (Gmail / Zoho / SMTP)</option>
+                <option>Composer &amp; Templates</option>
+                <option>Members &amp; Import</option>
+                <option>Broadcast &amp; Scheduling</option>
+                <option>Analytics &amp; Tracking</option>
+                <option>Account &amp; Plans</option>
+                <option>Bug Report / Feedback</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sup-subject">Subject</label>
+              <input type="text" id="sup-subject" required maxlength="140" placeholder="Short summary of your question">
+            </div>
+            <div class="field">
+              <label for="sup-message">Message</label>
+              <textarea id="sup-message" rows="4" required maxlength="4000" placeholder="Tell us what happened or how we can help…"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" id="sup-submit-btn">
+              <i class="fa-solid fa-paper-plane"></i> Send message
+            </button>
+          </form>
+
+          <div style="border-top:1px solid var(--border);padding-top:14px;display:grid;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="font-size:14px" id="sup-tickets-heading">Your requests</strong>
+              <button type="button" class="btn btn-ghost btn-sm" id="sup-refresh-btn"><i class="fa-solid fa-arrows-rotate"></i></button>
+            </div>
+            <div id="support-tickets-list" style="display:grid;gap:8px;font-size:13px;color:var(--text2)">Loading…</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"><i class="fa-solid fa-circle-check"></i> <span id="toast-msg"></span></div>
+
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
+  <script src="js/support.js"></script>
+</body>
+</html>

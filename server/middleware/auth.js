@@ -61,18 +61,59 @@ function createRequireAuth(store) {
 
 const SYSTEM_OWNER = '__system__';
 const SYSTEM_ADMINS_KIND = 'admins';
+const SYSTEM_IAM_KIND = 'iam_roles';
 let _authStore = null;
+
+const ROLE_LEVEL = { member: 0, viewer: 1, manager: 2, admin: 3, owner: 4 };
+const ASSIGNABLE_ROLES = new Set(['admin', 'manager', 'viewer']);
 
 function attachAdminStore(store) {
   _authStore = store;
 }
 
+function getIamRoleMap() {
+  if (!_authStore) return {};
+  const map = _authStore.read(SYSTEM_OWNER, SYSTEM_IAM_KIND);
+  if (map && typeof map === 'object' && !Array.isArray(map)) {
+    const out = {};
+    for (const [k, v] of Object.entries(map)) {
+      const email = String(k || '').trim().toLowerCase();
+      const role = String(v || '').trim().toLowerCase();
+      if (email && ASSIGNABLE_ROLES.has(role)) out[email] = role;
+    }
+    return out;
+  }
+  return {};
+}
+
 function getDynamicAdminEmails() {
   if (!_authStore) return [];
-  const list = _authStore.read(SYSTEM_OWNER, SYSTEM_ADMINS_KIND);
-  return Array.isArray(list)
-    ? list.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
+  const legacyList = _authStore.read(SYSTEM_OWNER, SYSTEM_ADMINS_KIND);
+  const fromLegacy = Array.isArray(legacyList)
+    ? legacyList.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)
     : [];
+  const fromIam = Object.entries(getIamRoleMap())
+    .filter(([, role]) => role === 'admin')
+    .map(([email]) => email);
+  return [...new Set([...fromLegacy, ...fromIam])];
+}
+
+function getUserRole(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return 'member';
+  if (ADMIN_EMAILS.includes(normalized)) return 'owner';
+  const iamRole = getIamRoleMap()[normalized];
+  if (iamRole) return iamRole;
+  if (getDynamicAdminEmails().includes(normalized)) return 'admin';
+  return 'member';
+}
+
+function hasRole(req, minRole = 'admin') {
+  const email = req.user?.email?.toLowerCase();
+  if (!email || !req.user.email_confirmed_at) return false;
+  if (req.user.app_metadata?.role === 'admin') return true;
+  const role = getUserRole(email);
+  return (ROLE_LEVEL[role] || 0) >= (ROLE_LEVEL[minRole] || 99);
 }
 
 function isProtectedAdminEmail(email) {
@@ -80,18 +121,11 @@ function isProtectedAdminEmail(email) {
 }
 
 function isAdminEmail(email) {
-  const normalized = String(email || '').trim().toLowerCase();
-  if (!normalized) return false;
-  return ADMIN_EMAILS.includes(normalized) || getDynamicAdminEmails().includes(normalized);
+  return ['owner', 'admin'].includes(getUserRole(email));
 }
 
 function isAdminUser(req) {
-  const email = req.user?.email?.toLowerCase();
-  return Boolean(
-    email &&
-    req.user.email_confirmed_at &&
-    (isAdminEmail(email) || req.user.app_metadata?.role === 'admin')
-  );
+  return hasRole(req, 'admin');
 }
 
 async function lookupAuditProfile(user) {
@@ -179,7 +213,11 @@ module.exports = {
   authenticateUser,
   createRequireAuth,
   attachAdminStore,
+  getIamRoleMap,
   getDynamicAdminEmails,
+  getUserRole,
+  hasRole,
+  ASSIGNABLE_ROLES,
   isProtectedAdminEmail,
   isAdminEmail,
   isAdminUser,

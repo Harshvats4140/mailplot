@@ -90,31 +90,57 @@ function initMembers() {
   // Bulk delete selected members
   document.getElementById('btn-delete-selected')?.addEventListener('click', bulkDeleteSelectedMembers);
   
-  // Clear all
-  document.getElementById('btn-clear-all-members')?.addEventListener('click', () => {
-    if (!STATE.members.length) { showToast('No members to clear', 'warn'); return; }
-    if (!confirm(`Delete all ${STATE.members.length} members? This cannot be undone.`)) return;
-    STATE.members = [];
-    STATE.previewMemberId = null;
-    save(); refreshAll(); showToast('All members cleared');
+  // Clear all (removes from user's list only via bulk-delete scope=user; Admin keeps them active)
+  document.getElementById('btn-clear-all-members')?.addEventListener('click', async () => {
+    const active = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
+    if (!active.length) { showToast('No members to clear', 'warn'); return; }
+    if (!confirm(`Remove all ${active.length.toLocaleString()} members from your list?`)) return;
+    const ids = active.map(m => String(m.id)).filter(Boolean);
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ ids, hard: false, scope: 'user' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Could not clear members.', 'err'); return; }
+      for (const m of active) m.custom = { ...(m.custom || {}), user_hidden: true };
+      STATE.selectedIds.clear();
+      saveSelectedIds();
+      STATE.previewMemberId = null;
+      if (typeof window.safeSaveMembersCache === 'function') window.safeSaveMembersCache(STATE.members);
+      refreshAll();
+      showToast(`Removed ${ids.length.toLocaleString()} member(s) from your list`);
+    } catch { showToast('Network error clearing members.', 'err'); }
   });
 
-  // Clean list
-  document.getElementById('btn-clean-members')?.addEventListener('click', () => {
-    if (!STATE.members.length) { showToast('No members to clean', 'warn'); return; }
-    const before = STATE.members.length;
+  // Clean list (remove invalid & duplicate emails from user's list)
+  document.getElementById('btn-clean-members')?.addEventListener('click', async () => {
+    const active = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
+    if (!active.length) { showToast('No members to clean', 'warn'); return; }
     const seen = new Set();
-    STATE.members = STATE.members.filter(m => {
-      const email = (m.email || '').trim().toLowerCase();
-      if (!isValidEmail(email)) return false;   // remove invalid
-      if (seen.has(email)) return false;         // remove duplicate
-      seen.add(email);
-      return true;
-    });
-    const removed = before - STATE.members.length;
-    if (removed === 0) { showToast('List is already clean! No issues found.', 'ok'); return; }
-    save(); refreshAll();
-    showToast(`Removed ${removed} invalid/duplicate member${removed !== 1 ? 's' : ''}`, 'ok');
+    const toRemove = [];
+    for (const m of active) {
+      const email = String(m.email || '').trim().toLowerCase();
+      if (!isValidEmail(email) || seen.has(email)) toRemove.push(m);
+      else seen.add(email);
+    }
+    if (!toRemove.length) { showToast('List is already clean! No issues found.', 'ok'); return; }
+    if (!confirm(`Remove ${toRemove.length} invalid/duplicate member(s) from your list?`)) return;
+    const ids = toRemove.map(m => String(m.id)).filter(Boolean);
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ ids, hard: false, scope: 'user' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) { showToast(data.error || 'Could not clean list.', 'err'); return; }
+      for (const m of toRemove) m.custom = { ...(m.custom || {}), user_hidden: true };
+      if (typeof window.safeSaveMembersCache === 'function') window.safeSaveMembersCache(STATE.members);
+      refreshAll();
+      showToast(`Removed ${toRemove.length} invalid/duplicate member${toRemove.length !== 1 ? 's' : ''}`, 'ok');
+    } catch { showToast('Network error cleaning list.', 'err'); }
   });
 
   // Export CSV
@@ -429,7 +455,8 @@ window.editMember = function(id) {
   document.getElementById('m-college').value = m.college || '';
   document.getElementById('m-phone').value = m.phone || '';
   document.getElementById('m-group').value = m.group || 'General';
-  const reservedKeys = new Set(['created_by', 'unsubscribed', 'settings', 'role', 'owner']);
+  document.getElementById('m-birthday').value = m.custom?.birthday || '';
+  const reservedKeys = new Set(['birthday','created_by_name','consent','consent_at','signup','created_by', 'unsubscribed', 'settings', 'role', 'owner']);
   const keys = m.custom ? Object.keys(m.custom).filter(k => !reservedKeys.has(k)) : [];
   document.getElementById('m-custom-key').value = keys[0] || '';
   document.getElementById('m-custom-val').value = m.custom && keys[0] ? m.custom[keys[0]] : '';
@@ -544,7 +571,7 @@ function cancelEdit() {
 }
 
 function clearMemberForm() {
-  ['m-name', 'm-email', 'm-college', 'm-phone', 'm-group', 'm-custom-key', 'm-custom-val'].forEach(id => {
+  ['m-name', 'm-email', 'm-college', 'm-phone', 'm-birthday', 'm-group', 'm-custom-key', 'm-custom-val'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -571,7 +598,7 @@ async function saveMember() {
     ? existingMember.custom.created_by_name
     : (window.getCurrentUserName ? window.getCurrentUserName() : '');
   
-  const custom = {};
+  const custom = {birthday:document.getElementById('m-birthday').value};
   if (existingMember && existingMember.custom && existingMember.custom.unsubscribed) {
     custom.unsubscribed = true;
   }

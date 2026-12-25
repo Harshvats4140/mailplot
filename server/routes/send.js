@@ -200,7 +200,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         if (!member && !id?.startsWith('mp_')) {
           [member] = await legacyMembers(req, { email: 'eq.' + to, ...(id ? { id: 'eq.' + id } : {}) }, true);
         }
-        if (!member || member.is_deleted || member.custom?.unsubscribed) {
+        if (!member || member.is_deleted || member.custom?.user_hidden || member.custom?.unsubscribed) {
           return res.status(400).json({ success: false, error: 'Recipient is unavailable or unsubscribed.' });
         }
         if (campaign.audience_filter === 'group' && member.group !== campaign.audience_group) {
@@ -211,7 +211,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       }
     }
 
-    const eventId = store.reserve(req.user.id, to, subject);
+    const eventId = store.reserve(req.user.id, to, subject, campaignId || '');
     if (!eventId) {
       return res.status(429).json({
         success: false,

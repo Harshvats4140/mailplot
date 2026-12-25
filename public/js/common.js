@@ -19,6 +19,7 @@ const _currentPage = (() => {
   if (p.includes('stats')) return 'analytics';
   if (p.includes('setting')) return 'settings';
   if (p.includes('plans')) return 'plans';
+  if (p.includes('support')) return 'support';
   if (p.includes('profile')) return 'profile';
   if (p.includes('admin')) return 'admin';
   return 'dashboard';
@@ -36,6 +37,7 @@ const _NAV_PAGES = {
   plans:     'plans.html',
   studio:    'studio.html',
   guide:     'guide.html',
+  support:   'support.html',
   admin:     'admin.html',
 };
 
@@ -90,6 +92,7 @@ function initSidebar() {
         ${link('plans', 'credit-card', 'Plans')}
         ${link('settings', 'settings', 'Settings')}
         ${link('guide', 'book', 'Guide')}
+        ${link('support', 'life-buoy', 'Support')}
         ${link('admin', 'shield-check', 'Admin panel')}
       </nav>
       <a class="powered-by" href="https://ascentcircle.in" rel="noopener" target="_blank">Powered by <b>Ascent Circle</b></a>
@@ -721,6 +724,32 @@ async function dismissSmtpInfoBanner() {
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
 function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function ts() { return new Date().toTimeString().slice(0, 8); }
+function formatAppDate(value, withTime = false) {
+  if (!value) return '—';
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return String(value);
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem('mf_settings') || '{}'); } catch {}
+  const fmt = prefs.dateFormat || 'long';
+  const tz = prefs.timezone && prefs.timezone !== 'auto' ? prefs.timezone : undefined;
+  const tzOpt = tz ? { timeZone: tz } : {};
+  try {
+    if (fmt === 'iso') {
+      const iso = d.toISOString();
+      return withTime ? iso.slice(0, 16).replace('T', ' ') : iso.slice(0, 10);
+    }
+    const opts = fmt === 'short'
+      ? { year: '2-digit', month: 'numeric', day: 'numeric', ...tzOpt }
+      : fmt === 'us'
+        ? { year: 'numeric', month: '2-digit', day: '2-digit', ...tzOpt }
+        : { year: 'numeric', month: 'short', day: 'numeric', ...tzOpt };
+    if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; }
+    return d.toLocaleString(fmt === 'us' ? 'en-US' : undefined, opts);
+  } catch {
+    return withTime ? d.toLocaleString() : d.toLocaleDateString();
+  }
+}
+window.formatAppDate = formatAppDate;
 function avatarColor(name) {
   const colors = ['#1f6feb', '#238636', '#d29922', '#a371f7', '#da3633', '#39c5cf', '#f76791', '#fb8500'];
   let h = 0; for (let c of (name || '?')) h = (h << 5) - h + c.charCodeAt(0);

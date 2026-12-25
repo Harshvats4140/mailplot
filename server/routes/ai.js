@@ -84,7 +84,7 @@ function resolveAiConfig(store) {
   return null;
 }
 
-async function callGemini({ apiKey, model }, userPrompt) {
+async function callGemini({ apiKey, model }, userPrompt, system = SYSTEM_PROMPT) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const res = await fetch(url, {
     method: 'POST',
@@ -94,7 +94,7 @@ async function callGemini({ apiKey, model }, userPrompt) {
     },
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig: { temperature: 0.5, maxOutputTokens: 8192 }
     })
@@ -108,7 +108,7 @@ async function callGemini({ apiKey, model }, userPrompt) {
   return text;
 }
 
-async function callOpenAiCompatible({ apiKey, model, baseUrl }, userPrompt) {
+async function callOpenAiCompatible({ apiKey, model, baseUrl }, userPrompt, system = SYSTEM_PROMPT) {
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -120,7 +120,7 @@ async function callOpenAiCompatible({ apiKey, model, baseUrl }, userPrompt) {
       model,
       temperature: 0.5,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: system },
         { role: 'user', content: userPrompt }
       ]
     })
@@ -200,6 +200,35 @@ function createAiRouter(store, requireAuth, sendLimiter) {
       baseUrl: saved.baseUrl,
       apiKey: saved.apiKey ? '••••••••' : ''
     });
+  });
+
+  router.post('/api/ai/pilot', requireAuth, sendLimiter, async (req,res) => {
+    const prompt = String(req.body.prompt || '').trim().slice(0,1800);
+    if (!prompt) return res.status(400).json({success:false,error:'Enter a question or subject.'});
+    const cfg = resolveAiConfig(store);
+    const writing = req.body.task === 'subject';
+    if (cfg) {
+      const instruction = writing ?
+        'Write three distinct concise email subject lines and one preview snippet. Return exactly four plain text lines without prefixes. Keep the original language. No invented facts or dates.' :
+        'You are Pilot, a MailPilot Studio helper. Give brief plain text guidance. Composer edits emails and saves designs. Campaign tools has Calendar, Automations, Signup forms, Segments, Reports and Team. Broadcast sends or schedules. Settings connects email. Never claim to take actions or know private data.';
+      try {
+        const call = cfg.provider === 'gemini' ? callGemini : callOpenAiCompatible;
+        const answer = await call(cfg,prompt,instruction);
+        return res.json({success:true,answer:answer.trim(),mode:cfg.model});
+      } catch { /* Use the local coach if the configured provider is unavailable. */ }
+    }
+    const topic = prompt.split('\n')[0].replace(/\s+/g,' ').replace(/[!?.]+$/,'').slice(0,60);
+    const choices = [topic, 'A closer look at ' + topic, '{{Name}}, ' + topic, prompt.split('\n')[1]?.slice(0,95) || 'Explore the details of ' + topic + ' and see what comes next.'];
+    const help = [
+      [/signup|subscribe|form/i,'Campaign tools → Signup forms lets you publish a link or embed a form. Review opt-in requests there before adding people to Members.'],
+      [/automat|drip|welcome|birthday/i,'Save a design in Composer. In Campaign tools → Automations choose a trigger and set each step’s delay from that event.'],
+      [/test|schedul|send|broadcast/i,'Connect a sender in Settings. In Broadcast, select your audience and review the checks. Send a test first. Schedule uses a connected Gmail, Outlook or Zoho account.'],
+      [/member|import|contact/i,'In Members choose Add member to import a CSV or Excel file. Use the sample file for column names.'],
+      [/report|open|click|stats/i,'Open Campaign tools → Reports to compare campaigns, inspect the link heatmap and download a CSV.'],
+      [/edit|design|compose|subject|template/i,'In Composer open Block builder to arrange content, then apply your design. The More menu contains subject suggestions and version history.']
+    ];
+    res.json({success:true,mode:'Local guide',answer:writing ? choices.join('\n') :
+      help.find(([rule])=>rule.test(prompt))?.[1] || 'Ask about importing contacts, designing an email, signup forms, scheduling, automation or reports.'});
   });
 
   router.post('/api/ai/generate-html', requireAuth, sendLimiter, async (req, res) => {

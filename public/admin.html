@@ -808,6 +808,11 @@
     </style>
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/plans.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
 </head>
 
 <body class="view-admin">
@@ -839,7 +844,7 @@
                 <div class="nav-group-title">Outreach</div>
                 <div class="nav-item" data-target="campaigns"><i class="fa-solid fa-satellite-dish"></i> Campaigns <span
                         class="nbadge" id="nav-campaign-count">0</span></div>
-                <div class="nav-item" data-target="templates"><i class="fa-solid fa-layer-group"></i> Templates <span class="nbadge" style="background:rgba(167,139,250,0.15);color:var(--purple);font-size:0.55rem">SOON</span></div>
+                <div class="nav-item" data-target="templates"><i class="fa-solid fa-layer-group"></i> Templates</div>
             </div>
             <div class="nav-group">
                 <div class="nav-group-title">People</div>
@@ -1037,19 +1042,25 @@
                 </div>
             </section>
 
-            <!-- ═══════════ TEMPLATES (Coming Soon) ═══════════ -->
+            <!-- ═══════════ TEMPLATES ═══════════ -->
             <section class="admin-section" id="sec-templates">
                 <div class="page-head">
                     <div>
                         <h1><i class="fa-solid fa-layer-group" style="color:var(--gold2)"></i> Template Library</h1>
-                        <p>Design, save, and reuse email templates across campaigns.</p>
+                        <p>Browse built-in layouts and manage saved reusable email templates.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <a href="template.html" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-up-right-from-square"></i> Full Gallery</a>
+                        <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Create Template</a>
                     </div>
                 </div>
-                <div class="coming-soon-card">
-                    <div class="coming-soon-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
-                    <h3>Template Manager Coming Soon</h3>
-                    <p>Create reusable email templates, categorize them by purpose, and share across your team. This feature is currently under development.</p>
-                    <div class="badge-soon"><i class="fa-solid fa-clock"></i> In Development</div>
+                <div class="a-card" id="admin-saved-tpl-card" style="display:none">
+                    <div class="a-card-head"><h3><i class="fa-solid fa-bookmark" style="color:var(--accent)"></i> Saved Custom Templates</h3></div>
+                    <div class="template-grid" id="admin-saved-templates" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0.9rem"></div>
+                </div>
+                <div class="a-card">
+                    <div class="a-card-head"><h3><i class="fa-solid fa-sparkles" style="color:var(--gold2)"></i> Built-in Layouts</h3></div>
+                    <div class="template-grid" id="template-gallery" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.9rem"></div>
                 </div>
             </section>
 
@@ -1165,41 +1176,98 @@
             <section class="admin-section" id="sec-roles">
                 <div class="page-head">
                     <div>
-                        <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Admins &amp; Roles</h1>
-                        <p>Manage who can access the Admin Panel. Owner admins come from <code>ADMIN_EMAILS</code> on the server; added admins require a verified Supabase email.</p>
+                        <h1><i class="fa-solid fa-user-shield" style="color:var(--gold2)"></i> Identity &amp; Access (IAM)</h1>
+                        <p>Manage workspace users, assign granular roles, and review permission access. Changes sync automatically with Supabase <code>app_kv</code>.</p>
                     </div>
                     <div class="page-head-actions">
                         <button class="btn btn-outline btn-sm" id="btn-refresh-admins"><i class="fa-solid fa-rotate"></i> Refresh</button>
                     </div>
                 </div>
+
+                <!-- IAM KPIs -->
+                <div class="kpi-grid" style="margin-bottom:1rem">
+                    <div class="kpi-card"><div class="kpi-lbl">Total Users</div><div class="kpi-val" id="iam-stat-total">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Owners</div><div class="kpi-val" id="iam-stat-owners" style="color:var(--gold2)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Admins</div><div class="kpi-val" id="iam-stat-admins" style="color:var(--accent)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Managers / Viewers</div><div class="kpi-val" id="iam-stat-staff" style="color:var(--green)">0</div></div>
+                </div>
+
+                <!-- Grant Role Form -->
                 <div class="a-card" style="margin-bottom:1rem">
                     <div class="a-card-head">
-                        <h3><i class="fa-solid fa-user-plus"></i> Add Admin Email</h3>
+                        <h3><i class="fa-solid fa-user-plus"></i> Assign Role</h3>
                     </div>
                     <form id="form-add-admin" style="display:flex;flex-wrap:wrap;gap:0.7rem;align-items:flex-end">
-                        <div class="field" style="flex:1;min-width:240px;margin:0">
-                            <label for="new-admin-email">Verified Email Address</label>
-                            <input type="email" id="new-admin-email" placeholder="teammate@gmail.com" required>
+                        <div class="field" style="flex:2;min-width:220px;margin:0">
+                            <label for="new-admin-email">Email Address</label>
+                            <input type="email" id="new-admin-email" list="iam-email-datalist" placeholder="teammate@gmail.com" required>
+                            <datalist id="iam-email-datalist"></datalist>
                         </div>
-                        <button type="submit" class="btn btn-primary" id="btn-add-admin-submit"><i class="fa-solid fa-shield-halved"></i> Grant Admin Access</button>
+                        <div class="field" style="flex:1;min-width:150px;margin:0">
+                            <label for="new-admin-role">Role</label>
+                            <select id="new-admin-role">
+                                <option value="admin">Admin (Full access)</option>
+                                <option value="manager">Manager (Campaigns &amp; Support)</option>
+                                <option value="viewer">Viewer (Read-only)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btn-add-admin-submit"><i class="fa-solid fa-shield-halved"></i> Grant Role</button>
                     </form>
-                    <p style="font-size:0.76rem;color:var(--text2);margin-top:0.65rem;line-height:1.5">
-                        Note: On Render's free tier, admins added here are stored in SQLite and reset when the instance sleeps/redeploys. To make an admin permanent on free hosting, also add their email to <code>ADMIN_EMAILS</code> in Render Environment Variables.
-                    </p>
                 </div>
-                <div class="a-card" style="padding:0">
+
+                <!-- Permissions Matrix -->
+                <details class="a-card" style="margin-bottom:1rem">
+                    <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;list-style:none;display:flex;justify-content:space-between;align-items:center">
+                        <span><i class="fa-solid fa-table-cells" style="color:var(--accent);margin-right:0.4rem"></i> Role Permissions Matrix</span>
+                        <span style="font-size:0.76rem;color:var(--text2)">Expand ▾</span>
+                    </summary>
+                    <div class="tbl-scroll" style="margin-top:0.8rem">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Role</th>
+                                    <th>Members</th>
+                                    <th>Campaigns</th>
+                                    <th>Support</th>
+                                    <th>Plans</th>
+                                    <th>AI Key</th>
+                                    <th>IAM</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iam-matrix-body"></tbody>
+                        </table>
+                    </div>
+                </details>
+
+                <!-- IAM Filter Bar & Directory -->
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;padding:0.9rem 1rem;border-bottom:1px solid var(--border)">
+                        <div class="search-box" style="flex:1;min-width:200px"><i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" id="iam-search" placeholder="Search users by name or email…">
+                        </div>
+                        <select id="iam-role-filter" aria-label="Filter by role" style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Users</option>
+                            <option value="privileged">Privileged Only</option>
+                            <option value="owner">Owners</option>
+                            <option value="admin">Admins</option>
+                            <option value="manager">Managers</option>
+                            <option value="viewer">Viewers</option>
+                            <option value="member">Regular Members</option>
+                        </select>
+                    </div>
                     <div class="tbl-scroll" style="max-height:560px">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Email</th>
+                                    <th>User</th>
                                     <th>Role</th>
                                     <th>Source</th>
+                                    <th>Last Active</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="admins-table-body">
-                                <tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading admins…</td></tr>
+                                <tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1468,6 +1536,8 @@
 
     <script src="assets/supabase.js"></script>
     <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
     <script src="js/plans.js"></script>
     <script src="js/admin.js"></script>
 </body>

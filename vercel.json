@@ -4,7 +4,7 @@
   "cleanUrls": false,
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/join/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

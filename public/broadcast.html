@@ -10,6 +10,11 @@
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
 </head>
 
 <body class="view-broadcast">
@@ -89,11 +94,9 @@
               <i class="fa-solid fa-circle-info" style="color:var(--accent)"></i>
               <span>Note: <strong id="unsubscribed-excluded-count">0</strong> unsubscribed member(s) will be automatically excluded from this broadcast.</span>
             </div>
-            <div style="margin-top:0.8rem; display:flex; align-items:center; gap:0.4rem; font-size:0.8rem; color:var(--text)">
-              <input type="checkbox" id="include-unsubscribed-checkbox" style="cursor:pointer">
-              <label for="include-unsubscribed-checkbox" style="cursor:pointer; user-select:none; font-weight:500">
-                Include unsubscribed members in this broadcast
-              </label>
+            <div class="pilot-row" style="margin-top:14px">
+              <button class="btn btn-outline" id="review-audience">Review email</button>
+              <a href="studio.html#segments">Saved segments ↗</a>
             </div>
           </div>
 
@@ -313,8 +316,11 @@
   <!-- Scripts -->
   <script src="assets/supabase.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
   <script src="js/signature.js"></script>
   <script src="js/broadcast.js"></script>
+  <script src="js/review.js"></script>
 </body>
 
 </html>

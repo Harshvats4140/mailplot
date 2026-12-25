@@ -9,6 +9,11 @@
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
 </head>
 <body class="view-members">
 
@@ -50,8 +55,8 @@
               <summary class="btn btn-outline" title="More actions" aria-label="More actions"><svg class="mp-icon"><use href="assets/icons.svg#ellipsis"/></svg></summary>
               <div>
                 <button id="btn-export-members"><i class="fa-solid fa-download"></i>Export CSV</button>
-                <button disabled>Clean list · Coming soon</button>
-                <button disabled>Clear all · Coming soon</button>
+                <button id="btn-clean-members"><i class="fa-solid fa-broom"></i>Clean list</button>
+                <button id="btn-clear-all-members" style="color:var(--red2)"><i class="fa-solid fa-trash"></i>Clear all</button>
               </div>
             </details>
             <button class="btn btn-outline" id="btn-manage-groups-open"><svg class="mp-icon"><use href="assets/icons.svg#tags"/></svg>Groups</button>
@@ -158,6 +163,7 @@
         <div class="field"><label>College / Organization</label><input type="text" id="m-college" placeholder="e.g. IIT Delhi"></div>
         <div class="field"><label>Phone Number</label><input type="text" id="m-phone" placeholder="+91 98765 43210"></div>
         <div class="field"><label>Group / Tag</label><input type="text" id="m-group" placeholder="General"></div>
+        <div class="field"><label for="m-birthday">Birthday (optional)</label><input type="date" id="m-birthday"></div>
         <div class="field"><label>Custom Field Key</label><input type="text" id="m-custom-key" placeholder="e.g. Course"></div>
         <div class="field"><label>Custom Field Value</label><input type="text" id="m-custom-val" placeholder="e.g. B.Tech CSE"></div>
         <input type="hidden" id="m-edit-id">
@@ -235,6 +241,8 @@
   <script src="assets/supabase.js"></script>
   <script src="assets/xlsx.full.min.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
   <script src="js/members.js"></script>
 </body>
 </html>

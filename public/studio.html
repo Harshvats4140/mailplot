@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campaign tools — MailPilot Studio</title>
+  <link rel="icon" href="assets/mark.svg">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
+</head>
+<body class="view-studio">
+
+  <!-- ══ PAGE TOPBAR ══ -->
+  <header class="page-topbar">
+    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">Campaign tools</span>
+    </div>
+    <div class="topbar-right">
+      
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+  <!-- ══ APP BODY ══ -->
+  <main class="page-scroll">
+    <div class="studio-wrap">
+      <header class="studio-heading">
+        <div><h1>Campaign tools</h1><p>Plan your next send, grow your list and see what works.</p></div>
+        <a href="broadcast.html" class="btn btn-primary">New broadcast →</a>
+      </header>
+      <nav class="studio-tabs" aria-label="Campaign tools"></nav>
+      <section id="studio-content" aria-live="polite"><p>Loading workspace…</p></section>
+    </div>
+  </main>
+  <div class="toast" id="toast" role="status"><i></i><span id="toast-msg"></span></div>
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
+  <script src="js/studio.js"></script>
+</body>
+</html>

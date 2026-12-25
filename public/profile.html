@@ -253,6 +253,11 @@
     }
   </style>
   <link rel="stylesheet" href="css/workspace.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
 </head>
 <body class="view-profile">
 
@@ -439,7 +444,10 @@
       </div>
 
       <div class="card col-left">
-        <div class="card-body coming-feature">Notification preferences <span class="coming-label">Coming soon</span></div>
+        <a href="setting.html#notifications" class="card-body" style="display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit;gap:12px">
+          <span style="display:flex;align-items:center;gap:10px;font-weight:600"><i class="fa-solid fa-bell" style="color:var(--accent)"></i> Notification preferences</span>
+          <span style="font-size:0.8rem;color:var(--accent);font-weight:600">Manage in Settings →</span>
+        </a>
       </div>
 
       <!-- Account Security -->
@@ -588,6 +596,8 @@
 <!-- Core Scripts -->
 <script src="assets/supabase.js"></script>
 <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
 <script src="js/profile.js"></script>
 </body>
 </html>

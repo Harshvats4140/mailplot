@@ -426,16 +426,61 @@
             { id: 'promotion', name: 'Promotion', desc: 'Exclusive offers and limited-time deals', icon: 'fa-tag', color: '#39c5cf' },
             { id: 'reminder', name: 'Reminder', desc: 'Friendly nudges before a deadline or event', icon: 'fa-bell', color: '#ff7b72' },
         ];
-        function renderTemplateGallery() {
+        async function renderTemplateGallery() {
             const gallery = document.getElementById('template-gallery');
-            if (!gallery) return;
-            gallery.innerHTML = TEMPLATE_DEFS.map(t => {
-                return `<div class="tg-card" data-action="open-dashboard" style="cursor:pointer">
-                    <div class="tg-thumb" style="background:linear-gradient(135deg,${t.color}33,${t.color}11)"><i class="fa-solid ${t.icon}" style="color:${t.color}"></i></div>
-                    <div class="tg-body"><h4>${esc(t.name)}</h4><p>${esc(t.desc)}</p></div>
-                    <div class="tg-foot"><span class="tg-uses">Active template</span><span class="badge badge-blue">Open</span></div>
-                </div>`;
-            }).join('');
+            if (gallery) {
+                gallery.innerHTML = TEMPLATE_DEFS.map(t => {
+                    return `<a href="composer.html" class="tg-card" style="cursor:pointer;text-decoration:none;color:inherit">
+                        <div class="tg-thumb" style="background:linear-gradient(135deg,${t.color}33,${t.color}11)"><i class="fa-solid ${t.icon}" style="color:${t.color}"></i></div>
+                        <div class="tg-body"><h4>${esc(t.name)}</h4><p>${esc(t.desc)}</p></div>
+                        <div class="tg-foot"><span class="tg-uses">Built-in</span><span class="badge badge-blue">Use</span></div>
+                    </a>`;
+                }).join('');
+            }
+            const savedCard = document.getElementById('admin-saved-tpl-card');
+            const savedGrid = document.getElementById('admin-saved-templates');
+            if (!savedCard || !savedGrid) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/templates`, { headers });
+                const data = await res.json().catch(() => ({}));
+                const list = Array.isArray(data?.data) ? data.data : [];
+                if (!list.length) { savedCard.style.display = 'none'; return; }
+                savedCard.style.display = '';
+                savedGrid.innerHTML = list.map(t => `
+                    <div class="tg-card" style="padding:0.9rem;display:flex;flex-direction:column;gap:0.5rem">
+                        <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
+                            <h4 style="margin:0">${esc(t.name)}</h4>
+                            <span class="badge badge-blue">${esc(t.category || 'Custom')}</span>
+                        </div>
+                        <p style="margin:0;font-size:0.78rem;color:var(--text2)">${esc(t.subject || 'No default subject')}</p>
+                        <div style="display:flex;gap:0.4rem;margin-top:auto">
+                            <button type="button" class="btn btn-primary btn-sm" data-admin-use-tpl="${esc(t.id)}">Use</button>
+                            <button type="button" class="btn btn-outline btn-sm" data-admin-del-tpl="${esc(t.id)}" style="color:var(--red2)">Delete</button>
+                        </div>
+                    </div>`).join('');
+                savedGrid.querySelectorAll('[data-admin-use-tpl]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tpl = list.find(x => x.id === btn.dataset.adminUseTpl);
+                        if (!tpl) return;
+                        const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+                        meta.subject = tpl.subject || meta.subject || '';
+                        meta.customHtml = tpl.html;
+                        meta.codeEdited = true;
+                        localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+                        location.href = 'composer.html';
+                    });
+                });
+                savedGrid.querySelectorAll('[data-admin-del-tpl]').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        if (!confirm('Delete this saved template?')) return;
+                        const h = await getAuthHeaders();
+                        await fetch(`${window.API_BASE_URL}/api/templates/${encodeURIComponent(btn.dataset.adminDelTpl)}`, { method: 'DELETE', headers: h });
+                        showToast('Template deleted.');
+                        renderTemplateGallery();
+                    });
+                });
+            } catch { /* ignore */ }
         }
 
         // ── MEMBERS OVERSIGHT ────────────────────────────────────────
@@ -898,47 +943,153 @@
             showToast(`Group "${name}" created`);
         });
 
-        // ── ADMINS & ROLES (SERVER-MANAGED) ─────────────────────────
+        // ── IAM: ADMINS, ROLES & USER DIRECTORY (SERVER-MANAGED) ────
+        let _iamMembers = [];
+        let _iamCurrentEmail = '';
+        let _iamRoles = [];
+
+        function iamRoleBadge(role) {
+            switch (role) {
+                case 'owner': return '<span class="badge badge-gold">Owner</span>';
+                case 'admin': return '<span class="badge badge-blue">Admin</span>';
+                case 'manager': return '<span class="badge badge-green">Manager</span>';
+                case 'viewer': return '<span class="badge" style="background:rgba(163,113,247,0.16);color:#c4a7ff;border:1px solid rgba(163,113,247,0.35)">Viewer</span>';
+                default: return '<span class="badge" style="background:var(--surface2);color:var(--text2)">Member</span>';
+            }
+        }
+
+        function iamSourceBadge(source, isProtected) {
+            if (isProtected || source === 'env') return '<span class="badge badge-gold">Owner (env)</span>';
+            if (source === 'panel') return '<span class="badge badge-blue">IAM Panel</span>';
+            return '<span class="badge" style="background:var(--surface2);color:var(--text2)">Supabase Auth</span>';
+        }
+
+        function updateIamKpis(members) {
+            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+            setTxt('iam-stat-total', members.length);
+            setTxt('iam-stat-owners', members.filter(m => m.role === 'owner').length);
+            setTxt('iam-stat-admins', members.filter(m => m.role === 'admin').length);
+            setTxt('iam-stat-staff', members.filter(m => m.role === 'manager' || m.role === 'viewer').length);
+        }
+
+        function renderIamMatrix(roles) {
+            const matrixBody = document.getElementById('iam-matrix-body');
+            if (!matrixBody) return;
+            const cols = ['members', 'campaigns', 'support', 'plans', 'ai', 'iam'];
+            const tick = '<span style="color:var(--green);font-weight:700">✓</span>';
+            const dash = '<span style="color:var(--text2);opacity:0.55">—</span>';
+            matrixBody.innerHTML = (roles || []).map(r => `
+                <tr>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:0.45rem">
+                            ${iamRoleBadge(r.id)}
+                        </div>
+                        <div style="font-size:0.72rem;color:var(--text2);margin-top:0.2rem">${esc(r.desc || '')}</div>
+                    </td>
+                    ${cols.map(c => `<td style="text-align:center">${r.perms && r.perms[c] ? tick : dash}</td>`).join('')}
+                </tr>
+            `).join('');
+        }
+
+        function populateIamDatalist(members) {
+            const dl = document.getElementById('iam-email-datalist');
+            if (!dl) return;
+            dl.innerHTML = members
+                .filter(m => !m.protected)
+                .map(m => `<option value="${esc(m.email)}">${esc(m.name || m.email)}</option>`)
+                .join('');
+        }
+
+        function renderIamRows() {
+            const body = document.getElementById('admins-table-body');
+            if (!body) return;
+            const q = (document.getElementById('iam-search')?.value || '').trim().toLowerCase();
+            const filter = document.getElementById('iam-role-filter')?.value || 'all';
+            const filtered = _iamMembers.filter(m => {
+                if (filter === 'privileged' && m.role === 'member') return false;
+                if (filter !== 'all' && filter !== 'privileged' && m.role !== filter) return false;
+                if (q && !`${m.name || ''} ${m.email || ''} ${m.role || ''}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+            if (!filtered.length) {
+                body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No matching users found.</p></div></td></tr>';
+                return;
+            }
+            body.innerHTML = filtered.map(m => {
+                const isSelf = m.email === _iamCurrentEmail;
+                const displayName = m.name || (m.email || '').split('@')[0];
+                const verifiedIcon = m.verified
+                    ? '<i class="fa-solid fa-circle-check" title="Email verified" style="color:var(--green);font-size:0.72rem;margin-left:5px"></i>'
+                    : '<i class="fa-regular fa-clock" title="Pending verification" style="color:var(--gold2);font-size:0.72rem;margin-left:5px"></i>';
+                const roleCell = m.protected
+                    ? iamRoleBadge('owner')
+                    : isSelf
+                        ? `${iamRoleBadge(m.role)} <span style="font-size:0.7rem;color:var(--text2);margin-left:4px">(locked)</span>`
+                        : `<select class="iam-role-select" data-email="${esc(m.email)}" data-prev-role="${esc(m.role)}" aria-label="Role for ${esc(m.email)}" style="padding:0.3rem 0.5rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.78rem;outline:none;cursor:pointer">
+                            <option value="member"${m.role === 'member' ? ' selected' : ''}>Member</option>
+                            <option value="viewer"${m.role === 'viewer' ? ' selected' : ''}>Viewer</option>
+                            <option value="manager"${m.role === 'manager' ? ' selected' : ''}>Manager</option>
+                            <option value="admin"${m.role === 'admin' ? ' selected' : ''}>Admin</option>
+                          </select>`;
+                const lastActive = m.lastSignIn
+                    ? esc(typeof window.formatAppDate === 'function' ? window.formatAppDate(m.lastSignIn, true) : new Date(m.lastSignIn).toLocaleString())
+                    : '<span style="color:var(--text2)">—</span>';
+                const action = m.protected
+                    ? '<span style="font-size:0.75rem;color:var(--text2)">Protected</span>'
+                    : isSelf
+                        ? '<span style="font-size:0.75rem;color:var(--text2)">You</span>'
+                        : m.role !== 'member'
+                            ? `<button class="tbl-btn del" data-action="remove-admin" data-email="${esc(m.email)}" title="Revoke role back to Member"><i class="fa-solid fa-user-minus"></i></button>`
+                            : '<span style="font-size:0.72rem;color:var(--text2)">Standard</span>';
+                return `
+                <tr>
+                  <td>
+                    <div class="td-avatar">
+                      <div class="row-avatar" style="background:${avatarColor(displayName)}">${esc((displayName[0] || '?').toUpperCase())}</div>
+                      <div>
+                        <div style="font-weight:600">${esc(displayName)}${verifiedIcon}${isSelf ? ' <span class="badge badge-green" style="margin-left:5px">You</span>' : ''}</div>
+                        <div style="font-size:0.74rem;color:var(--text2)">${esc(m.email)}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${roleCell}</td>
+                  <td>${iamSourceBadge(m.source, m.protected)}</td>
+                  <td style="font-size:0.78rem;color:var(--text2);white-space:nowrap">${lastActive}</td>
+                  <td><div class="td-actions">${action}</div></td>
+                </tr>`;
+            }).join('');
+        }
+
+        function applyIamPayload(data) {
+            _iamCurrentEmail = data.currentEmail || _iamCurrentEmail;
+            if (Array.isArray(data.roles)) _iamRoles = data.roles;
+            _iamMembers = Array.isArray(data.members) && data.members.length
+                ? data.members
+                : (data.admins || []).map(a => ({ ...a, name: (a.email || '').split('@')[0], verified: true, lastSignIn: '' }));
+            updateIamKpis(_iamMembers);
+            renderIamMatrix(_iamRoles);
+            populateIamDatalist(_iamMembers);
+            renderIamRows();
+        }
+
         async function renderAdminsTable() {
             const body = document.getElementById('admins-table-body');
             if (!body) return;
-            body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading admins…</td></tr>';
+            body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>';
             try {
                 const headers = await getAuthHeaders();
                 const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, { headers });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load admins.');
-                const admins = data.admins || [];
-                if (!admins.length) {
-                    body.innerHTML = '<tr><td colspan="4"><div class="empty-state"><i class="fa-solid fa-user-shield"></i><p>No admins configured.</p></div></td></tr>';
-                    return;
-                }
-                body.innerHTML = admins.map(a => {
-                    const isSelf = a.email === data.currentEmail;
-                    const badge = a.protected
-                        ? '<span class="badge badge-gold">Owner (env)</span>'
-                        : '<span class="badge badge-blue">Admin Panel</span>';
-                    const action = a.protected
-                        ? '<span style="font-size:0.75rem;color:var(--text2)">Protected</span>'
-                        : isSelf
-                            ? '<span style="font-size:0.75rem;color:var(--text2)">You</span>'
-                            : `<button class="tbl-btn del" data-action="remove-admin" data-email="${esc(a.email)}" title="Revoke Admin Access"><i class="fa-solid fa-trash"></i></button>`;
-                    return `
-                    <tr>
-                      <td><strong>${esc(a.email)}</strong>${isSelf ? ' <span class="badge badge-green" style="margin-left:6px">You</span>' : ''}</td>
-                      <td><span class="badge badge-gold">Admin</span></td>
-                      <td>${badge}</td>
-                      <td><div class="td-actions">${action}</div></td>
-                    </tr>`;
-                }).join('');
+                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load IAM directory.');
+                applyIamPayload(data);
             } catch (err) {
-                body.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
             }
         }
 
         window.removeAdmin = function (email) {
             if (!email) return;
-            openConfirm('Revoke Admin Access?', `Remove admin privileges from ${email}?`, async () => {
+            openConfirm('Revoke Elevated Role?', `Reset ${email} back to a standard Member account?`, async () => {
                 try {
                     const headers = await getAuthHeaders();
                     const res = await fetch(`${window.API_BASE_URL}/api/admin/roles/${encodeURIComponent(email)}`, {
@@ -947,24 +1098,61 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok || !data.success) {
-                        showToast(data.error || 'Failed to revoke admin access', 'err');
+                        showToast(data.error || 'Failed to revoke role', 'err');
                         return;
                     }
-                    showToast(`Removed admin access for ${email}`);
-                    renderAdminsTable();
+                    showToast(`Revoked elevated role for ${email}`);
+                    applyIamPayload(data);
                 } catch (err) {
                     showToast(err.message || 'Network error', 'err');
                 }
             });
         };
 
+        async function handleIamRoleChange(selectEl) {
+            const email = selectEl.dataset.email;
+            const prevRole = selectEl.dataset.prevRole || 'member';
+            const nextRole = selectEl.value;
+            if (!email || nextRole === prevRole) return;
+            selectEl.disabled = true;
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/roles/${encodeURIComponent(email)}`, {
+                    method: 'PATCH',
+                    headers,
+                    body: JSON.stringify({ role: nextRole })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    selectEl.value = prevRole;
+                    showToast(data.error || 'Could not update role.', 'err');
+                    return;
+                }
+                showToast(`Updated ${email} to ${nextRole.toUpperCase()}`);
+                applyIamPayload(data);
+            } catch (err) {
+                selectEl.value = prevRole;
+                showToast(err.message || 'Network error', 'err');
+            } finally {
+                selectEl.disabled = false;
+            }
+        }
+
+        document.getElementById('admins-table-body')?.addEventListener('change', (event) => {
+            const selectEl = event.target.closest('.iam-role-select');
+            if (selectEl) handleIamRoleChange(selectEl);
+        });
+        document.getElementById('iam-search')?.addEventListener('input', renderIamRows);
+        document.getElementById('iam-role-filter')?.addEventListener('change', renderIamRows);
         document.getElementById('btn-refresh-admins')?.addEventListener('click', renderAdminsTable);
 
         document.getElementById('form-add-admin')?.addEventListener('submit', async (event) => {
             event.preventDefault();
             const input = document.getElementById('new-admin-email');
+            const roleSel = document.getElementById('new-admin-role');
             const btn = document.getElementById('btn-add-admin-submit');
             const email = (input?.value || '').trim().toLowerCase();
+            const role = (roleSel?.value || 'admin').trim().toLowerCase();
             if (!email) return;
             if (btn) btn.disabled = true;
             try {
@@ -972,16 +1160,16 @@
                 const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify({ email })
+                    body: JSON.stringify({ email, role })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success) {
-                    showToast(data.error || 'Could not add admin.', 'err');
+                    showToast(data.error || 'Could not assign role.', 'err');
                     return;
                 }
                 if (input) input.value = '';
-                showToast(`Granted admin access to ${email}`);
-                renderAdminsTable();
+                showToast(`Granted ${role.toUpperCase()} role to ${email}`);
+                applyIamPayload(data);
             } catch (err) {
                 showToast(err.message || 'Network error', 'err');
             } finally {

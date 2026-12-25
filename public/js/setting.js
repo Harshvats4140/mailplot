@@ -372,16 +372,7 @@
             }
         });
 
-        // Keep controls unavailable until the corresponding behavior is implemented.
-        for (const id of ['notify-sound','notify-failure','date-format','timezone']) {
-            const field = document.getElementById('set-'+id);
-            if (!field) continue;
-            field.disabled = true;
-            const control = field.closest('.switch') || field;
-            control.hidden = true;
-            control.style.display = 'none';
-            control.insertAdjacentHTML('afterend','<span class="coming-label">Coming soon</span>');
-        }
+        // All Settings controls are now active and persisted.
 
         // ── NAV SWITCHING ───────────────────────────────────────────
         document.querySelectorAll('.nav-item').forEach(item => {

@@ -16,7 +16,6 @@ function saveSMTPConfigs() {
     // Do NOT write sensitive SMTP credentials to client-side localStorage!
     meta.audienceFilter = STATE.broadcastAudience || 'all';
     meta.audienceGroup = STATE.broadcastGroup || '';
-    meta.includeUnsubscribed = document.getElementById('include-unsubscribed-checkbox')?.checked || false;
 
     localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
 
@@ -373,7 +372,6 @@ function getBroadcastPrefs() {
 }
 
 function getAudience() {
-  const includeUnsubscribed = document.getElementById('include-unsubscribed-checkbox')?.checked || false;
   const prefs = getBroadcastPrefs();
   const validateEmails = prefs.validateEmails !== false;
   const skipDuplicates = prefs.skipDuplicates !== false;
@@ -381,7 +379,7 @@ function getAudience() {
 
   let activeMembers = (STATE.members || []).filter(m => {
     if (m.is_deleted || m.custom?.user_hidden) return false;
-    if (!includeUnsubscribed && m.custom && m.custom.unsubscribed === true) return false;
+    if (m.custom && m.custom.unsubscribed === true) return false;
     if (validateEmails && !isValidEmail(m.email)) return false;
     if (requireConsent && !(m.custom && (m.custom.consent === true || m.custom.opted_in === true))) return false;
     return true;
@@ -408,7 +406,6 @@ function getAudience() {
 
 function updateBroadcastAudience() {
   const activeMembers = (STATE.members || []).filter(m => !m.is_deleted);
-  const includeUnsubscribed = document.getElementById('include-unsubscribed-checkbox')?.checked || false;
   
   let unsubscribedCount = 0;
   if (STATE.broadcastAudience === 'all') {
@@ -438,7 +435,7 @@ function updateBroadcastAudience() {
   const discEl = document.getElementById('unsubscribed-disclaimer');
   const discCountEl = document.getElementById('unsubscribed-excluded-count');
   if (discEl && discCountEl) {
-    if (unsubscribedCount > 0 && !includeUnsubscribed) {
+    if (unsubscribedCount > 0) {
       discCountEl.textContent = unsubscribedCount;
       discEl.style.display = 'flex';
     } else {
@@ -494,8 +491,19 @@ function handleSMTPFailure(result, member) {
   addLog(`✗ Failed   → ${member.email} | ${errorMsg}`, 'err');
 
   const failedEl = document.getElementById('bc-failed');
+  let failedCount = 0;
   if (failedEl) {
-    failedEl.textContent = parseInt(failedEl.textContent || '0') + 1;
+    failedCount = parseInt(failedEl.textContent || '0') + 1;
+    failedEl.textContent = failedCount;
+  }
+  const prefs = getBroadcastPrefs();
+  if (prefs.notifyFailure !== false) {
+    const sentCount = parseInt(document.getElementById('bc-delivered')?.textContent || '0');
+    const totalAttempted = sentCount + failedCount;
+    if (totalAttempted >= 5 && (failedCount / totalAttempted) > 0.1 && !window._highFailureWarned) {
+      window._highFailureWarned = true;
+      showToast(`High failure rate: ${Math.round((failedCount / totalAttempted) * 100)}% of sends failed.`, 'warn');
+    }
   }
 
   // Determine if it is a permanent failure or transient
@@ -773,7 +781,9 @@ function startBroadcast() {
     const batchSize = parseInt(document.getElementById('smtp-batch-size')?.value || '50');
     addLog(`Starting broadcast to ${audience.length} members (batches of ${batchSize})...`, 'sys');
     addLog(
-      window._outlookOAuthConnected && !window._gmailOAuthConnected
+      window._zohoOAuthConnected && !window._gmailOAuthConnected && !window._outlookOAuthConnected
+        ? 'Method: Connected Zoho account'
+        : window._outlookOAuthConnected && !window._gmailOAuthConnected
         ? 'Method: Connected Outlook account'
         : window._gmailOAuthConnected
           ? 'Method: Connected Gmail account'
@@ -883,6 +893,22 @@ function finishBroadcast(total) {
   const animEl = document.getElementById('send-anim');
   if (animEl) animEl.style.display = 'none';
   addLog(`✅ Broadcast complete! ${total} emails processed.`, 'ok');
+  window._highFailureWarned = false;
+  const prefsDone = getBroadcastPrefs();
+  if (prefsDone.notifySound === true) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.36);
+    } catch { /* audio blocked by browser */ }
+  }
 
   // Show post-broadcast modal
   const delivered = sentMemberIds.length;
@@ -924,8 +950,8 @@ function resetBroadcast() {
 }
 
 async function confirmBroadcastStart() {
-  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected) {
-    showToast('Connect Gmail or Outlook in Settings before sending.', 'warn');
+  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected) {
+    showToast('Connect Gmail, Outlook, Zoho or SMTP before sending.', 'warn');
     return;
   }
   let remainingQuota;
@@ -986,15 +1012,12 @@ async function confirmBroadcastStart() {
 function initBroadcast() {
   loadSMTPConfigs();
 
-  // Load include unsubscribed state
-  try {
-    const composerMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
-    const includeUnsubscribedEl = document.getElementById('include-unsubscribed-checkbox');
-    if (includeUnsubscribedEl) {
-      includeUnsubscribedEl.checked = !!composerMeta.includeUnsubscribed;
-    }
-  } catch (e) {}
-
+  if (new URLSearchParams(location.search).has('segment')) {
+    STATE.broadcastAudience = 'selected';
+    STATE.broadcastGroup = '';
+    STATE.broadcastIndex = 0;
+    saveSMTPConfigs();
+  }
   updateBroadcastAudience();
   renderGroups();
 
@@ -1134,12 +1157,6 @@ function initBroadcast() {
     saveSMTPConfigs();
   });
 
-  // Include unsubscribed checkbox change
-  document.getElementById('include-unsubscribed-checkbox')?.addEventListener('change', () => {
-    updateBroadcastAudience();
-    saveSMTPConfigs();
-  });
-
   // Modal actions for Send Limit
   const limitModal = document.getElementById('modal-send-limit');
   document.getElementById('modal-send-limit-close')?.addEventListener('click', () => {
@@ -1160,7 +1177,7 @@ function initBroadcast() {
   });
 
   // Button actions
-  document.getElementById('btn-start-broadcast')?.addEventListener('click', confirmBroadcastStart);
+  document.getElementById('btn-start-broadcast')?.addEventListener('click', () => reviewCampaign('send'));
   document.getElementById('btn-pause-broadcast')?.addEventListener('click', pauseBroadcast);
   document.getElementById('btn-stop-broadcast')?.addEventListener('click', stopBroadcast);
   document.getElementById('btn-reset-broadcast')?.addEventListener('click', resetBroadcast);
@@ -1241,7 +1258,8 @@ async function loadScheduledBroadcasts() {
       btn.addEventListener('click', async () => {
         if (!confirm('Cancel this scheduled broadcast?')) return;
         const h = await getAuthHeaders();
-        await fetch(`${window.API_BASE_URL}/api/schedules/${encodeURIComponent(btn.dataset.cancelSchedule)}`, { method: 'DELETE', headers: h });
+        const res = await fetch(`${window.API_BASE_URL}/api/schedules/${encodeURIComponent(btn.dataset.cancelSchedule)}`, { method: 'DELETE', headers: h }).catch(()=>null);
+        if(!res?.ok) return showToast('Could not cancel this schedule. Refresh the list.','err');
         showToast('Scheduled broadcast cancelled.');
         loadScheduledBroadcasts();
       });
@@ -1293,38 +1311,7 @@ document.addEventListener('DOMContentLoaded', () => {
     finally { if (btn) btn.disabled = false; }
   });
 
-  document.getElementById('btn-schedule-open')?.addEventListener('click', async () => {
-    const aud = getAudience();
-    if (!aud.length) { showToast('Select at least one recipient first.', 'warn'); return; }
-    if (!window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected) {
-      showToast('Scheduled sending requires a 1-click connected Gmail, Outlook, or Zoho account.', 'warn');
-      return;
-    }
-    const defaultWhen = new Date(Date.now() + 60 * 60 * 1000);
-    const pad = n => String(n).padStart(2, '0');
-    const suggested = `${defaultWhen.getFullYear()}-${pad(defaultWhen.getMonth()+1)}-${pad(defaultWhen.getDate())} ${pad(defaultWhen.getHours())}:${pad(defaultWhen.getMinutes())}`;
-    const entered = prompt(`Schedule ${aud.length} email(s) — enter local date & time (YYYY-MM-DD HH:MM):`, suggested);
-    if (!entered || !entered.trim()) return;
-    const sendAtDate = new Date(entered.trim().replace(' ', 'T'));
-    if (isNaN(sendAtDate.getTime()) || sendAtDate.getTime() < Date.now() - 60000) {
-      showToast('Enter a valid future date & time (YYYY-MM-DD HH:MM).', 'warn');
-      return;
-    }
-    const subject = STATE.activeCampaign?.subject || 'MailPilot Broadcast';
-    const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(null) : (STATE.activeCampaign?.custom_html || '');
-    try {
-      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-      const res = await fetch(`${window.API_BASE_URL}/api/schedules`, {
-        method: 'POST', headers,
-        body: JSON.stringify({ subject, html, sendAt: sendAtDate.toISOString(), recipients: aud })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) { showToast(data.error || 'Could not schedule broadcast.', 'err'); return; }
-      showToast(`Scheduled for ${sendAtDate.toLocaleString()}!`);
-      loadScheduledBroadcasts();
-    } catch { showToast('Network error scheduling broadcast.', 'err'); }
-  });
-
+  document.getElementById('btn-schedule-open')?.addEventListener('click', () => reviewCampaign('schedule'));
   document.getElementById('btn-refresh-schedules')?.addEventListener('click', loadScheduledBroadcasts);
   setTimeout(loadScheduledBroadcasts, 1000);
 });

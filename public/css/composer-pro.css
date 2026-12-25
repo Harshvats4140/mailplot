@@ -1,0 +1,202 @@
+/* ══════════════════════════════════════════════════════════
+   MAILPILOT — Composer Pro Customization Polish
+   Cleaner cards, 1-click theme presets, merge tag chips & counters
+   ══════════════════════════════════════════════════════════ */
+
+.view-composer .composer-sidebar {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+}
+
+.view-composer .sidebar-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px;
+  margin: 10px 10px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.view-composer .sidebar-tabs .stab {
+  border-radius: 8px;
+  border: 0;
+  padding: 7px 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.view-composer .sidebar-tabs .stab.active {
+  background: var(--bg2);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.view-composer .stab-panel {
+  padding: 8px 12px 24px;
+}
+
+.view-composer .sec-head {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text2);
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.view-composer .tpl-grid {
+  gap: 8px;
+}
+
+.view-composer .tpl-card {
+  border-radius: 12px;
+  padding: 12px 8px;
+  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease;
+}
+
+.view-composer .tpl-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
+.view-composer .tpl-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(79, 142, 247, 0.22);
+}
+
+/* 1-Click Theme Presets */
+.cp-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.cp-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 12px var(--font, inherit);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+
+.cp-theme-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.cp-theme-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(79, 142, 247, 0.2);
+}
+
+.cp-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.cp-swatch::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sw-accent, #4f8ef7);
+}
+
+/* Merge tag insert chips */
+.cp-merge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 5px 0 6px;
+}
+
+.cp-chip {
+  border: 1px solid var(--border);
+  background: var(--tint, var(--bg));
+  color: var(--text);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.cp-chip:hover {
+  border-color: var(--accent);
+  background: var(--bg2);
+}
+
+/* Subject & body counters */
+.cp-meta-count {
+  font-size: 11px;
+  color: var(--text2);
+  margin-top: 3px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cp-meta-count .good { color: #1f8a4c; font-weight: 650; }
+.cp-meta-count .warn { color: #c48400; font-weight: 650; }
+
+/* AI quick banner inside Content tab */
+.cp-ai-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(79, 142, 247, 0.12), var(--bg));
+  border: 1px solid rgba(79, 142, 247, 0.28);
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.cp-ai-nudge button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font: 650 11.5px var(--font, inherit);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.view-composer .composer-sidebar input[type="text"],
+.view-composer .composer-sidebar textarea,
+.view-composer .composer-sidebar select {
+  border-radius: 10px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.view-composer .composer-sidebar input[type="text"]:focus,
+.view-composer .composer-sidebar textarea:focus,
+.view-composer .composer-sidebar select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.16);
+}

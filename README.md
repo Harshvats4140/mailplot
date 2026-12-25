@@ -1,87 +1,107 @@
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero-still.svg">
+  <img src="docs/hero.svg" width="100%" alt="MailPilot Studio. Give your emails wings.">
+</picture>
+
 <div align="center">
 
-<img src="docs/hero.svg" alt="MailPilot Studio — Premium HTML email campaign platform" width="100%" />
+**[Open MailPilot](https://www.mailpilot.cv) · [Quick start](#quick-start) · [Campaign tools](#campaign-tools) · [Deployment](#deployment) · [API reference](#api-reference)**
 
-<br />
-
-<p>
-  <a href="https://www.mailpilot.cv"><img src="https://img.shields.io/badge/Live%20App-www.mailpilot.cv-ffd641?style=for-the-badge&labelColor=181b19" alt="Live App" /></a>
-  <a href="https://mailpilot-studio.onrender.com/api/health"><img src="https://img.shields.io/badge/API-Render%20Live-55d7a2?style=for-the-badge&labelColor=181b19" alt="API Health" /></a>
-  <img src="https://img.shields.io/badge/Gmail%20API-1--Click%20OAuth-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail API 1-Click OAuth" />
-  <img src="https://img.shields.io/badge/Node.js-%3E%3D%2022.5-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 22.5+" />
-  <img src="https://img.shields.io/badge/Auth-Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase Auth" />
-  <img src="https://img.shields.io/badge/Security-AES--256--GCM-ffd641?style=for-the-badge&labelColor=181b19" alt="AES-256-GCM" />
-  <img src="https://img.shields.io/badge/Tests-15%2F15%20Passing-55d7a2?style=for-the-badge&labelColor=181b19" alt="Tests Passing" />
-</p>
-
-<h3>
-  <a href="https://www.mailpilot.cv">Live App</a> •
-  <a href="#-quick-start">Quick Start</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-1-click-gmail-setup-free">Gmail OAuth</a> •
-  <a href="#-deploy">Deploy</a> •
-  <a href="#-api-reference">API</a>
-</h3>
-
-<p>
-  <strong>A modern, self-hosted HTML email campaign platform — 1-click Gmail sending over HTTPS, built-in HTML Email Agent, smart setup wizard, AES-256-GCM encryption, and one-click RFC 8058 unsubscribe.</strong>
-</p>
+![Node.js](https://img.shields.io/badge/Node.js-22.5%2B-2453dd?style=flat-square)
+![Express](https://img.shields.io/badge/Express-4-152a51?style=flat-square)
+![Supabase](https://img.shields.io/badge/Auth-Supabase-148155?style=flat-square)
+![SQLite](https://img.shields.io/badge/Storage-SQLite-1568ad?style=flat-square)
+![PWA](https://img.shields.io/badge/Web-installable-7849cd?style=flat-square)
 
 </div>
 
----
+# MailPilot Studio
 
-## ⚡ How It Works
+Build a newsletter, welcome new subscribers and compare campaigns in a self-hosted email workspace. Design visually or use your own HTML. Send through an account you already manage.
 
-<div align="center">
-  <img src="docs/workflow.svg" alt="MailPilot Studio animated 5-step email pipeline" width="100%" />
-</div>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/workflow-still.svg">
+  <img src="docs/workflow.svg" width="100%" alt="Connect a sender, grow your list, design an email, schedule delivery and compare results.">
+</picture>
 
----
+## Quick start
 
-## ✨ Features
+Use Node.js 22.5 or later, npm and a Supabase project. From a local checkout, install the dependencies and create a **new** environment file if you do not already have one.
 
-| Module | What You Get |
-| --- | --- |
-| 📧 **1-Click Connect Gmail** | Sign in with **Google OAuth 2.0** and send directly via **Gmail API (`users.messages.send`)** over **HTTPS port `443`** — **$0 free**, no App Password needed, works even on Render Free where SMTP ports `587`/`465` are blocked. |
-| 🔌 **Optional HTTPS API & SMTP** | Collapsed under **Advanced: Manual SMTP / API Key** in Settings — auto-detects **Brevo** (`xkeysib-…`), **Resend** (`re_…`), **SendGrid** (`SG.…`), and **Mailercloud** (`uFUEB-…`) over port `443`, plus standard pooled Nodemailer SMTP for Zoho, Outlook, AWS SES, and custom hosts. |
-| 🧭 **4-Step Guided Setup Wizard** | Progressive onboarding card on Dashboard + slim step bars across Settings, Members, Composer, and Broadcast. Completing one step **automatically opens the next** (*Connect email → Add members → Create email → Send broadcast*). |
-| 🎨 **Composer & Sample HTML** | Live Desktop/Mobile preview, inline-CSS HTML editor, merge tags (`{{Name}}`, `{{Email}}`, `{{College}}`, `{{Phone}}`, `{{Group}}`, `{{unsubscribe_url}}`), and downloadable [`sample-email.html`](public/sample-email.html). |
-| 🤖 **Free Built-in HTML Agent** | Generates and refines responsive, table-based HTML emails (dark, black, and light themes; events, newsletters, welcomes, greetings) **with zero API key or billing** — optionally upgrades to **Gemini** or **OpenAI** via Admin Panel or `.env`. |
-| ✍️ **Organization Signature Builder** | 3 email-safe layouts (*Accent Bar*, *Classic Horizontal*, *Stacked Minimal*), custom accent color, auto-resized logo upload (up to **10 MB**), social links, live preview, and automatic embedding in Composer & Broadcast. |
-| 👥 **Members, Import & Bulk Delete** | Isolated per-owner lists + legacy Supabase directory, owner display names from Auth, subscription filters, sorting, RFC-4180 CSV & **Excel (`.xlsx`/`.xls`)** import with **Sample CSV/Excel** downloads, and fast chunked **Delete Selected** / **Delete All Filtered** / **Trash & Restore**. |
-| 🏷️ **Smart Campaigns & Attribution** | Campaigns auto-name from the email's subject/title (no more generic `"Default Campaign"`), persist in Supabase or SQLite, and show the creator's **Google name & email** in Admin Campaign History. |
-| 📊 **Tracking & Compliance** | 1×1 open tracking pixels (`/track/open`), HMAC-signed unsubscribe links, RFC 8058 **`List-Unsubscribe: One-Click`** headers, and proxy-aware public URLs (`TRACKING_BASE_URL` / Render / Railway). |
-| 🛡️ **Hardened Security** | Live Supabase JWT verification, **Admins & Roles** management, verified-email admin checks, **AES-256-GCM** encrypted secrets & OAuth tokens, signed HMAC OAuth state, strict CORS, Helmet CSP, SSRF-protected SMTP allowlist, and **clean user-facing errors** (technical diagnostics shown only to admins & logs). |
-| 💎 **Plans & Monthly Quotas** | Monthly UTC sending quotas (failed/interrupted sends **never** waste quota), plan upgrade requests, admin approvals, activity logs, and `/api/health` monitoring. |
-
----
-
-## 🚀 Quick Start
-
-```bash
-# 1. Clone & install
+```sh
 git clone https://github.com/Harshvats4140/mailplot.git
 cd mailplot
-npm install
-
-# 2. Configure environment
+npm ci
 cp .env.example .env
-# Fill in SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS
-# Optional for 1-click Gmail: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+```
 
-# 3. Verify & start
-npm run check && npm test
+1. Apply [the database schema](database/supabase_schema.sql) in your Supabase project. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`. Keep the service role key on the server.
+2. Set stable, independent `ENCRYPTION_KEY` and `PREFERENCE_SECRET` values. Set `ADMIN_EMAILS` to the verified addresses that manage this installation.
+3. Add your local login and dashboard URLs to the Supabase redirect list. Set `NODE_ENV=development` for local development.
+
+```sh
+npm run check
+npm test
 npm start
 ```
 
-Open **`http://localhost:3000`** → sign in → follow the **4-Step Quick Setup** card on your Dashboard (or visit [`/guide.html`](public/guide.html))!
+Open [localhost:3000](http://localhost:3000). Connect a sender in **Settings → Email Connection** and add your own address in **Members**. Try the [sample HTML email](public/sample-email.html) and send yourself a test before selecting a real list.
 
----
+## Campaign tools
 
-## 📧 1-Click Gmail Setup (Free)
+| Where to start | What you can do |
+| --- | --- |
+| **Composer** | Drag headings, text, images, buttons, columns and dividers into place. Move blocks with the arrow controls on touch screens. Preview an individual recipient, mobile layout or simulated dark mode. |
+| **Composer → More actions** | Generate subject ideas and preheader text, restore a draft as HTML, send a test, save a private template or publish a design to the shared library. |
+| **Members → Add member** | Import CSV or Excel, check duplicates, organize contacts into groups, record birthdays and manage subscriptions. |
+| **Signup forms** | Choose a title, logo, color and destination group. Share the hosted page or embed its iframe. Review each request before it enters the directory. |
+| **Segments** | Combine group and organization with recent opens, clicks, inactivity or failures. Applying a segment copies the current matches to Broadcast. |
+| **Broadcast** | Check merge fields, recipient eligibility, URL syntax and available quota. Preview the message and test links before sending. A valid URL can still lead to a missing page. |
+| **Calendar** | Review scheduled sends by local date, reschedule pending jobs or cancel them. Schedule with a connected Gmail, Outlook or Zoho account. |
+| **Automations** | Send welcome messages, birthday reminders and follow-up sequences from published designs. Pause or resume a sequence from Campaign tools. |
+| **Reports** | Compare campaigns and A/B variants, inspect the link heatmap and export CSV. Privacy features and automated scans can change open and click counts. |
+| **Team designs** | Invite verified accounts as viewers or editors. Invitations arrive in the app. Shared access covers published designs only. |
+| **Sidebar** | Press **Ctrl / ⌘ + K** to jump to a page. Open the bell for campaign activity or ask Pilot for help with the current page. |
+| **Settings** | Customize your organization signature, logo, brand colors, social links and sending defaults. |
+| **Support** | Search in-app help, send a support request and read replies. Administrators can review and resolve requests. |
 
-Send directly from any Gmail or Google Workspace account over **HTTPS port `443`** — **$0 billing required**:
+### Try a welcome sequence
+
+1. Create a welcome email in **Composer**. Personalize it with `{{Name}}`, `{{Email}}`, `{{College}}`, `{{Phone}}` or `{{Group}}`. Keep `{{unsubscribe_url}}` in custom HTML.
+2. Choose **More actions → Publish design**. Publish a second design for your follow-up.
+3. In **Campaign tools → Automations**, select **A member joins**. Choose a group and add steps for day 0 and day 3. Each delay is measured from the original event.
+4. Create a signup form for that group. When you approve a new contact, the next worker run can deliver the first step.
+
+> Sequences copy the designs at activation. Welcome triggers use newly added server-directory contacts. Birthday triggers use the member’s birthday and the UTC date. Paused welcome steps catch up on resume. Signup requests require manual approval and do not verify ownership of an email address.
+
+### Compare two versions
+
+In **Broadcast → Schedule**, enable **A/B test**. Change the second subject or select another published design. MailPilot randomly splits the eligible recipients as evenly as possible. Each address receives one version. Compare the two in **Campaign tools → Reports** and choose your preferred version for future campaigns.
+
+### Working on mobile
+
+Open the HTTPS site in a browser that supports web app installation and use its install or home-screen action. The service worker caches public artwork and the landing page. Campaigns, account access and sending require a connection. The browser keeps up to 12 recent HTML versions per user and campaign, subject to local storage space. Clearing site data removes those versions.
+
+## Project map
+
+- `public/` holds the responsive app pages, local artwork, email editor and PWA files.
+- `server/routes/` contains APIs for contacts, campaigns, delivery, support, signup forms, schedules, automation and reports.
+- `server/lib/automation.js` matches welcome and birthday events against each account’s current contacts.
+- `server/store.js` stores accounts, contacts, schedules and activity in SQLite. A configured Supabase `app_kv` table mirrors selected workspace records.
+- `database/supabase_schema.sql` contains the PostgreSQL schema. `tests/` covers server behavior and the Studio workflows.
+
+## Sender setup
+
+| Connection | Environment | Callback path |
+| --- | --- | --- |
+| Gmail | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/gmail/callback` |
+| Outlook | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, optional `MICROSOFT_TENANT_ID` | `/api/outlook/callback` |
+| Zoho | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REGION` | `/api/zoho/callback` |
+
+Register each callback against the exact public origin used by your installation. For immediate sends you can also configure SMTP or the supported Brevo, Resend, SendGrid and Mailercloud API transports. Provider limits and workspace quotas still apply.
+
+<details>
+<summary>Configure Gmail OAuth</summary>
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
 2. **APIs & Services → Library** → enable **`Gmail API`**.
@@ -96,30 +116,25 @@ Send directly from any Gmail or Google Workspace account over **HTTPS port `443`
 6. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Render Environment Variables (or local `.env`).
 7. Users simply open **Settings → Email Connection** and click **Connect Gmail**.
 
-> **Quota note:** Google's Gmail API is free; each connected account respects Google's own daily sending limit (**~500/day** personal Gmail, **~2,000/day** Google Workspace).
+</details>
 
----
+## Deployment
 
-## ☁️ Deploy
+Run one always-on Express process with a persistent SQLite volume for scheduled jobs, event history, contacts and signup requests. The scheduler checks every 30 seconds. A sleeping server cannot deliver on time. A job interrupted during delivery should be reviewed before you retry it.
 
-MailPilot Studio runs **live and 100% free** using a split Vercel + Render + Supabase architecture:
+**Installation branding.** Set the public name, logo and accent in [branding.js](public/js/branding.js) to customize navigation, the favicon and page titles. Update [the manifest](public/assets/manifest.webmanifest) and app icons for an installed copy. Branding leaves the operator and legal notices in place.
 
-| Layer | Service | Live URL |
-| --- | --- | --- |
-| **Frontend (CDN + Proxy)** | Vercel | [https://www.mailpilot.cv](https://www.mailpilot.cv) ([alias](https://mailplot-navy.vercel.app)) |
-| **Backend API** | Render Free | [https://mailpilot-studio.onrender.com](https://mailpilot-studio.onrender.com) ([health](https://mailpilot-studio.onrender.com/api/health)) |
-| **Auth & Database** | Supabase Free | PostgreSQL + Google OAuth |
-| **Email Transport** | Gmail API (HTTPS `443`) | $0 — no blocked SMTP ports |
+**Branded domains.** Point your chosen domain at the frontend host and configure HTTPS there. Set `TRACKING_BASE_URL` to the public base URL, set `ALLOWED_ORIGINS` to your frontend origin and update OAuth callbacks and Supabase redirects. The app does not provision DNS or certificates.
 
-### Option A — Vercel Frontend + Render Free Backend (Current Production)
-1. Deploy the backend on [render.com](https://render.com) via **New + → Blueprint** pointing to `Harshvats4140/mailplot`. [`render.yaml`](render.yaml) configures `plan: free`, `/api/health`, `CAMPAIGN_STORAGE=supabase`, and auto-generated `ENCRYPTION_KEY` & `PREFERENCE_SECRET`.
-2. Add secrets in Render Environment: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
-3. Import the same repo on Vercel with preset **Other** (root `./`). [`vercel.json`](vercel.json) serves `public/` with hardened security headers and proxies `/api/*`, `/send`, `/stats`, `/clear-stats`, and `/track/open` to Render.
-4. Configure **Supabase → Authentication → URL Configuration** with `Site URL = https://www.mailpilot.cv` and Redirect URLs for `/login.html` and `/dashboard.html`.
+### Split frontend and backend
 
-> **Free-tier persistence note:** Render Free's `/tmp/mailpilot.sqlite` resets on sleep/redeploy (clearing SQLite settings, OAuth tokens, and dynamic admins), while Supabase-backed `campaigns` and legacy `users` remain permanent. Upgrade to Render Starter (with persistent disk) or self-host via Docker for permanent SQLite storage and open SMTP ports `587`/`465`.
+1. Use [render.yaml](render.yaml) as a backend blueprint. Supply environment variables on the host, keep secrets stable across redeploys and attach durable storage at `MAILPILOT_DB`.
+2. [vercel.json](vercel.json) publishes `public/` and proxies API, tracking and sending requests. Replace the example backend domain in the rewrites and headers when hosting your own instance.
+3. Check `/api/health` and sign in. For embedded forms, allow framing on the public `/api/join/:id` path only.
+4. With `CAMPAIGN_STORAGE=supabase`, campaigns use the Supabase campaigns table. The optional `app_kv` mirror covers selected workspace records. Keep the SQLite volume for contacts, pending signups and analytics.
 
-### Option B — Docker / VPS (Persistent Storage + Open SMTP Ports)
+### Docker with persistent storage
+
 ```bash
 docker build -t mailpilot-studio .
 docker run -d --name mailpilot --restart unless-stopped \
@@ -129,43 +144,9 @@ docker run -d --name mailpilot --restart unless-stopped \
   mailpilot-studio
 ```
 
----
+## Configuration
 
-<details>
-<summary><b>🗂️ Project Structure</b> (click to expand)</summary>
-
-```text
-.
-├── database/
-│   └── supabase_schema.sql      # Idempotent PostgreSQL schema & hardened RLS policies
-├── docs/
-│   ├── hero.svg                 # Animated README hero banner
-│   ├── workflow.svg             # Animated 5-step pipeline diagram
-│   └── footer.svg               # Animated footer wave
-├── public/
-│   ├── assets/                  # Self-hosted icons, fonts, Chart.js, SheetJS, Supabase SDK & licenses
-│   ├── css/                     # Modular styles (foundation, workspace, auth, dashboard, plans, guide, ai-agent, setup-wizard)
-│   ├── js/                      # Page controllers (common, setup-wizard, signature, ai-agent, guide, broadcast, members, index, admin, setting, template, profile, plans, stats, auth)
-│   ├── sample-email.html        # Ready-to-customize responsive HTML email template
-│   ├── guide.html               # 4-step interactive onboarding & reference guide
-│   └── *.html                   # App views (login, register, dashboard, composer, members, broadcast, template, stats, plans, profile, setting, admin, unsubscribe)
-├── scripts/
-│   └── check.js                 # Syntax check across all 34 JS files (`npm run check`)
-├── server/
-│   ├── lib/                     # config.js, crypto.js (AES-256-GCM), gmailApi.js (OAuth/MIME), smtp.js (SMTP + HTTPS APIs), localHtmlAgent.js
-│   ├── middleware/              # auth.js (Supabase JWT, admin store, Auth owner directory cache)
-│   ├── routes/                  # admins, ai, campaigns, gmail, logs, members, preferences, send, settings
-│   ├── server.js                # Express entry point, CSP, CORS, trust proxy, graceful shutdown
-│   └── store.js                 # SQLite store (plans, quotas, contacts, campaigns, settings, mail events)
-├── tests/
-│   └── server.test.js           # Built-in node:test suite (`npm test` — 15/15 passing)
-├── Dockerfile & .dockerignore
-├── render.yaml
-├── vercel.json
-└── .env.example
-```
-
-</details>
+Pilot can suggest subject lines and answer product questions using built-in rules. With an external model configured in Admin, the submitted text goes to that provider. Keep personal data out of prompts. The HTML agent also supports a local template generator.
 
 <details>
 <summary><b>⚙️ Environment Variables</b> (click to expand)</summary>
@@ -192,17 +173,29 @@ docker run -d --name mailpilot --restart unless-stopped \
 
 </details>
 
+## API reference
+
 <details>
 <summary><b>📡 API Reference</b> (click to expand)</summary>
 
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
+| `/api/studio` | `GET` / `POST` | Bearer | Designs, invitations, signup review, segments and automation rules |
+| `/api/join/:id` | `GET` / `POST` | Public | View a signup form or submit a request |
+| `/api/support/tickets` | `GET` / `POST` | Bearer | Read your support requests or open a new request |
+| `/api/support/tickets/:id` | `PATCH` | Admin | Update a request, set its status or send a reply |
+| `/api/schedules` | `GET` / `POST` | Bearer | List jobs or schedule a campaign with an optional B variant |
+| `/api/schedules/:id` | `POST` / `DELETE` | Bearer | Reschedule a pending job or remove a schedule record |
+| `/api/ai/pilot` | `POST` | Bearer | Page guidance and subject suggestions |
+| `/track/click` | `GET` | Signed link | Log a tracked link and redirect |
 | `/api/health` | `GET` | Public | Server & SQLite health check |
 | `/api/config` | `GET` | Public | Returns public `supabaseUrl` & `supabaseAnonKey` |
 | `/api/gmail/status` | `GET` | Bearer | Check if Gmail OAuth is configured & connected |
 | `/api/gmail/connect` | `GET` | Bearer | Return signed Google OAuth authorization URL |
 | `/api/gmail/callback` | `GET` | Signed state | Exchange OAuth code & store encrypted tokens |
 | `/api/gmail/disconnect` | `POST` | Bearer | Revoke & remove stored Gmail OAuth tokens |
+| `/api/outlook/connect` / `/api/zoho/connect` | `GET` | Bearer | Start provider OAuth connection |
+| `/api/outlook/callback` / `/api/zoho/callback` | `GET` | Signed state | Save encrypted provider tokens |
 | `/api/members` | `GET` / `POST` | Bearer | List or save contacts (15 MB limit for bulk imports) |
 | `/api/members/bulk-delete` | `POST` | Bearer | Fast chunked soft-delete (or admin permanent delete) |
 | `/api/members/:id` | `DELETE` | Bearer | Soft-delete or hard-delete (admin) a contact |
@@ -232,14 +225,15 @@ docker run -d --name mailpilot --restart unless-stopped \
 
 | Command | Description |
 | --- | --- |
+| `node scripts/readme-art.js` | Regenerate the animated SVGs and their still versions from local brand assets |
 | `npm start` | Start Express + SQLite server |
-| `npm run check` | Syntax check all 34 JS files |
-| `npm test` | Run built-in `node:test` unit suite (`15/15`) |
+| `npm run check` | Syntax check client, server, scripts and tests |
+| `npm test` | Run built-in `node:test` suite with isolated storage and simulated delivery |
 
-- **SMTP timeout on Render Free:** Render Free blocks outbound ports `25`, `465`, and `587`. Use **Connect Gmail** (or Brevo/Resend/SendGrid/Mailercloud API key) which sends over HTTPS port `443`.
+- If outbound SMTP is blocked, use **Connect Gmail** (or Brevo/Resend/SendGrid/Mailercloud API key) which sends over HTTPS port `443`.
 - **Gmail `has not been used` error:** Enable **`Gmail API`** in Google Cloud Console → APIs & Services → Library.
 - **Admin Panel hidden:** Add your verified Supabase email to `ADMIN_EMAILS` (or via **Admin Panel → Admins & Roles**).
-- **Port `3000` busy on Windows:** `Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000).OwningProcess -Force`
+- If port 3000 is busy, set `PORT` to a free port and update your local redirects.
 - **SQLite unavailable:** Ensure Node.js `>= 22.5.0` (`node -v`).
 
 </details>
@@ -247,7 +241,10 @@ docker run -d --name mailpilot --restart unless-stopped \
 ---
 
 <div align="center">
-  <sub>Built with 💛 by <a href="https://ascentcircle.in"><strong>Ascent Circle</strong></a> · If MailPilot Studio helps you, give it a ⭐!</sub>
+  <sub>Built by <a href="https://ascentcircle.in"><strong>Ascent Circle</strong></a> · If MailPilot Studio helps you, give it a ⭐!</sub>
 </div>
 
-<img src="docs/footer.svg" alt="Animated MailPilot footer wave" width="100%" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/footer-still.svg">
+  <img src="docs/footer.svg" width="100%" alt="MailPilot Studio by Ascent Circle">
+</picture>

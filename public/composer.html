@@ -12,6 +12,12 @@
   
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/ai-agent.css">
+  <link rel="stylesheet" href="css/composer-pro.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="theme-color" content="#2453dd">
+  <link rel="stylesheet" href="css/pilot.css">
+  <script defer src="js/branding.js"></script>
 </head>
 
 <body class="view-composer">
@@ -30,6 +36,10 @@
           <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#ellipsis"/></svg>
         </summary>
         <div>
+          <button id="pilot-subject"><i class="fa-solid fa-wand-magic-sparkles"></i>Subject ideas</button>
+          <button id="pilot-history"><i class="fa-solid fa-clock"></i>Version history</button>
+          <button id="pilot-publish"><i class="fa-solid fa-users"></i>Publish design</button>
+          <button id="pilot-dark"><i class="fa-solid fa-moon"></i>Dark preview</button>
           <button id="btn-save-custom-template"><i class="fa-solid fa-bookmark"></i>Save template</button>
           <button id="btn-composer-test-send"><i class="fa-solid fa-flask"></i>Send test email</button>
           <button id="btn-export-csv"><i class="fa-solid fa-download"></i>Export members</button>
@@ -62,6 +72,7 @@
 
         <!-- DESIGN TAB -->
         <div class="stab-panel active" id="stab-design">
+          <button id="open-builder" class="btn btn-outline"><i class="fa-solid fa-cubes"></i> Block builder</button>
           <div class="sec-head">Template</div>
           <div class="tpl-grid">
             <button class="tpl-card active" data-template="event"><i class="fa-solid fa-calendar-days"
@@ -339,9 +350,13 @@ This is a unique opportunity to connect with like-minded individuals and grow to
   <!-- Scripts -->
   <script src="assets/supabase.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
   <script src="js/signature.js"></script>
   <script src="js/index.js"></script>
+  <script src="js/builder.js"></script>
   <script src="js/ai-agent.js"></script>
+  <script src="js/composer-pro.js"></script>
 
 </body>
 
