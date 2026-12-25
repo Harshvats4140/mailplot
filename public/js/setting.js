@@ -770,7 +770,7 @@
                 if (urlParams.get('gmail')) {
                     document.querySelector('[data-target="smtp"]')?.click();
                     if (urlParams.get('gmail') === 'connected') {
-                        const em = urlParams.get('email') || '';
+                        const em = settings.gmailEmail || '';
                         showToast(em ? `Gmail connected: ${em}` : 'Gmail connected successfully!');
                         if (typeof window.completeSetupStep === 'function') {
                             window.completeSetupStep('smtp');
@@ -782,7 +782,7 @@
                 } else if (urlParams.get('outlook')) {
                     document.querySelector('[data-target="smtp"]')?.click();
                     if (urlParams.get('outlook') === 'connected') {
-                        const em = urlParams.get('email') || '';
+                        const em = settings.outlookEmail || '';
                         showToast(em ? `Outlook connected: ${em}` : 'Outlook connected successfully!');
                         if (typeof window.completeSetupStep === 'function') {
                             window.completeSetupStep('smtp');
@@ -794,7 +794,7 @@
                 } else if (urlParams.get('zoho')) {
                     document.querySelector('[data-target="smtp"]')?.click();
                     if (urlParams.get('zoho') === 'connected') {
-                        const em = urlParams.get('email') || '';
+                        const em = settings.zohoEmail || '';
                         showToast(em ? `Zoho Mail connected: ${em}` : 'Zoho Mail connected!');
                         if (typeof window.completeSetupStep === 'function') window.completeSetupStep('smtp');
                     } else if (urlParams.get('zoho') === 'error') {
@@ -1151,23 +1151,29 @@
             if (!statusText || !connectBtn || !disconnectBtn) return;
 
             const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
-            if (card) {
-                card.style.display = (!s.outlookConnected && s.outlookConfigured === false && !isAdmin) ? 'none' : '';
-            }
+            const configured = s.outlookConfigured !== false;
+            if (card) card.style.display = '';
+            connectBtn.disabled = !configured;
+            connectBtn.title = configured ? '' : 'Microsoft OAuth app credentials have not been configured for this workspace.';
 
             if (s.outlookConnected) {
                 statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.outlookEmail || 'Outlook account')}</strong> — ready to send directly from your Microsoft account.`;
                 connectBtn.innerHTML = '<i class="fa-brands fa-microsoft"></i> Reconnect';
                 disconnectBtn.style.display = 'inline-flex';
-                if (note) note.style.display = 'none';
+                if (note) {
+                    note.style.display = configured ? 'none' : 'block';
+                    if (!configured) note.textContent = 'This account is connected, but Microsoft OAuth server credentials are missing. Ask the workspace administrator to restore them before sending.';
+                }
             } else {
                 statusText.textContent = 'Send directly from your Outlook, Hotmail, or Microsoft 365 account — no App Password needed.';
                 connectBtn.innerHTML = '<i class="fa-brands fa-microsoft"></i> Connect Outlook';
                 disconnectBtn.style.display = 'none';
                 if (note) {
-                    if (s.outlookConfigured === false && isAdmin) {
+                    if (!configured) {
                         note.style.display = 'block';
-                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_CLIENT_SECRET</code> in Render environment variables to enable 1-click Outlook OAuth (hidden from regular users until configured).';
+                        note.innerHTML = isAdmin
+                            ? '<strong>Outlook setup needed.</strong> Add <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_CLIENT_SECRET</code> to the server environment. MailPilot sends through Microsoft Graph and does not provision Azure services. If Azure signup asks for a payment card, stop and check whether an existing work or school Microsoft Entra tenant allows app registration, or ask that tenant administrator. Microsoft’s new Azure Free Account signup may require a card.'
+                            : '<strong>Outlook is not enabled for this workspace yet.</strong> Contact your workspace administrator to enable 1-click Outlook sign-in.';
                     } else {
                         note.style.display = 'none';
                     }
