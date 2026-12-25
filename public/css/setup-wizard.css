@@ -4,19 +4,13 @@
 
 /* Dashboard compact wizard card */
 .mp-setup-card {
-  background: linear-gradient(135deg, rgba(255, 214, 65, 0.14), var(--bg2) 60%);
-  border: 1px solid rgba(231, 188, 35, 0.55);
-  border-radius: 16px;
-  padding: 18px 20px;
-  margin-bottom: 18px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 18px 22px;
   box-shadow: var(--shadow3);
   display: grid;
   gap: 14px;
-}
-
-[data-theme="dark"] .mp-setup-card {
-  background: linear-gradient(135deg, rgba(255, 214, 65, 0.10), var(--bg2) 65%);
-  border-color: rgba(255, 214, 65, 0.35);
 }
 
 .mp-setup-card-top {
@@ -31,20 +25,19 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text2);
+  font: 720 16px var(--font-d);
+  letter-spacing: -.02em;
 }
 
 .mp-setup-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 4px 9px;
+  white-space: nowrap;
+  font-family: var(--font);
   border-radius: 999px;
-  background: #ffd641;
-  color: #18181b;
+  background: var(--brand);
+  color: white;
   font-size: 11px;
   font-weight: 750;
 }
@@ -58,7 +51,7 @@
 
 .mp-setup-link {
   color: var(--text2);
-  text-decoration: underline;
+  text-decoration: none;
   text-underline-offset: 2px;
   background: transparent;
   border: 0;
@@ -68,6 +61,7 @@
 }
 
 .mp-setup-link:hover {
+  text-decoration: underline;
   color: var(--text);
 }
 
@@ -130,15 +124,14 @@
 }
 
 .mp-setup-pill.current {
-  border-color: #e7bc23;
-  background: var(--bg2);
-  color: var(--text);
-  box-shadow: 0 0 0 2px rgba(255, 214, 65, 0.28);
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
 }
 
 .mp-setup-pill.current .mp-setup-pill-num {
-  background: #ffd641;
-  color: #18181b;
+  background: var(--brand);
+  color: white;
 }
 
 .mp-setup-card-body {
@@ -176,9 +169,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 16px;
-  background: linear-gradient(90deg, rgba(255, 214, 65, 0.16), var(--bg2));
-  border-bottom: 1px solid rgba(231, 188, 35, 0.45);
+  padding: 8px var(--gutter);
+  background: var(--tint);
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
   color: var(--text);
   flex-shrink: 0;
@@ -186,10 +179,6 @@
   z-index: 20;
 }
 
-[data-theme="dark"] .mp-setup-bar {
-  background: linear-gradient(90deg, rgba(255, 214, 65, 0.12), var(--bg2));
-  border-bottom-color: rgba(255, 214, 65, 0.3);
-}
 
 .mp-setup-bar-left {
   display: flex;
@@ -227,7 +216,8 @@
   border: 0;
   color: var(--text2);
   cursor: pointer;
-  padding: 4px 6px;
+  width: 32px;
+  height: 32px;
   border-radius: 6px;
   font-size: 14px;
   line-height: 1;
@@ -246,7 +236,7 @@
   z-index: 9998;
   width: min(370px, calc(100vw - 32px));
   background: var(--bg2);
-  border: 1px solid #e7bc23;
+  border: 1px solid var(--accent);
   border-radius: 14px;
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.22);
   padding: 15px 16px;
@@ -304,7 +294,7 @@
   display: block;
   height: 100%;
   width: 100%;
-  background: #ffd641;
+  background: var(--brand);
   transform-origin: left center;
   transition: transform linear;
 }
@@ -316,11 +306,30 @@
   justify-content: flex-end;
 }
 
+@media (max-width: 1200px) {
+  .mp-setup-bar-text span { display: none; }
+}
 @media (max-width: 720px) {
+  .mp-setup-card { padding: 14px; gap: 12px; }
+  .mp-setup-card-top { gap: 8px; }
+  .mp-setup-card-controls { width: 100%; justify-content: space-between; }
+  .mp-setup-card-body { gap: 10px; }
+  .mp-setup-pill { font-size: 12px; padding: 8px 6px; gap: 5px; }
+  .mp-setup-bar { gap: 4px; padding: 7px 10px; }
+  .mp-setup-bar-left { gap: 6px; }
+  .mp-setup-bar-actions { gap: 3px; }
+  .mp-setup-bar .btn { font-size: 12px; padding: 8px; }
+  .mp-setup-bar-text strong { font-size: 12px; }
+  .mp-setup-badge { padding-inline: 7px; }
+  .mp-setup-bar:has(#mp-connect) .mp-setup-bar-text { display: none; }
   .mp-setup-pills {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .mp-setup-bar-text span {
-    display: none;
-  }
+
+}
+@media (max-width: 400px) {
+  .mp-setup-bar-text { display: none; }
+  .mp-setup-bar:has(#mp-connect) .mp-setup-bar-left { display: none; }
+  .mp-setup-bar:has(#mp-connect) .mp-setup-bar-actions { width: 100%; justify-content: space-between; }
+  .mp-setup-pill-label { white-space: normal; }
 }

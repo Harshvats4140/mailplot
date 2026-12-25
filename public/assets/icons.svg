@@ -233,4 +233,11 @@
   <circle cx="12" cy="12" r="10" />
   <path d="M12 6v6h4" />
   </symbol>
+  <symbol id="credit-card" viewBox="0 0 24 24">
+    <rect x="2" y="5" width="20" height="14" rx="3"/>
+    <path d="M2 10h20M6 15h3"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 24 24">
+    <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/>
+  </symbol>
 </svg>

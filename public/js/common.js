@@ -80,13 +80,13 @@ function initSidebar() {
         ${link('analytics', 'chart-no-axes-combined', 'Analytics')}
         <h2>Campaigns</h2>
         ${link('composer', 'pen-line', 'Composer')}
-        ${link('templates', 'layers', 'Templates')}
+        ${link('templates', 'panels-top-left', 'Templates')}
         ${link('broadcast', 'send', 'Broadcast')}
         <h2>Account</h2>
         ${link('profile', 'circle-user-round', 'Profile')}
-        ${link('plans', 'layers', 'Plans')}
+        ${link('plans', 'credit-card', 'Plans')}
         ${link('settings', 'settings', 'Settings')}
-        ${link('guide', 'circle-check', 'Guide')}
+        ${link('guide', 'book', 'Guide')}
         ${link('admin', 'shield-check', 'Admin panel')}
       </nav>
       <a class="powered-by" href="https://ascentcircle.in" rel="noopener" target="_blank">Powered by <b>Ascent Circle</b></a>
@@ -110,6 +110,7 @@ function initSidebar() {
   const close = document.getElementById('close-navigation');
   const mobile = matchMedia('(max-width: 960px)');
   function setMenu(open = false) {
+    toggle.querySelector('use').setAttribute('href', 'assets/icons.svg#' + (mobile.matches ? 'menu' : 'panel-left'));
     const collapsed = !mobile.matches && localStorage.getItem('mf_sidebar_collapsed') === 'true';
     sidebar.classList.toggle('collapsed', collapsed);
     sidebar.classList.toggle('mobile-open', mobile.matches && open);
@@ -159,7 +160,7 @@ function updateSidebarUser(user) {
   const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
   const email = user?.email || '';
   const avatarUrl = user?.user_metadata?.avatar_url;
-  const initials = name.substring(0,2).toUpperCase();
+  const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase();
 
   const nameEl = document.getElementById('mp-sb-name');
   const emailEl = document.getElementById('mp-sb-email');
@@ -766,11 +767,56 @@ function showToast(msg, type = 'ok') {
 }
 
 // ── SHARED NAVIGATION / HEADER LOGIC ──────────────────────
+function updateThemeIcon() {
+  const toggle = document.getElementById('theme-toggle');
+  const dark = document.documentElement.dataset.theme === 'dark';
+  toggle.innerHTML = uiIcon(dark ? 'sun' : 'moon');
+  toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+}
+
+// Use the same targets as the full navigation for narrow screens.
+function initSectionPicker() {
+  const nav = document.querySelector('.settings-nav, .admin-nav');
+  if (!nav) return;
+  const picker = document.createElement('select');
+  picker.className = 'section-picker';
+  picker.setAttribute('aria-label', 'Choose section');
+  const sections = [...nav.querySelectorAll('.nav-item[data-target]')].filter(item => item.style.display !== 'none');
+  for (const item of sections) {
+    const label = item.cloneNode(true);
+    label.querySelectorAll('i,span').forEach(node => node.remove());
+    picker.add(new Option(label.textContent.trim().replace(/\s+/g, ' '), item.dataset.target));
+  }
+  picker.addEventListener('change', () => sections[picker.selectedIndex].click());
+  nav.before(picker);
+  const sync = () => {
+    const active = nav.querySelector('.nav-item.active');
+    if (active) picker.value = active.dataset.target;
+  };
+  sync();
+  // Also reflect changes from deep links and in-page shortcuts.
+  new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+
 function initializeHeader() {
   if (_isAuthPage) return;
+  initSectionPicker();
+  const actions = document.querySelector('.list-tools');
+  if (actions) {
+    document.addEventListener('click', event => {
+      if (!actions.contains(event.target) || event.target.closest('button')) actions.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && actions.open) {
+        actions.open = false;
+        actions.querySelector('summary').focus();
+      }
+    });
+  }
   const topbar = document.querySelector('.page-topbar');
   topbar.querySelector('.topbar-right').insertAdjacentHTML('beforebegin', `
     <div class="campaign-picker">
+      ${uiIcon('layers')}
       <select id="topbar-campaign-select" aria-label="Active campaign"></select>
       <button class="icon-btn" id="btn-manage-campaigns" title="Manage campaigns" aria-label="Manage campaigns">${uiIcon('folders')}</button>
     </div>
@@ -783,7 +829,7 @@ function initializeHeader() {
   if (manageBtn) {
     manageBtn.addEventListener('click', () => {
       renderCampaignsList();
-      document.getElementById('campaign-manager-modal').style.display = 'flex';
+      document.getElementById('campaign-manager-modal').showModal();
     });
   }
 
@@ -792,16 +838,12 @@ function initializeHeader() {
   
   updateMemberBadge();
   const themeBtn = document.getElementById('theme-toggle');
-  const updateIcon = () => {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    themeBtn.querySelector('i').className = dark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-  };
-  updateIcon();
+  updateThemeIcon();
   themeBtn.addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('mf_theme', theme);
-    updateIcon();
+    updateThemeIcon();
     if (typeof updateThemeUI === 'function') updateThemeUI(theme);
   });
 }
@@ -952,6 +994,8 @@ function updateTopbarCampaignSelect() {
   select.replaceChildren(...STATE.campaigns.map(c =>
     new Option(c.name, c.id, false, STATE.activeCampaign?.id === c.id)
   ));
+  if (!select.options.length) select.add(new Option('No campaigns', ''));
+  select.disabled = !STATE.campaigns.length;
   select.onchange = (e) => {
     selectCampaignAndReload(e.target.value);
   };
@@ -1124,38 +1168,28 @@ function mapMetaToCampaign(meta, campaign) {
 
 function injectCampaignModal() {
   if (document.getElementById('campaign-manager-modal')) return;
-  const modal = document.createElement('div');
+  const modal = document.createElement('dialog');
   modal.id = 'campaign-manager-modal';
-  modal.className = 'modal-overlay';
-  modal.style.cssText = 'display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;';
+  modal.setAttribute('aria-labelledby', 'campaign-heading');
   modal.innerHTML = `
-    <div class="modal-card" style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;width:90%;max-width:550px;box-shadow:var(--shadow);overflow:hidden;animation:fadeIn 0.2s ease;">
-      <div class="modal-header" style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-family:var(--font-d);font-weight:600;margin:0;display:flex;align-items:center;gap:0.5rem;color:var(--text);"><i class="fa-solid fa-folder-open" style="color:var(--accent)"></i> Manage Campaigns</h3>
-        <button class="icon-btn" id="close-campaign-modal" style="background:transparent;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem;"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="campaign-heading">${uiIcon('folders')} Manage campaigns</h3>
+        <button class="icon-btn" id="close-campaign-modal" aria-label="Close campaigns">${uiIcon('x')}</button>
       </div>
-      <div class="modal-body" style="padding:1.5rem;max-height:400px;overflow-y:auto;">
-        <div style="display:flex;gap:0.5rem;margin-bottom:1.25rem;">
-          <input type="text" id="new-campaign-name" placeholder="Campaign name (e.g. Tech Meetup Invite)..." class="form-control" style="flex:1;padding:0.5rem;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <button class="btn btn-gradient" id="btn-create-campaign" style="padding:0.5rem 1rem;display:flex;align-items:center;gap:0.4rem;background:var(--accent);border:none;color:#fff;border-radius:6px;cursor:pointer;"><i class="fa-solid fa-plus"></i> Create</button>
-        </div>
-        <div id="campaigns-list-container" style="display:flex;flex-direction:column;gap:0.75rem;">
-          <!-- Loaded dynamically -->
-        </div>
-      </div>
+      <form class="campaign-form">
+        <input type="text" id="new-campaign-name" placeholder="Campaign name" aria-label="Campaign name">
+        <button class="btn btn-primary" id="btn-create-campaign">${uiIcon('plus')} Create</button>
+      </form>
+      <div id="campaigns-list-container"></div>
     </div>
   `;
   document.body.appendChild(modal);
-  
-  // Event listeners
-  document.getElementById('close-campaign-modal').addEventListener('click', () => {
-    modal.style.display = 'none';
-  });
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.style.display = 'none';
-  });
+  modal.querySelector('#close-campaign-modal').addEventListener('click', () => modal.close());
+  modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
 
-  document.getElementById('btn-create-campaign').addEventListener('click', async () => {
+  modal.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
     const input = document.getElementById('new-campaign-name');
     let name = input.value.trim();
     if (!name) {
@@ -1224,18 +1258,14 @@ function renderCampaignsList() {
     const progressText = c.status !== 'draft' ? `(${c.progress_index}/${c.total_members})` : '';
     
     return `
-      <div class="campaign-item" style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem;background:${isActive ? 'rgba(79,142,247,0.08)' : 'var(--bg3)'};border:1px solid ${isActive ? 'var(--accent)' : 'var(--border)'};border-radius:8px;transition:var(--transition);">
-        <div style="display:flex;flex-direction:column;gap:0.2rem;flex:1;cursor:pointer;" onclick="selectCampaignAndReload('${c.id}')">
-          <div style="font-weight:600;color:${isActive ? 'var(--accent)' : 'var(--text)'};display:flex;align-items:center;gap:0.4rem;">
-            ${esc(c.name)}
-            ${isActive ? '<span style="font-size:0.7rem;background:var(--accent);color:#fff;padding:0.1rem 0.3rem;border-radius:4px;">Active</span>' : ''}
-          </div>
-          <div style="font-size:0.75rem;color:var(--text2);display:flex;align-items:center;gap:0.5rem;">
-            <span style="display:inline-block;padding:0.1rem 0.4rem;border-radius:4px;font-size:0.7rem;color:${badgeColor};background:${badgeBg};text-transform:uppercase;font-weight:700;">${c.status}</span>
-            <span>${progressText}</span>
-            <span>Created ${new Date(c.created_at).toLocaleDateString()}</span>
-          </div>
-        </div>
+      <div class="campaign-item ${isActive ? 'active' : ''}">
+        <button class="campaign-open">
+          <strong>${esc(c.name)} ${isActive ? '<small>Active</small>' : ''}</strong>
+          <span>
+            <span class="badge" style="color:${badgeColor};background:${badgeBg}">${esc(c.status)}</span>
+            ${progressText} · ${new Date(c.created_at).toLocaleDateString()}
+          </span>
+        </button>
         <div style="display:flex;gap:0.25rem;">
           <button class="icon-btn" data-rename-campaign="${esc(c.id)}" title="Rename" style="padding:0.25rem;background:transparent;border:none;color:var(--text2);cursor:pointer;"><i class="fa-solid fa-pen"></i></button>
           <button class="icon-btn" data-delete-campaign="${esc(c.id)}" title="Delete" style="padding:0.25rem;background:transparent;border:none;color:var(--red);cursor:pointer;" ${isActive ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}><i class="fa-solid fa-trash"></i></button>
@@ -1243,6 +1273,10 @@ function renderCampaignsList() {
       </div>
     `;
   }).join('');
+  container.querySelectorAll('.campaign-open').forEach((button, index) => {
+    const campaign = STATE.campaigns[index];
+    button.addEventListener('click', () => selectCampaignAndReload(campaign.id));
+  });
   container.querySelectorAll('[data-rename-campaign]').forEach(btn => {
     btn.addEventListener('click', () => {
       const c = STATE.campaigns.find(x => x.id === btn.dataset.renameCampaign);
@@ -1305,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('compact-table',!!prefs.compactTables);
   document.body.classList.toggle('compact-ui',localStorage.getItem('mp_compact')==='true');
   if (prefs.liveDot === false) document.querySelector('.pulse-dot')?.remove();
-  document.querySelectorAll('.nav-item[data-target],.choice-card,.theme-card,.tpl-card-item,.aud-opt:not(button),.c-dot,.accent-dot').forEach(el => {
+  document.querySelectorAll('.nav-item[data-target],.choice-card,.theme-card,.aud-opt:not(button),.c-dot,.accent-dot').forEach(el => {
     el.tabIndex = 0;
     el.setAttribute('role','button');
     el.addEventListener('keydown',event=>{
@@ -1316,7 +1350,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Escape') return;
     document.querySelector('.modal-overlay.open .modal-close')?.click();
-    document.getElementById('close-campaign-modal')?.click();
   });
 });
 

@@ -119,10 +119,7 @@ document.querySelectorAll('.theme-card').forEach(c => {
     localStorage.setItem('mf_theme', t);
     updateThemeUI(t);
     // Update toggle icon in topbar
-    const themeBtn = document.getElementById('theme-toggle');
-    if (themeBtn) {
-      themeBtn.querySelector('i').className = `fa-solid fa-${t === 'dark' ? 'sun' : 'moon'}`;
-    }
+    updateThemeIcon();
     showToast('Theme updated to ' + (t === 'dark' ? 'Dark Mode' : 'Light Mode'));
   });
 });

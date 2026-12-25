@@ -1,0 +1,28 @@
+@import url("../assets/type.css");
+
+:root {
+  --font: 'DM Sans', system-ui, sans-serif;
+  --font-d: 'Plus Jakarta Sans', var(--font);
+  --ink: #131c35;
+  --brand: #2959ed;
+  --brand-hover: #1c46d2;
+  --brand-ring: #376bfa24;
+  --brand-shadow: 0 2px 4px #1538bc24, inset 0 1px #ffffff24;
+}
+:is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  color: var(--text, var(--ink));
+  font: 800 22px/1 var(--font-d);
+  letter-spacing: -.05em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+:is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) :is(small, .studio) {
+  font: 650 1em/1 var(--font-d);
+  letter-spacing: -.05em;
+  color: var(--accent, var(--brand));
+  margin-left: -.19em;
+}
+:is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) img { width: 1.7em; height: 1.7em; }

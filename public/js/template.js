@@ -394,7 +394,7 @@
         </div>
       </div>
       <div class="card-footer">
-        <span class="card-uses">Preview template ↗</span>
+        <button class="card-uses">Preview template ↗</button>
         ${isCustom ? `<button class="tbl-btn del" title="Delete" onclick="deleteCustomTemplate('${tpl.id}');event.stopPropagation()"><i class="fa-solid fa-trash"></i></button>` : ''}
       </div>
     </div>`;
@@ -402,19 +402,17 @@
 
             // Add "Create New" card at end
             html += `
-  <div class="create-tpl-card" id="create-tpl-card" onclick="openImportModal()">
+  <button class="create-tpl-card" id="create-tpl-card" onclick="openImportModal()">
     <i class="fa-solid fa-plus"></i>
     <span>Import Custom Template</span>
     <small>Upload .html or paste inline HTML</small>
-  </div>`;
+  </button>`;
 
             grid.innerHTML = html;
             grid.className = `templates-grid${isList ? ' list-view' : ''}`;
 
-            // Render mini previews (lazy, just for first 6)
-            list.slice(0, 8).forEach(tpl => {
-                setTimeout(() => renderCardPreview(tpl), 50);
-            });
+            // Let the browser defer previews below the fold, including imported designs.
+            list.forEach(renderCardPreview);
         }
 
         function renderCardPreview(tpl) {
@@ -426,7 +424,8 @@
 
             const iframe = document.createElement('iframe');
             iframe.style.cssText = 'width:200%;height:200%;border:none;transform:scale(0.5);transform-origin:top left;pointer-events:none';
-            iframe.src = 'about:blank';
+            iframe.loading = 'lazy';
+            iframe.tabIndex = -1;
             wrap.innerHTML = '';
             wrap.appendChild(iframe);
             iframe.title = tpl.name;

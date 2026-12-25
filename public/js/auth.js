@@ -17,3 +17,22 @@ for (const input of document.querySelectorAll('.field-wrap input[type="password"
   update();
   input.after(button);
 }
+
+// The feature tour is manual so the copy stays still while users sign in.
+const tour = document.querySelector('.stationery');
+if (tour) {
+  const heading = tour.querySelector('h2');
+  const description = tour.querySelector('p');
+  const slides = [
+    [heading.textContent, description.textContent],
+    ['Start with a template.', 'Choose a design, personalize it for each reader, and preview it on desktop and mobile.'],
+    ['See what gets opened.', 'Review successful sends, failed deliveries, and opens for your recent campaigns.']
+  ];
+  const controls = tour.querySelectorAll('button');
+  controls.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      controls.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      [heading.textContent, description.textContent] = slides[index];
+    });
+  });
+}

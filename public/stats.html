@@ -34,7 +34,7 @@
       <div class="stats-header-bar">
         <div>
           <h1>Campaign analytics</h1>
-          <p>Track successful sends and failed delivery attempts.</p>
+          <p>Review delivery, opens, and link clicks.</p>
         </div>
         <div style="display:flex;gap:0.5rem">
           <button class="btn btn-outline" id="btn-refresh-stats"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
@@ -143,7 +143,7 @@
           <div style="display:flex;gap:0.6rem;align-items:center">
             <div class="search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="activity-search" placeholder="Search recipient or subject…">
+              <input type="text" id="activity-search" aria-label="Search delivery log" placeholder="Search recipient or subject…">
             </div>
             <div style="display:flex;gap:2px">
               <button class="btn btn-sm btn-outline feed-filter active" data-filter="all">All</button>

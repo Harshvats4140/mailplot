@@ -7,36 +7,43 @@
   <!--[if mso]>
   <style>body,table,td,p,a{font-family:Arial,sans-serif!important}</style>
   <![endif]-->
+  <style>
+    @media only screen and (max-width:480px) {
+      .content { padding-left:18px !important; padding-right:18px !important; }
+      .content h1 { font-size:23px !important; }
+      .content a { overflow-wrap:anywhere; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background:#f2f3f5;font-family:Arial,'Helvetica Neue',Helvetica,sans-serif">
+<body style="margin:0;padding:0;background:#f4f7fc;font-family:Arial,'Helvetica Neue',Helvetica,sans-serif">
   <!-- Hidden preheader preview text -->
-  <div style="display:none;font-size:1px;color:#f2f3f5;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">
+  <div style="display:none;font-size:1px;color:#f4f7fc;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">
     A ready-to-customize MailPilot Studio HTML email template with merge tags, event details, organization signature, and unsubscribe link.
   </div>
 
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f3f5;padding:28px 12px">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f7fc;padding:28px 12px">
     <tr>
       <td align="center">
         <!-- Main Container (600px max width) -->
         <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e3e6ea;border-radius:14px;overflow:hidden">
           <!-- Top Accent Bar -->
           <tr>
-            <td style="height:5px;background:#ffd641;font-size:0;line-height:0">&nbsp;</td>
+            <td style="height:5px;background:#2959ed;font-size:0;line-height:0">&nbsp;</td>
           </tr>
 
           <!-- Header -->
           <tr>
-            <td style="padding:26px 36px 8px">
-              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:#fff6d6;border:1px solid #f0dd8b;color:#8a5b03;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase">
+            <td class="content" style="padding:26px 36px 8px">
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:#eaf1ff;border:1px solid #d1e2ff;color:#2352d2;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase">
                 Sample Template
               </div>
-              <h1 style="margin:14px 0 10px;font-size:26px;line-height:1.25;color:#181b19;font-weight:700">
+              <h1 style="margin:14px 0 10px;font-size:26px;line-height:1.25;color:#131c35;font-weight:700">
                 You're Invited to Our Community Meetup
               </h1>
-              <p style="margin:0 0 12px;font-size:15px;color:#181b19;font-weight:600">
+              <p style="margin:0 0 12px;font-size:15px;color:#131c35;font-weight:600">
                 Hi {{Name}},
               </p>
-              <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#4f5450">
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#43516c">
                 This is a sample responsive HTML email built for <strong>MailPilot Studio</strong>. Upload or paste it into the <strong>Composer → HTML</strong> tab to preview merge tags, customize your branding, and send a broadcast.
               </p>
             </td>
@@ -44,34 +51,34 @@
 
           <!-- Event Details Card -->
           <tr>
-            <td style="padding:0 36px 10px">
+            <td class="content" style="padding:0 36px 10px">
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f8fa;border:1px solid #e3e6ea;border-radius:10px">
                 <tr>
                   <td style="padding:18px 20px">
-                    <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#8a5b03;margin-bottom:10px">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2352d2;margin-bottom:10px">
                       Event Details
                     </div>
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:#181b19;line-height:1.7">
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:#131c35;line-height:1.7">
                       <tr>
-                        <td width="92" style="color:#666963;padding:2px 0"><strong>Date</strong></td>
+                        <td width="92" style="color:#5e6b85;padding:2px 0"><strong>Date</strong></td>
                         <td style="padding:2px 0">Saturday, January 24, 2027</td>
                       </tr>
                       <tr>
-                        <td width="92" style="color:#666963;padding:2px 0"><strong>Time</strong></td>
+                        <td width="92" style="color:#5e6b85;padding:2px 0"><strong>Time</strong></td>
                         <td style="padding:2px 0">6:00 PM – 8:30 PM IST</td>
                       </tr>
                       <tr>
-                        <td width="92" style="color:#666963;padding:2px 0"><strong>Location</strong></td>
+                        <td width="92" style="color:#5e6b85;padding:2px 0"><strong>Location</strong></td>
                         <td style="padding:2px 0">Main Auditorium &amp; Online Stream</td>
                       </tr>
                       <tr>
-                        <td width="92" style="color:#666963;padding:2px 0"><strong>Group</strong></td>
+                        <td width="92" style="color:#5e6b85;padding:2px 0"><strong>Group</strong></td>
                         <td style="padding:2px 0">{{Group}}</td>
                       </tr>
                     </table>
 
-                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e6ea;font-size:13px;color:#4f5450;line-height:1.65">
-                      <strong style="color:#181b19">Agenda:</strong><br>
+                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e6ea;font-size:13px;color:#43516c;line-height:1.65">
+                      <strong style="color:#131c35">Agenda:</strong><br>
                       &bull; 6:00 PM — Welcome &amp; Registration<br>
                       &bull; 6:30 PM — Keynote &amp; Live Demo<br>
                       &bull; 7:45 PM — Q&amp;A &amp; Networking
@@ -84,11 +91,11 @@
 
           <!-- CTA Button -->
           <tr>
-            <td style="padding:18px 36px 8px">
+            <td class="content" style="padding:18px 36px 8px">
               <table cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="background:#ffd641;border-radius:9px">
-                    <a href="https://ascentcircle.in" target="_blank" style="display:inline-block;padding:13px 28px;color:#181b19;font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.01em">
+                  <td style="background:#2959ed;border-radius:9px">
+                    <a href="https://ascentcircle.in" target="_blank" style="display:inline-block;padding:13px 28px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.01em">
                       Reserve Your Spot
                     </a>
                   </td>
@@ -99,22 +106,22 @@
 
           <!-- Organization Signature -->
           <tr>
-            <td style="padding:24px 36px 28px">
-              <p style="margin:0 0 12px;font-size:14px;color:#4f5450;line-height:1.5">
+            <td class="content" style="padding:24px 36px 28px">
+              <p style="margin:0 0 12px;font-size:14px;color:#43516c;line-height:1.5">
                 Warm regards,
               </p>
               <table cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
                 <tr>
-                  <td width="4" style="background:#ffd641;border-radius:4px;font-size:0;line-height:0">&nbsp;</td>
+                  <td width="4" style="background:#2959ed;border-radius:4px;font-size:0;line-height:0">&nbsp;</td>
                   <td valign="top" style="padding:0 0 0 14px">
-                    <div style="font-size:15px;font-weight:700;color:#181b19;line-height:1.3">The Team</div>
-                    <div style="font-size:13px;color:#4f5450;line-height:1.45;margin-top:2px">
-                      Community Team &nbsp;|&nbsp; <a href="https://ascentcircle.in" target="_blank" style="color:#8a5b03;text-decoration:none;font-weight:600">Ascent Circle</a>
+                    <div style="font-size:15px;font-weight:700;color:#131c35;line-height:1.3">The Team</div>
+                    <div style="font-size:13px;color:#43516c;line-height:1.45;margin-top:2px">
+                      Community Team &nbsp;|&nbsp; <a href="https://ascentcircle.in" target="_blank" style="color:#2352d2;text-decoration:none;font-weight:600">Ascent Circle</a>
                     </div>
-                    <div style="font-size:12px;color:#4f5450;line-height:1.6;margin-top:6px">
-                      <a href="mailto:ascentcircle.official@gmail.com" style="color:#4f5450;text-decoration:none">ascentcircle.official@gmail.com</a>
+                    <div style="font-size:12px;color:#43516c;line-height:1.6;margin-top:6px">
+                      <a href="mailto:ascentcircle.official@gmail.com" style="color:#43516c;text-decoration:none">ascentcircle.official@gmail.com</a>
                       &nbsp;&bull;&nbsp;
-                      <a href="https://ascentcircle.in" target="_blank" style="color:#8a5b03;text-decoration:none;font-weight:600">ascentcircle.in</a>
+                      <a href="https://ascentcircle.in" target="_blank" style="color:#2352d2;text-decoration:none;font-weight:600">ascentcircle.in</a>
                     </div>
                     <div style="font-size:11px;font-style:italic;color:#6e736f;margin-top:6px">
                       Powered by MailPilot Studio
@@ -127,17 +134,17 @@
 
           <!-- Footer with Signed Unsubscribe Link -->
           <tr>
-            <td style="padding:20px 36px 26px;background:#f7f8fa;border-top:1px solid #e3e6ea;text-align:center">
-              <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#181b19">
-                <a href="https://ascentcircle.in" target="_blank" style="color:#8a5b03;text-decoration:none">Ascent Circle</a>
+            <td class="content" style="padding:20px 36px 26px;background:#f7f8fa;border-top:1px solid #e3e6ea;text-align:center">
+              <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#131c35">
+                <a href="https://ascentcircle.in" target="_blank" style="color:#2352d2;text-decoration:none">Ascent Circle</a>
               </p>
-              <p style="margin:0;font-size:11px;color:#666963;line-height:1.6">
+              <p style="margin:0;font-size:11px;color:#5e6b85;line-height:1.6">
                 You're receiving this email at {{Email}} because you are part of our community.
               </p>
-              <p style="margin:8px 0 0;font-size:11px;color:#666963">
-                <a href="{{unsubscribe_url}}" style="color:#666963;text-decoration:underline">Unsubscribe</a>
+              <p style="margin:8px 0 0;font-size:11px;color:#5e6b85">
+                <a href="{{unsubscribe_url}}" style="color:#5e6b85;text-decoration:underline">Unsubscribe</a>
                 &nbsp;&middot;&nbsp;
-                <a href="https://ascentcircle.in" target="_blank" style="color:#666963;text-decoration:none">Website</a>
+                <a href="https://ascentcircle.in" target="_blank" style="color:#5e6b85;text-decoration:none">Website</a>
               </p>
             </td>
           </tr>

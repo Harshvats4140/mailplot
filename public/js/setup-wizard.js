@@ -8,8 +8,8 @@
       id: 'smtp',
       num: 1,
       short: 'Connect email',
-      title: 'Connect Gmail or Outlook',
-      desc: 'Choose the account you’ll use to send your campaigns.',
+      title: 'Connect your sending account',
+      desc: 'Choose an email provider or enter your SMTP settings.',
       page: 'setting.html',
       cta: 'Connect email',
       destination: 'setting.html#smtp'

@@ -10,7 +10,7 @@
 </head>
 <body class="account register">
   <main class="form-panel">
-    <a class="wordmark" href="index.html"><img src="assets/mark.svg" alt="" width="40" height="40">MailPilot<span>Studio</span></a>
+    <a class="wordmark" href="index.html"><img src="assets/mark.svg" alt="" width="40" height="40">MailPilot<span class="studio">Studio</span></a>
     <div class="account-card">
 
       <div class="card-header">
@@ -103,13 +103,23 @@
       </div>
 
     </div>
-    <footer>© 2026 MailPilot Studio &nbsp; · &nbsp; <a href="terms.html">Terms</a> &nbsp; · &nbsp; <a href="privacy.html">Privacy</a> &nbsp; · &nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></footer>
+    <footer>
+      <span>© 2026 MailPilot Studio</span>
+      <nav aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
+      <span>Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
+    </footer>
   </main>
 
-  <aside class="stationery">
-    <img src="assets/pilot.png" width="1402" height="1122" alt="A goose in aviator goggles flying on a paper plane">
-    <h2>Ready for <em>takeoff?</em></h2>
-    <p>Design emails, reach your audience, and track every campaign in one place.</p>
+  <aside class="stationery" aria-label="About MailPilot">
+    <div aria-live="polite" aria-atomic="true">
+      <h2>Give your emails wings.</h2>
+      <p>Design emails, reach your audience, and track every campaign in one place.</p>
+    </div>
+    <div class="feature-controls" role="group" aria-label="Explore features">
+      <button type="button" aria-label="Campaigns" aria-pressed="true"></button>
+      <button type="button" aria-label="Templates" aria-pressed="false"></button>
+      <button type="button" aria-label="Analytics" aria-pressed="false"></button>
+    </div>
   </aside>
 
   <!-- Toast -->
