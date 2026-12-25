@@ -719,6 +719,14 @@ function initComposer() {
       showToast('Custom HTML applied to preview!', 'ok');
     }
   });
+  document.getElementById('btn-insert-sig-code')?.addEventListener('click', () => {
+    const toggle = document.getElementById('toggle-org-signature');
+    if (toggle) toggle.checked = true;
+    STATE.codeEdited = true;
+    syncSignatureInCustomHtml();
+    updatePreview(true);
+    showToast('Signature card inserted / updated in HTML!', 'ok');
+  });
 
   // Topbar export CSV click handler
   document.getElementById('btn-export-csv')?.addEventListener('click', exportToCSV);

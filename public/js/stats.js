@@ -75,13 +75,24 @@ function renderCampaignBreakdown() {
   for (const log of allDeliveryLogs) {
     const subj = (log.subject || '').trim() || '(No subject)';
     if (!map.has(subj)) {
-      map.set(subj, { subject: subj, sent: 0, failed: 0, openEmails: new Set(), clickEmails: new Set(), totalClicks: 0, latest: '' });
+      map.set(subj, {
+        subject: subj,
+        sent: 0,
+        failed: 0,
+        sentEmails: new Set(),
+        openEmails: new Set(),
+        clickEmails: new Set(),
+        totalClicks: 0,
+        latest: ''
+      });
     }
     const row = map.get(subj);
     const em = String(log.email || '').toLowerCase();
     if (log.timestamp && log.timestamp > row.latest) row.latest = log.timestamp;
-    if (log.type === 'sent') row.sent++;
-    else if (log.type === 'failed') row.failed++;
+    if (log.type === 'sent') {
+      row.sent++;
+      if (em) row.sentEmails.add(em);
+    } else if (log.type === 'failed') row.failed++;
     else if (log.type === 'open' && em) row.openEmails.add(em);
     else if (log.type === 'click') {
       row.totalClicks++;
@@ -94,8 +105,9 @@ function renderCampaignBreakdown() {
     return;
   }
   tbody.innerHTML = rows.map(r => {
-    const openRate = r.sent > 0 ? Math.round((r.openEmails.size / r.sent) * 100) + '%' : '—';
-    const ctr = r.sent > 0 ? Math.round((r.clickEmails.size / r.sent) * 100) + '%' : '—';
+    const denom = r.sentEmails.size || r.sent;
+    const openRate = denom > 0 ? Math.min(100, Math.round((r.openEmails.size / denom) * 100)) + '%' : '—';
+    const ctr = denom > 0 ? Math.min(100, Math.round((r.clickEmails.size / denom) * 100)) + '%' : '—';
     return `<tr>
       <td style="font-weight:600;color:var(--text)">${esc(r.subject)}</td>
       <td>${r.sent}</td>

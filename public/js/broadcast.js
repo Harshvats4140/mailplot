@@ -371,14 +371,89 @@ function getBroadcastPrefs() {
   }
 }
 
+function getCampaignSelectedIds() {
+  if (STATE.activeCampaign && Array.isArray(STATE.activeCampaign.audience_selected_ids)) {
+    return STATE.activeCampaign.audience_selected_ids.map(String);
+  }
+  try { return JSON.parse(localStorage.getItem('mf_selected_ids') || '[]').map(String); } catch { return []; }
+}
+
+function setCampaignSelectedIds(ids) {
+  const clean = [...new Set((ids || []).map(String).filter(Boolean))];
+  if (STATE.activeCampaign) {
+    STATE.activeCampaign.audience_selected_ids = clean;
+    if (typeof saveCampaign === 'function') saveCampaign(STATE.activeCampaign);
+  } else {
+    try { localStorage.setItem('mf_selected_ids', JSON.stringify(clean)); } catch {}
+  }
+  updateBroadcastAudience();
+}
+
+function renderCampaignMemberPicker() {
+  const picker = document.getElementById('campaign-members-picker');
+  const list = document.getElementById('bc-sel-list');
+  if (!picker || !list) return;
+  const show = STATE.broadcastAudience === 'selected';
+  picker.style.display = show ? 'block' : 'none';
+  if (!show) return;
+
+  const q = (document.getElementById('bc-sel-search')?.value || '').trim().toLowerCase();
+  const selected = new Set(getCampaignSelectedIds());
+  const members = (STATE.members || []).filter(m => {
+    if (m.is_deleted || m.custom?.user_hidden) return false;
+    if (!q) return true;
+    return `${m.name || ''} ${m.email || ''} ${m.group || ''}`.toLowerCase().includes(q);
+  });
+
+  if (!members.length) {
+    list.innerHTML = '<div style="font-size:0.78rem;color:var(--text2);padding:0.5rem">No members match. Add contacts in Members first.</div>';
+    return;
+  }
+
+  list.innerHTML = members.map(m => {
+    const id = String(m.id);
+    const checked = selected.has(id) ? ' checked' : '';
+    const unsub = m.custom?.unsubscribed ? ' <span style="color:var(--red,#f25c6e);font-size:0.68rem">(unsubscribed)</span>' : '';
+    return `<label style="display:flex;align-items:center;gap:0.5rem;padding:0.35rem 0.5rem;border-radius:6px;background:var(--bg3);cursor:pointer;font-size:0.79rem">
+      <input type="checkbox" class="bc-sel-cb" value="${esc(id)}"${checked}>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(m.name || m.email)}</strong> <span style="color:var(--text2)">${esc(m.email)}</span>${unsub}</span>
+      <span style="font-size:0.68rem;color:var(--text2)">${esc(m.group || 'General')}</span>
+    </label>`;
+  }).join('');
+}
+
+function renderBroadcastInlinePreview() {
+  const iframe = document.getElementById('bc-preview-iframe');
+  if (!iframe) return;
+  const aud = getAudience();
+  const sample = aud[0] || (STATE.members || []).find(m => !m.is_deleted && !m.custom?.user_hidden) || {
+    name: 'Alex Morgan', email: 'alex@example.com', college: 'Ascent Circle', group: 'General'
+  };
+  const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  const subject = STATE.activeCampaign?.subject || meta.subject || '(No subject)';
+  const toEl = document.getElementById('bc-prev-to');
+  const subjEl = document.getElementById('bc-prev-subject');
+  if (toEl) toEl.textContent = `${sample.name || sample.email} <${sample.email}>`;
+  if (subjEl) subjEl.textContent = typeof mergeTags === 'function' ? mergeTags(subject, sample) : subject;
+  try {
+    iframe.srcdoc = buildEmailHTML(sample);
+  } catch {
+    iframe.srcdoc = '<p style="font-family:sans-serif;padding:16px">Open Composer to design your email.</p>';
+  }
+}
+
 function getAudience() {
   const prefs = getBroadcastPrefs();
   const validateEmails = prefs.validateEmails !== false;
   const skipDuplicates = prefs.skipDuplicates !== false;
   const requireConsent = prefs.requireConsent === true;
+  const adminOwnerEmail = STATE.activeCampaign?.accessRole === 'admin'
+    ? String(STATE.activeCampaign.created_by_email || '').trim().toLowerCase()
+    : '';
 
   let activeMembers = (STATE.members || []).filter(m => {
     if (m.is_deleted || m.custom?.user_hidden) return false;
+    if (adminOwnerEmail && String(m.custom?.created_by || '').trim().toLowerCase() !== adminOwnerEmail) return false;
     if (m.custom && m.custom.unsubscribed === true) return false;
     if (validateEmails && !isValidEmail(m.email)) return false;
     if (requireConsent && !(m.custom && (m.custom.consent === true || m.custom.opted_in === true))) return false;
@@ -388,7 +463,7 @@ function getAudience() {
   if (STATE.broadcastAudience === 'group') {
     activeMembers = activeMembers.filter(m => m.group === STATE.broadcastGroup);
   } else if (STATE.broadcastAudience === 'selected') {
-    const selectedIds = new Set(JSON.parse(localStorage.getItem('mf_selected_ids') || '[]').map(String));
+    const selectedIds = new Set(getCampaignSelectedIds());
     activeMembers = activeMembers.filter(m => selectedIds.has(String(m.id)));
   }
 
@@ -405,7 +480,8 @@ function getAudience() {
 }
 
 function updateBroadcastAudience() {
-  const activeMembers = (STATE.members || []).filter(m => !m.is_deleted);
+  const activeMembers = (STATE.members || []).filter(m => !m.is_deleted && !m.custom?.user_hidden);
+  const selectedIds = new Set(getCampaignSelectedIds());
   
   let unsubscribedCount = 0;
   if (STATE.broadcastAudience === 'all') {
@@ -413,8 +489,7 @@ function updateBroadcastAudience() {
   } else if (STATE.broadcastAudience === 'group') {
     unsubscribedCount = activeMembers.filter(m => m.group === STATE.broadcastGroup && m.custom && m.custom.unsubscribed === true).length;
   } else if (STATE.broadcastAudience === 'selected') {
-    const selectedIds = new Set(JSON.parse(localStorage.getItem('mf_selected_ids') || '[]'));
-    unsubscribedCount = activeMembers.filter(m => selectedIds.has(m.id) && m.custom && m.custom.unsubscribed === true).length;
+    unsubscribedCount = activeMembers.filter(m => selectedIds.has(String(m.id)) && m.custom && m.custom.unsubscribed === true).length;
   }
 
   const aud = getAudience();
@@ -426,10 +501,10 @@ function updateBroadcastAudience() {
   if (allCountEl) allCountEl.textContent = activeMembers.length - globalUnsubscribedCount;
 
   const selCountEl = document.getElementById('aud-count-selected');
-  if (selCountEl) {
-    const selectedIds = JSON.parse(localStorage.getItem('mf_selected_ids') || '[]');
-    selCountEl.textContent = selectedIds.length;
-  }
+  if (selCountEl) selCountEl.textContent = selectedIds.size;
+
+  renderCampaignMemberPicker();
+  renderBroadcastInlinePreview();
 
   // Update disclaimer for unsubscribed members
   const discEl = document.getElementById('unsubscribed-disclaimer');
@@ -662,7 +737,7 @@ async function tick(audience) {
   const fromName = document.getElementById('smtp-from-name')?.value || '';
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
-  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected) {
+  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected || STATE.activeCampaign?.accessRole === 'admin') {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
     let attempt = 0;
@@ -760,6 +835,11 @@ async function tick(audience) {
 }
 
 function startBroadcast() {
+  const requestedAdminCampaignId = new URLSearchParams(window.location.search).get('adminCampaign');
+  if (requestedAdminCampaignId && STATE.activeCampaign?.id !== requestedAdminCampaignId) {
+    showToast('The selected user campaign is still loading. Try again in a moment.', 'warn');
+    return;
+  }
   const audience = getAudience();
   if (!audience.length) { showToast('No members in selected audience', 'warn'); return; }
   const hostInput = document.getElementById('smtp-host');
@@ -950,7 +1030,12 @@ function resetBroadcast() {
 }
 
 async function confirmBroadcastStart() {
-  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected) {
+  const requestedAdminCampaignId = new URLSearchParams(window.location.search).get('adminCampaign');
+  if (requestedAdminCampaignId && STATE.activeCampaign?.id !== requestedAdminCampaignId) {
+    showToast('The selected user campaign is still loading. Try again in a moment.', 'warn');
+    return;
+  }
+  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected && STATE.activeCampaign?.accessRole !== 'admin') {
     showToast('Connect Gmail, Outlook, Zoho or SMTP before sending.', 'warn');
     return;
   }
@@ -1145,10 +1230,41 @@ function initBroadcast() {
       STATE.broadcastAudience = opt.dataset.aud;
       const groupRow = document.getElementById('group-select-row');
       if (groupRow) groupRow.style.display = opt.dataset.aud === 'group' ? 'block' : 'none';
+      if (STATE.activeCampaign) {
+        STATE.activeCampaign.audience_filter = opt.dataset.aud;
+        if (typeof saveCampaign === 'function') saveCampaign(STATE.activeCampaign);
+      }
       updateBroadcastAudience();
       saveSMTPConfigs();
     });
   });
+
+  // Per-campaign recipient list picker events
+  document.getElementById('bc-sel-search')?.addEventListener('input', renderCampaignMemberPicker);
+  document.getElementById('bc-sel-list')?.addEventListener('change', (e) => {
+    const cb = e.target.closest('.bc-sel-cb');
+    if (!cb) return;
+    const set = new Set(getCampaignSelectedIds());
+    if (cb.checked) set.add(String(cb.value));
+    else set.delete(String(cb.value));
+    setCampaignSelectedIds([...set]);
+  });
+  document.getElementById('bc-sel-all')?.addEventListener('click', () => {
+    const visible = [...document.querySelectorAll('#bc-sel-list .bc-sel-cb')].map(cb => String(cb.value));
+    setCampaignSelectedIds([...new Set([...getCampaignSelectedIds(), ...visible])]);
+  });
+  document.getElementById('bc-sel-clear')?.addEventListener('click', () => setCampaignSelectedIds([]));
+
+  // Inline Email Preview toggle controls
+  document.getElementById('bc-prev-desktop')?.addEventListener('click', () => {
+    const fr = document.getElementById('bc-preview-iframe');
+    if (fr) fr.style.maxWidth = '680px';
+  });
+  document.getElementById('bc-prev-mobile')?.addEventListener('click', () => {
+    const fr = document.getElementById('bc-preview-iframe');
+    if (fr) fr.style.maxWidth = '375px';
+  });
+  document.getElementById('bc-prev-refresh')?.addEventListener('click', renderBroadcastInlinePreview);
 
   // Group filter dropdown
   document.getElementById('bc-group-select')?.addEventListener('change', function () {

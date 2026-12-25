@@ -90,6 +90,19 @@
                 <option value="">— Select a group —</option>
               </select>
             </div>
+            <!-- Per-Campaign Member Picker -->
+            <div id="campaign-members-picker" style="margin-top:0.85rem;display:none;border:1px solid var(--border);border-radius:var(--r);background:var(--bg2,var(--bg3));padding:0.75rem">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem">
+                <span style="font-size:0.76rem;font-weight:700;color:var(--text)"><i class="fa-solid fa-list-check" style="color:var(--accent);margin-right:0.35rem"></i>This campaign’s member list</span>
+                <div style="display:flex;gap:0.35rem">
+                  <button type="button" class="btn btn-outline btn-sm" id="bc-sel-all">Select all</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="bc-sel-clear">Clear</button>
+                </div>
+              </div>
+              <input type="search" id="bc-sel-search" placeholder="Search members to include in this campaign…" style="width:100%;padding:0.42rem 0.65rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.8rem;margin-bottom:0.5rem">
+              <div id="bc-sel-list" style="max-height:220px;overflow-y:auto;display:grid;gap:0.28rem"></div>
+              <div style="font-size:0.72rem;color:var(--text2);margin-top:0.45rem">Saved specifically for the active campaign — switching campaigns loads that campaign’s own list.</div>
+            </div>
             <div id="unsubscribed-disclaimer" style="margin-top:0.8rem;font-size:0.75rem;color:var(--text2);display:none;align-items:center;gap:0.35rem">
               <i class="fa-solid fa-circle-info" style="color:var(--accent)"></i>
               <span>Note: <strong id="unsubscribed-excluded-count">0</strong> unsubscribed member(s) will be automatically excluded from this broadcast.</span>
@@ -97,6 +110,26 @@
             <div class="pilot-row" style="margin-top:14px">
               <button class="btn btn-outline" id="review-audience">Review email</button>
               <a href="studio.html#segments">Saved segments ↗</a>
+            </div>
+          </div>
+
+          <!-- Inline Email Preview Card -->
+          <div class="config-card" id="bc-inline-preview-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.65rem">
+              <h4 style="margin:0"><i class="fa-solid fa-eye" style="color:var(--accent)"></i> Email Preview</h4>
+              <div style="display:flex;gap:0.35rem;align-items:center">
+                <button type="button" class="btn btn-outline btn-sm" id="bc-prev-desktop">Desktop</button>
+                <button type="button" class="btn btn-outline btn-sm" id="bc-prev-mobile">Mobile</button>
+                <button type="button" class="btn btn-outline btn-sm" id="bc-prev-refresh" title="Refresh preview"><i class="fa-solid fa-rotate"></i></button>
+                <a href="composer.html" class="btn btn-outline btn-sm">Edit</a>
+              </div>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text2);margin-bottom:0.5rem;display:grid;gap:0.2rem">
+              <div><strong>To:</strong> <span id="bc-prev-to">—</span></div>
+              <div><strong>Subject:</strong> <span id="bc-prev-subject">—</span></div>
+            </div>
+            <div style="display:flex;justify-content:center;background:#e8ecf0;border-radius:10px;padding:10px;border:1px solid var(--border)">
+              <iframe sandbox id="bc-preview-iframe" title="Broadcast Email Preview" style="width:100%;max-width:680px;height:360px;border:0;border-radius:8px;background:#fff;transition:max-width 0.2s"></iframe>
             </div>
           </div>
 

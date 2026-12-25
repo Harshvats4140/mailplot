@@ -858,6 +858,7 @@
             <div class="nav-group">
                 <div class="nav-group-title">System</div>
                 <div class="nav-item" data-target="logs"><i class="fa-solid fa-terminal"></i> Activity Logs</div>
+                <div class="nav-item" data-target="support"><i class="fa-solid fa-life-ring"></i> Support <span class="nbadge" id="nav-support-count">0</span></div>
                 <div class="nav-item" data-target="health"><i class="fa-solid fa-heart-pulse"></i> System Health</div>
             </div>
         </nav>
@@ -1313,6 +1314,28 @@
                 </div>
                 <div class="a-card">
                     <div class="log-terminal" id="admin-log-terminal"></div>
+                </div>
+            </section>
+
+            <!-- ═══════════ SUPPORT TICKETS ═══════════ -->
+            <section class="admin-section" id="sec-support">
+                <div class="page-head">
+                    <div>
+                        <h1><i class="fa-solid fa-life-ring" style="color:var(--accent)"></i> Support Tickets</h1>
+                        <p>View and reply to help requests submitted by users in the Support Center. Replies appear immediately on the user's <code>support.html</code> page.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <select id="admin-support-filter" aria-label="Filter tickets" style="padding:0.42rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Tickets</option>
+                            <option value="open">Open</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                        <button class="btn btn-outline btn-sm" id="btn-refresh-support"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+                <div id="admin-support-list" style="display:grid;gap:0.85rem">
+                    <div class="a-card" style="text-align:center;color:var(--text2)">Loading support tickets…</div>
                 </div>
             </section>
 

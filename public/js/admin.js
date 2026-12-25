@@ -102,6 +102,7 @@
             if (target === 'plans') loadAdminPlans();
             if (target === 'roles') renderAdminsTable();
             if (target === 'logs') renderAdminLogs();
+            if (target === 'support') renderAdminSupportTickets();
             if (target === 'health') renderSystemHealth();
             if (target === 'campaigns') renderCampaignsTable();
             if (target === 'templates') renderTemplateGallery();
@@ -114,6 +115,7 @@
             document.getElementById('nav-group-count').textContent = STATE.groups ? STATE.groups.length : 0;
             
             await renderOverview();
+            renderAdminSupportTickets();
             
             const activeSection = document.querySelector('.admin-section.active');
             if (activeSection) {
@@ -300,12 +302,12 @@
         // ── CAMPAIGNS PANEL ──────────────────────────────────────────
         window.resumeCampaign = function(id) {
             localStorage.setItem('mf_active_campaign_id', id);
-            window.location.href = 'broadcast.html';
+            window.location.href = `broadcast.html?adminCampaign=${encodeURIComponent(id)}`;
         };
 
         window.editCampaignInComposer = function(id) {
             localStorage.setItem('mf_active_campaign_id', id);
-            window.location.href = 'composer.html';
+            window.location.href = `composer.html?adminCampaign=${encodeURIComponent(id)}`;
         };
 
         window.deleteCampaignFromAdmin = async function(id) {
@@ -1374,5 +1376,105 @@
                 case 'view-members': viewMembersByUser(id, email); break;
                 case 'remove-admin': removeAdmin(email); break;
                 case 'remove-manager-grant': removeManagerGrant(id, el.dataset.ownerId); break;
+                case 'save-support-reply': saveAdminSupportReply(id); break;
             }
         });
+
+        // ── SUPPORT TICKETS INBOX (ADMIN) ──────────────────────────
+        let _adminTickets = [];
+
+        function supportStatusBadge(status) {
+            if (status === 'resolved') return '<span class="badge badge-green">Resolved</span>';
+            if (status === 'in_progress') return '<span class="badge badge-blue">In Progress</span>';
+            return '<span class="badge badge-gold">Open</span>';
+        }
+
+        function renderAdminSupportList() {
+            const container = document.getElementById('admin-support-list');
+            if (!container) return;
+            const filter = document.getElementById('admin-support-filter')?.value || 'all';
+            const rows = _adminTickets.filter(t => filter === 'all' || t.status === filter);
+            const openCount = _adminTickets.filter(t => t.status !== 'resolved').length;
+            const navBadge = document.getElementById('nav-support-count');
+            if (navBadge) navBadge.textContent = String(openCount);
+
+            if (!rows.length) {
+                container.innerHTML = '<div class="a-card" style="text-align:center;color:var(--text2);padding:2rem">No support tickets match this filter.</div>';
+                return;
+            }
+
+            container.innerHTML = rows.map(t => {
+                const when = t.createdAt
+                    ? esc(typeof window.formatAppDate === 'function' ? window.formatAppDate(t.createdAt, true) : new Date(t.createdAt).toLocaleString())
+                    : '—';
+                return `
+                <div class="a-card" data-ticket-card="${esc(t.id)}">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem">
+                        <div>
+                            <div style="font-size:1rem;font-weight:700">${esc(t.subject)}</div>
+                            <div style="font-size:0.78rem;color:var(--text2);margin-top:0.15rem">
+                                <strong>${esc(t.userName || t.userEmail)}</strong> (${esc(t.userEmail)}) · ${esc(t.category || 'General')} · ${when}
+                            </div>
+                        </div>
+                        ${supportStatusBadge(t.status)}
+                    </div>
+                    <div style="font-size:0.86rem;line-height:1.6;padding:0.75rem 0.9rem;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);white-space:pre-wrap;margin-bottom:0.75rem">${esc(t.message)}</div>
+                    <div style="display:grid;gap:0.55rem">
+                        <label style="font-size:0.74rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em">Admin Reply</label>
+                        <textarea class="support-reply-input" data-ticket-id="${esc(t.id)}" rows="2" placeholder="Write your reply to the user…" style="width:100%;padding:0.55rem 0.75rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg3);color:var(--text);font-size:0.84rem;resize:vertical">${esc(t.adminReply || '')}</textarea>
+                        <div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap">
+                            <select class="support-status-select" data-ticket-id="${esc(t.id)}" style="padding:0.42rem 0.65rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg3);color:var(--text);font-size:0.8rem">
+                                <option value="open"${t.status === 'open' ? ' selected' : ''}>Open</option>
+                                <option value="in_progress"${t.status === 'in_progress' ? ' selected' : ''}>In Progress</option>
+                                <option value="resolved"${t.status === 'resolved' ? ' selected' : ''}>Resolved</option>
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" data-action="save-support-reply" data-id="${esc(t.id)}"><i class="fa-solid fa-paper-plane"></i> Save Reply</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function renderAdminSupportTickets() {
+            const container = document.getElementById('admin-support-list');
+            if (!container) return;
+            container.innerHTML = '<div class="a-card" style="text-align:center;color:var(--text2)">Loading support tickets…</div>';
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/support/tickets?all=true`, { headers });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) throw new Error(data.error || 'Could not load tickets.');
+                _adminTickets = data.data || [];
+                renderAdminSupportList();
+            } catch (err) {
+                container.innerHTML = `<div class="a-card" style="text-align:center;color:var(--red2)">${esc(err.message)}</div>`;
+            }
+        }
+
+        async function saveAdminSupportReply(ticketId) {
+            if (!ticketId) return;
+            const replyEl = document.querySelector(`.support-reply-input[data-ticket-id="${CSS.escape(ticketId)}"]`);
+            const statusEl = document.querySelector(`.support-status-select[data-ticket-id="${CSS.escape(ticketId)}"]`);
+            try {
+                const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+                const res = await fetch(`${window.API_BASE_URL}/api/support/tickets/${encodeURIComponent(ticketId)}`, {
+                    method: 'PATCH',
+                    headers,
+                    body: JSON.stringify({
+                        adminReply: replyEl ? replyEl.value.trim() : '',
+                        status: statusEl ? statusEl.value : 'open'
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) throw new Error(data.error || 'Could not save reply.');
+                const idx = _adminTickets.findIndex(t => t.id === ticketId);
+                if (idx >= 0) _adminTickets[idx] = data.ticket;
+                renderAdminSupportList();
+                showToast('Reply saved — visible to the user in Support Center!');
+            } catch (err) {
+                showToast(err.message || 'Save failed', 'err');
+            }
+        }
+
+        document.getElementById('admin-support-filter')?.addEventListener('change', renderAdminSupportList);
+        document.getElementById('btn-refresh-support')?.addEventListener('click', renderAdminSupportTickets);
