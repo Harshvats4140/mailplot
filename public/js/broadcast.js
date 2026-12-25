@@ -106,6 +106,11 @@ function applySmtpUiState(configured, s = {}) {
   const toggleBtn = document.getElementById('btn-toggle-smtp-visibility');
   const toggleText = document.getElementById('toggle-smtp-visibility-text');
 
+  const gmailBtn = document.getElementById('btn-connect-gmail-broadcast');
+  if (gmailBtn) gmailBtn.style.display = (s.gmailConfigured === false && !s.gmailConnected) ? 'none' : '';
+  const outlookBtn = document.getElementById('btn-connect-outlook-broadcast');
+  if (outlookBtn) outlookBtn.style.display = (s.outlookConfigured === false && !s.outlookConnected) ? 'none' : '';
+
   if (configured) {
     setSmtpLocked(true);
     if (gmailBox) gmailBox.style.display = 'none';

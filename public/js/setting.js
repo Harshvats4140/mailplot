@@ -1141,11 +1141,17 @@
         }
 
         function renderOutlookOAuthUI(s = {}) {
+            const card = document.getElementById('outlook-oauth-card');
             const statusText = document.getElementById('outlook-oauth-status-text');
             const connectBtn = document.getElementById('btn-connect-outlook');
             const disconnectBtn = document.getElementById('btn-disconnect-outlook');
             const note = document.getElementById('outlook-oauth-note');
             if (!statusText || !connectBtn || !disconnectBtn) return;
+
+            const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
+            if (card) {
+                card.style.display = (!s.outlookConnected && s.outlookConfigured === false && !isAdmin) ? 'none' : '';
+            }
 
             if (s.outlookConnected) {
                 statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.outlookEmail || 'Outlook account')}</strong> — ready to send directly from your Microsoft account.`;
@@ -1157,10 +1163,9 @@
                 connectBtn.innerHTML = '<i class="fa-brands fa-microsoft"></i> Connect Outlook';
                 disconnectBtn.style.display = 'none';
                 if (note) {
-                    const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
                     if (s.outlookConfigured === false && isAdmin) {
                         note.style.display = 'block';
-                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_CLIENT_SECRET</code> in Render environment variables to enable 1-click Outlook OAuth.';
+                        note.innerHTML = '<strong>Admin setup needed:</strong> add <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_CLIENT_SECRET</code> in Render environment variables to enable 1-click Outlook OAuth (hidden from regular users until configured).';
                     } else {
                         note.style.display = 'none';
                     }
