@@ -176,5 +176,3 @@ ALTER TABLE public.app_kv ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow service_role full access app_kv" ON public.app_kv;
 CREATE POLICY "Allow service_role full access app_kv" ON public.app_kv
   FOR ALL TO service_role USING (true) WITH CHECK (true);
-CREATE POLICY "Allow service_role full access campaigns" ON public.campaigns 
-  TO service_role USING (true) WITH CHECK (true);
