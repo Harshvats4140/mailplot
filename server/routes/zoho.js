@@ -62,6 +62,7 @@ function createZohoRouter(store, requireAuth) {
   });
 
   router.get('/api/zoho/callback', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer' });
     const verified = verifyOAuthState(String(req.query.state || ''));
     const fallbackOrigin = ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
     const targetOrigin = verified?.returnOrigin ? resolveReturnOrigin(req, verified.returnOrigin) : fallbackOrigin;
@@ -93,7 +94,7 @@ function createZohoRouter(store, requireAuth) {
         sendMethod: 'zoho-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?zoho=connected&email=${encodeURIComponent(info.email)}`);
+      return res.redirect(`${targetOrigin}/${targetPage}?zoho=connected`);
     } catch (err) {
       console.error('Zoho OAuth callback error:', err.message);
       return redirectError(err.message || 'Could not connect Zoho Mail.');

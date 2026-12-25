@@ -75,6 +75,7 @@ function createGmailRouter(store, requireAuth) {
   });
 
   router.get('/api/gmail/callback', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer' });
     const verified = verifyOAuthState(String(req.query.state || ''));
     const fallbackOrigin = ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
     const targetOrigin = verified?.returnOrigin
@@ -121,7 +122,7 @@ function createGmailRouter(store, requireAuth) {
         sendMethod: 'gmail-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?gmail=connected&email=${encodeURIComponent(email)}`);
+      return res.redirect(`${targetOrigin}/${targetPage}?gmail=connected`);
     } catch (err) {
       console.error('Gmail OAuth callback error:', err.message);
       return redirectError(err.message || 'Could not connect Gmail.');

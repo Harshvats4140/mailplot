@@ -73,6 +73,7 @@ function createOutlookRouter(store, requireAuth) {
   });
 
   router.get('/api/outlook/callback', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer' });
     const verified = verifyOAuthState(String(req.query.state || ''));
     const fallbackOrigin = ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
     const targetOrigin = verified?.returnOrigin
@@ -119,7 +120,7 @@ function createOutlookRouter(store, requireAuth) {
         sendMethod: 'outlook-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?outlook=connected&email=${encodeURIComponent(email)}`);
+      return res.redirect(`${targetOrigin}/${targetPage}?outlook=connected`);
     } catch (err) {
       console.error('Outlook OAuth callback error:', err.message);
       return redirectError(err.message || 'Could not connect Outlook.');
