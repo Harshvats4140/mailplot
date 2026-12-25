@@ -362,6 +362,43 @@ function syncSignatureInCustomHtml() {
   codeArea.value = html;
 }
 
+function syncFooterNoteInCustomHtml() {
+  const codeArea = document.getElementById('code-textarea');
+  if (!codeArea || !codeArea.value.trim()) return;
+  const note = (document.getElementById('input-footer-text')?.value || '').trim();
+  const orgName = (document.getElementById('input-org-name')?.value || '').trim();
+  const orgUrl = (document.getElementById('input-org-url')?.value || '').trim();
+  const isDark = STATE.bgColor === '#0d1117';
+  const textSub = isDark ? '#9aa5b1' : '#6b7280';
+
+  const parts = [];
+  if (orgName) {
+    parts.push(orgUrl
+      ? `<a href="${esc(orgUrl)}" target="_blank" style="color:${STATE.accentColor};font-weight:600;text-decoration:none">${esc(orgName)}</a>`
+      : `<strong>${esc(orgName)}</strong>`);
+  }
+  if (note) parts.push(esc(note).replace(/\n/g, '<br>'));
+
+  const block = parts.length
+    ? `<!-- MP_FOOTER_START --><div data-mp-footer-note="1" style="margin:12px auto 0;max-width:600px;padding:10px 16px;text-align:center;font-family:${esc(STATE.fontFamily)};font-size:11px;line-height:1.5;color:${textSub}">${parts.join('<br>')}</div><!-- MP_FOOTER_END -->`
+    : '';
+
+  let html = codeArea.value;
+  const re = /<!-- MP_FOOTER_START -->[\s\S]*?<!-- MP_FOOTER_END -->\s*/i;
+  if (re.test(html)) {
+    html = html.replace(re, block ? `${block}\n` : '');
+  } else if (block) {
+    if (/<div data-mp-branding=/i.test(html)) {
+      html = html.replace(/(<!-- MailPilot Branding -->|<(?:div|p)[^>]*data-mp-branding=)/i, `${block}\n$1`);
+    } else if (/<\/body>/i.test(html)) {
+      html = html.replace(/<\/body>/i, `${block}\n</body>`);
+    } else {
+      html = `${html}\n${block}`;
+    }
+  }
+  codeArea.value = html;
+}
+
 function updatePreview(persist = true) {
   const member = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
 
@@ -563,8 +600,15 @@ function initComposer() {
   document.getElementById('vp-code')?.addEventListener('click', () => setViewport('code'));
 
   // Live input change watchers — never discard custom/Block Builder/AI HTML when
-  // editing subject, closing line, or inline signature card options.
-  const keepCustomIds = new Set(['input-subject', 'input-signature', 'toggle-org-signature']);
+  // editing subject, closing line, signature card, or footer metadata.
+  const keepCustomIds = new Set([
+    'input-subject',
+    'input-signature',
+    'toggle-org-signature',
+    'input-footer-text',
+    'input-org-name',
+    'input-org-url'
+  ]);
   document.querySelectorAll('.composer-sidebar input, .composer-sidebar textarea, .composer-sidebar select').forEach(el => {
     if (keepCustomIds.has(el.id) || el.closest('#composer-sig-editor')) return;
     el.addEventListener('input', () => {
@@ -577,14 +621,21 @@ function initComposer() {
     });
   });
 
-  // Inline signature card controls update custom HTML surgically without replacing the email
+  // Inline signature card & footer controls update custom HTML surgically without replacing the email
   const onSigChange = () => {
     if (STATE.codeEdited) syncSignatureInCustomHtml();
+    scheduleUpdate();
+  };
+  const onFooterChange = () => {
+    if (STATE.codeEdited) syncFooterNoteInCustomHtml();
     scheduleUpdate();
   };
   document.getElementById('input-subject')?.addEventListener('input', scheduleUpdate);
   document.getElementById('input-signature')?.addEventListener('input', onSigChange);
   document.getElementById('toggle-org-signature')?.addEventListener('change', onSigChange);
+  document.getElementById('input-footer-text')?.addEventListener('input', onFooterChange);
+  document.getElementById('input-org-name')?.addEventListener('input', onFooterChange);
+  document.getElementById('input-org-url')?.addEventListener('input', onFooterChange);
   document.querySelectorAll('#composer-sig-editor input, #composer-sig-editor select').forEach(el => {
     el.addEventListener('input', onSigChange);
     el.addEventListener('change', onSigChange);
