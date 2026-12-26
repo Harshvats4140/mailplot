@@ -642,3 +642,15 @@ test('localHtmlAgent: dark themed marriage invitation builds fresh wedding invit
   assert.ok(html.includes('#0d1117') || html.includes('#161b22'));
   assert.ok(html.includes('Written with Pilot AI Writer'));
 });
+
+test('localHtmlAgent: Instant Templates never echo raw prompt as email body', () => {
+  const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
+  const promo = generateLocalEmailHtml({ prompt: '50% off Diwali sale offer code DIWALI50', orgName: 'Ascent Circle' });
+  assert.ok(promo.includes('Save 50%'));
+  assert.ok(promo.includes('DIWALI50'));
+  assert.ok(!promo.includes('50% off Diwali sale offer code DIWALI50'));
+
+  const general = generateLocalEmailHtml({ prompt: 'ask students to submit final project report', orgName: 'Ascent Circle' });
+  assert.ok(!general.includes('<p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:#4f5450">ask students to submit final project report</p>'));
+  assert.ok(general.includes('Ascent Circle'));
+});
