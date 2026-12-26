@@ -2,14 +2,21 @@
  display:flex; align-items:center; gap:10px; justify-content:space-between; flex-wrap:wrap;
 }
 .pilot-shortcuts {gap:6px;margin:12px 3px 16px;flex-wrap:nowrap}
-.pilot-shortcuts button {display:flex;align-items:center;justify-content:center;gap:10px;background:var(--bg3);border:1px solid var(--border);width:36px;height:36px;border-radius:10px;color:var(--text2);font-size:17px}
+.pilot-shortcuts button {display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 10px;background:var(--bg3);border:1px solid var(--border);width:100%;height:36px;border-radius:10px;color:var(--text2);font-size:13px;font-weight:550;cursor:pointer}
 .pilot-shortcuts button:first-child {flex:1}
 .pilot-shortcuts button:hover {color:var(--accent);border-color:var(--accent)}
-.pilot-shortcuts img {height:100%;width:100%;object-fit:cover;object-position:50% 26%;border-radius:9px}
-.pilot-shortcuts kbd {font:600 12px var(--font)}
+.pilot-shortcuts button span {flex:1;text-align:left}
+.pilot-shortcuts kbd {font:600 11px var(--font);padding:2px 6px;border-radius:6px;background:var(--bg2);border:1px solid var(--border);color:var(--text2)}
 .collapsed .pilot-shortcuts {flex-direction:column}
-.collapsed .pilot-shortcuts button {flex:none}
-.collapsed .pilot-shortcuts kbd {display:none}
+.collapsed .pilot-shortcuts button {flex:none;justify-content:center;padding:0;width:36px}
+.collapsed .pilot-shortcuts kbd,.collapsed .pilot-shortcuts span {display:none}
+.pilot-bell-btn {display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;flex:0 0 auto;transition:border-color .15s,color .15s,background .15s}
+.pilot-bell-btn:hover {color:var(--accent);border-color:var(--accent);background:var(--tint)}
+.pilot-fab {position:fixed;right:22px;bottom:22px;z-index:950;display:inline-flex;align-items:center;gap:9px;padding:5px 15px 5px 5px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);box-shadow:0 10px 28px rgba(10,21,59,0.22);font:650 13.5px/1 var(--font);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.pilot-fab:hover {transform:translateY(-2px);border-color:var(--accent);box-shadow:0 14px 32px rgba(41,89,237,0.28)}
+.pilot-fab img {width:36px;height:36px;border-radius:999px;object-fit:cover;object-position:50% 26%;display:block;border:1px solid var(--border)}
+.pilot-fab:focus-visible,.pilot-bell-btn:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){.pilot-fab{right:16px;bottom:16px;padding:4px}.pilot-fab span{display:none}.pilot-fab img{width:40px;height:40px}}
 .pilot-dialog {width:min(500px,94vw);padding:0;border:1px solid var(--border);border-radius:18px;color:var(--text);background:var(--bg2);box-shadow:var(--shadow);margin:auto;max-height:90dvh;overflow:auto;font:14px/1.55 var(--font)}
 .pilot-dialog::backdrop {background:#0a153b85;backdrop-filter:blur(4px)}
 .pilot-dialog.pilot-wide {width:min(1010px,96vw)}

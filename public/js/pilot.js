@@ -99,12 +99,39 @@ const Pilot = (() => {
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const nav = document.querySelector('.sidebar-nav');
-    if (!nav) return;
-    nav.insertAdjacentHTML('afterbegin',`<div class="pilot-shortcuts">
-      <button title="Find a page (Ctrl + K)" aria-label="Find a page">${uiIcon('search')}<kbd>Ctrl K</kbd></button>
-      <button title="Notifications" aria-label="Notifications">${uiIcon('bell')}</button>
-      <button title="Ask Pilot" aria-label="Ask Pilot"><img src="assets/pilot-flight.webp" alt=""></button></div>`);
-    nav.querySelectorAll('.pilot-shortcuts button').forEach((btn,i)=>btn.onclick=[palette,notifications,coach][i]);
+    if (nav) {
+      nav.insertAdjacentHTML('afterbegin',`<div class="pilot-shortcuts">
+        <button title="Find a page (Ctrl + K)" aria-label="Find a page">${uiIcon('search')}<span>Search</span><kbd>Ctrl K</kbd></button></div>`);
+      nav.querySelector('.pilot-shortcuts button').onclick = palette;
+    }
+
+    const topRight = document.querySelector('.topbar-right') || document.querySelector('.page-topbar');
+    if (topRight && !document.getElementById('pilot-bell-btn')) {
+      const bellBtn = document.createElement('button');
+      bellBtn.type = 'button';
+      bellBtn.id = 'pilot-bell-btn';
+      bellBtn.className = 'icon-btn pilot-bell-btn';
+      bellBtn.title = 'Notifications';
+      bellBtn.setAttribute('aria-label', 'Notifications');
+      bellBtn.innerHTML = uiIcon('bell');
+      bellBtn.onclick = notifications;
+      const themeBtn = topRight.querySelector('#btn-theme-toggle, .theme-toggle, [aria-label*="theme" i], [title*="theme" i]');
+      if (themeBtn) topRight.insertBefore(bellBtn, themeBtn);
+      else topRight.append(bellBtn);
+    }
+
+    if (nav && !document.getElementById('pilot-fab')) {
+      const fab = document.createElement('button');
+      fab.type = 'button';
+      fab.id = 'pilot-fab';
+      fab.className = 'pilot-fab';
+      fab.title = 'Ask Pilot';
+      fab.setAttribute('aria-label', 'Ask Pilot');
+      fab.innerHTML = '<img src="assets/pilot-flight.webp" alt=""><span>Ask Pilot</span>';
+      fab.onclick = coach;
+      document.body.append(fab);
+    }
+
     document.addEventListener('keydown',event=>{
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='k') {
         event.preventDefault();
