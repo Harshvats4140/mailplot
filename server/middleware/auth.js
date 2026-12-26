@@ -55,6 +55,10 @@ function createRequireAuth(store) {
     }
     store.identify(user);
     req.user = user;
+    try {
+      const { maybeSendWelcomeEmail } = require('../lib/welcomeEmail');
+      maybeSendWelcomeEmail(store, user);
+    } catch { /* non-blocking */ }
     next();
   };
 }

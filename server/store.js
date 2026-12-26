@@ -59,7 +59,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   const kvSyncedKinds = new Set([
     'settings', 'admins', 'iam_roles', 'campaign_manager',
     'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator', 'support_ticket',
-    'contact', 'mail_event', 'account', 'plan'
+    'contact', 'mail_event', 'account', 'plan', 'welcome_sent'
   ]);
   const kvUrl = process.env.SUPABASE_URL || '';
   const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';

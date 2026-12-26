@@ -556,3 +556,13 @@ test('store: deleting a campaign or clearing delivery feed never refunds monthly
     store.close();
   }
 });
+
+test('welcomeEmail: builds branded 3D HTML with escaped user name and Ascent Circle footer', () => {
+  const { buildWelcomeEmailHtml } = require('../server/lib/welcomeEmail');
+  const html = buildWelcomeEmailHtml('Harsh <script>');
+  assert.ok(html.includes('Harsh &lt;script&gt;'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('txupfqcyrtjwjveqtfxp.supabase.co/storage/v1/object/public/Mailpilot/icon-192.png'));
+  assert.ok(html.includes('Powered by'));
+  assert.ok(html.includes('Ascent Circle'));
+});
