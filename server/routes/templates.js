@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const { getDesignLimit } = require('./studio');
 
 function createTemplatesRouter(store, requireAuth) {
   const router = express.Router();
@@ -8,7 +9,9 @@ function createTemplatesRouter(store, requireAuth) {
     try {
       const data = store.items(req.user.id, 'template')
         .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
-      res.json({ success: true, data });
+      const { limit, planName } = getDesignLimit(store, req.user.id);
+      const count = data.length + store.items(req.user.id, 'design').length;
+      res.json({ success: true, data, designCount: count, designLimit: limit, planName });
     } catch {
       res.status(500).json({ success: false, error: 'Unable to load templates.' });
     }
@@ -31,6 +34,16 @@ function createTemplatesRouter(store, requireAuth) {
         : 'tpl_' + crypto.randomBytes(8).toString('hex');
       const now = new Date().toISOString();
       const existing = store.read(req.user.id, 'template', id);
+      if (!existing) {
+        const { limit, planName } = getDesignLimit(store, req.user.id);
+        const count = store.items(req.user.id, 'design').length + store.items(req.user.id, 'template').length;
+        if (count >= limit) {
+          return res.status(403).json({
+            success: false,
+            error: `Design limit reached (${count}/${limit} on ${planName} plan — Free: 5, Pro: 10, Business: 20). Remove an old design or upgrade your plan.`
+          });
+        }
+      }
       const record = {
         id,
         name,

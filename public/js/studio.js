@@ -92,7 +92,7 @@
       segments:()=>panel('Saved segments',button('New segment','segment','',true),db.segment.map(s=>row(s.name,
         `${segmentMembers(s).length} eligible · ${s.group || 'All groups'} · ${s.activity} · ${s.days} days`,
         button('Use audience','use',s.id)+remove('segment',s.id))).join('')||empty('Build a list from group, organization and recent engagement.')),
-      team:()=>panel('Shared designs','<a class="btn btn-primary" href="composer.html">Open composer</a>',`<p>Use Publish design in Composer to add an email here. Accepted teammates can see all published designs. Editors can update them. Your contacts and sending account stay private.</p>`+
+      team:()=>panel(`Shared designs${typeof db.designLimit==='number'?` (${db.designCount ?? db.design.length}/${db.designLimit})`:''}`,'<a class="btn btn-primary" href="composer.html">Open composer</a>',`<p>Use <strong>Publish design</strong> in Composer to save a design here (Free: 5 · Pro: 10 · Business: 20). Accepted teammates can view or edit published designs. Your contacts and sending account stay private.</p>`+
         (db.design.map(d=>row(d.name,d.subject,button('Preview','preview',d.id)+button('Edit','edit',d.id)+remove('design',d.id))).join('')||empty('Your published designs will appear here.')))+
         panel('Teammates',button('Invite','invite'),db.collaborator.map(c=>row(c.email,`${c.role} · ${c.accepted?'Joined':'Invited'}`,remove('collaborator',c.id))).join('') || '<p>Invitations appear here when the invited person signs in with their verified address.</p>')+
         db.shared.map(i=>panel('Designs from '+i.by,i.accepted?button('Leave','leave',i.id):button('Accept','accept',i.id,true)+button('Decline','leave',i.id),

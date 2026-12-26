@@ -566,3 +566,26 @@ test('welcomeEmail: builds branded 3D HTML with escaped user name and Ascent Cir
   assert.ok(html.includes('Powered by'));
   assert.ok(html.includes('Ascent Circle'));
 });
+
+test('studio: getDesignLimit enforces 5 free, 10 pro, and 20 business saved designs', () => {
+  const { getDesignLimit } = require('../server/routes/studio');
+  const store = openStore(':memory:');
+  try {
+    const admin = { id: 'admin-1', email: 'admin@example.com' };
+    const user = { id: 'user-1', email: 'user@example.com' };
+    store.identify(admin);
+    store.identify(user);
+
+    // Default Free plan -> 5 designs
+    assert.equal(getDesignLimit(store, user.id).limit, 5);
+
+    // Seeded Premium (Pro tier) -> 10 designs, Business -> 20 designs
+    store.assign(admin.id, user.id, { action: 'assign', plan: 'premium' });
+    assert.equal(getDesignLimit(store, user.id).limit, 10);
+
+    store.assign(admin.id, user.id, { action: 'assign', plan: 'business' });
+    assert.equal(getDesignLimit(store, user.id).limit, 20);
+  } finally {
+    store.close();
+  }
+});

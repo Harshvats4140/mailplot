@@ -11,6 +11,20 @@ const requireValue = (value, message, status = 400) => {
 const kinds = ['design', 'flow', 'signup', 'segment', 'collaborator'];
 const verified = user => user.email_confirmed_at && user.email.toLowerCase();
 
+function getDesignLimit(store, userId) {
+  try {
+    const sub = store.subscription(userId);
+    const planId = String(sub?.current?.plan || 'free').toLowerCase();
+    const plan = (sub?.plans || []).find(p => String(p.id).toLowerCase() === planId);
+    const key = `${planId} ${String(plan?.name || '').toLowerCase()}`;
+    if (key.includes('business') || key.includes('enterprise')) return { limit: 20, planName: plan?.name || 'Business' };
+    if (key.includes('pro') || key.includes('premium')) return { limit: 10, planName: plan?.name || 'Premium' };
+    return { limit: 5, planName: plan?.name || 'Free' };
+  } catch {
+    return { limit: 5, planName: 'Free' };
+  }
+}
+
 function createStudioRouter(store, auth, limiter) {
   const router = express.Router();
   const invites = user => store.items(null,'collaborator').filter(invite => invite.email === verified(user));
@@ -20,7 +34,9 @@ function createStudioRouter(store, auth, limiter) {
     const shared = invites(req.user).map(invite => ({
       ...invite, designs: invite.accepted ? store.items(invite.owner,'design') : []
     }));
-    res.json({success:true, ...data, shared, requests:store.items(owner,'request')});
+    const { limit, planName } = getDesignLimit(store, owner);
+    const designCount = data.design.length + store.items(owner, 'template').length;
+    res.json({success:true, ...data, shared, requests:store.items(owner,'request'), designCount, designLimit: limit, planName});
   });
 
   router.post('/api/studio', auth, (req,res) => {
@@ -69,6 +85,16 @@ function createStudioRouter(store, auth, limiter) {
         const subject = trim(req.body.subject,180);
         const html = trim(req.body.html,500001);
         requireValue(subject && html && html.length <= 500000,'Provide a subject and a design of up to 500,000 characters.');
+        if (!previous) {
+          const { limit, planName } = getDesignLimit(store, target);
+          const count = store.items(target, 'design').length + store.items(target, 'template').length;
+          if (count >= limit) {
+            throw Object.assign(
+              new Error(`Design limit reached (${count}/${limit} on ${planName} plan — Free: 5, Pro: 10, Business: 20). Remove an old design or upgrade your plan.`),
+              { status: 403 }
+            );
+          }
+        }
         data = {...data,subject,html,editedBy:user.email};
         break;
       }
@@ -152,4 +178,4 @@ function createStudioRouter(store, auth, limiter) {
   });
   return router;
 }
-module.exports = { createStudioRouter };
+module.exports = { createStudioRouter, getDesignLimit };

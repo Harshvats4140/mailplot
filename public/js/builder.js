@@ -46,9 +46,16 @@
     setViewport('desktop');
     showToast(active?'Simulated dark mode. Email clients may render colors differently.':'Light preview');
   };
-  $('pilot-publish').onclick=()=>{
-    const el=modal('Publish a design',`<form class="pilot-stack">
-      <p>This saves a copy for automations and A/B tests. All accepted teammates can view it.</p>
+  $('pilot-publish').onclick=async()=>{
+    let quotaNote='Saved design limits: Free 5 · Pro 10 · Business 20.';
+    try{
+      const info=await workspaceRequest('/api/studio');
+      if(info && typeof info.designLimit==='number'){
+        quotaNote=`Saved designs: ${info.designCount} / ${info.designLimit} on ${info.planName||'Free'} plan (Free: 5 · Pro: 10 · Business: 20).`;
+      }
+    }catch{}
+    const el=modal('Publish design',`<form class="pilot-stack">
+      <p>Publishes this design for <strong>Automations</strong>, <strong>A/B tests</strong>, and <strong>Team designs</strong>. ${h(quotaNote)}</p>
       <label>Design name<input name="name" required maxlength="100" value="${h(subject.value.slice(0,100))}"></label>
       <label>Subject<input name="subject" required maxlength="180" value="${h(subject.value)}"></label>
       <button class="btn btn-primary">Publish design</button></form>`);
