@@ -11,12 +11,12 @@
   ];
 
   const CAPTIONS = [
-    'Pilot is folding your paper plane…',
+    'Pilot is warming up the engine…',
     'Choosing the cleanest layout for Gmail & Outlook…',
     'Adding a warm human touch to your message…',
     'Polishing the subject line so people open it…',
+    'Tip: Tap LAND NOW or press Space before the plane flies away!',
     'Checking mobile spacing so it shines on phones…',
-    'Tip: Tap or press Space to fly through the clouds!',
     'Almost landed — finishing your button & footer…'
   ];
 
@@ -29,175 +29,344 @@
   let captionIdx = 0;
   let gameState = null;
 
-  function resetGame() {
-    gameState = {
-      planeY: 75,
-      vel: 0,
-      score: 0,
-      best: Number(localStorage.getItem('mp_pilot_game_best') || 0),
-      over: false,
-      started: false,
-      tick: 0,
-      clouds: [],
-      coins: []
-    };
-    const scoreEl = document.getElementById('ai-game-score');
-    const bestEl = document.getElementById('ai-game-best');
-    if (scoreEl) scoreEl.textContent = '0';
-    if (bestEl) bestEl.textContent = String(gameState.best);
+  function loadBestScore() { return Number(localStorage.getItem('mp_aviator_best') || 0); }
+  function loadBestMult() { return Number(localStorage.getItem('mp_aviator_best_mult') || 1); }
+
+  function sampleCrashMultiplier() {
+    // Fun fair distribution: mostly 1.2x–4x with occasional thrilling 5x–12x flights
+    const r = Math.random();
+    if (r < 0.08) return 1 + Math.random() * 0.25;
+    const raw = 0.94 / (1 - Math.random() * 0.92);
+    return Math.min(18, Math.max(1.12, Number(raw.toFixed(2))));
   }
 
-  function flapPlane() {
-    if (!gameState) resetGame();
-    if (gameState.over) {
-      resetGame();
-      gameState.started = true;
-      gameState.vel = -4.3;
+  function renderHistory() {
+    const strip = document.getElementById('ai-aviator-history');
+    if (!strip || !gameState) return;
+    if (!gameState.history.length) {
+      strip.innerHTML = '<span class="avi-hist avi-low">Ready for takeoff</span>';
       return;
     }
-    gameState.started = true;
-    gameState.vel = -4.3;
+    strip.innerHTML = gameState.history.slice(0, 6).map(v => {
+      const cls = v >= 3.5 ? 'avi-gold' : v >= 1.8 ? 'avi-blue' : 'avi-low';
+      return `<span class="avi-hist ${cls}">${v.toFixed(2)}x</span>`;
+    }).join('');
   }
 
-  function drawPlane(ctx, x, y, tilt) {
+  function syncGameHud() {
+    const g = gameState;
+    if (!g) return;
+    const scoreEl = document.getElementById('ai-game-score');
+    const bestEl = document.getElementById('ai-game-best');
+    const btn = document.getElementById('ai-aviator-btn');
+    if (scoreEl) scoreEl.textContent = String(g.score);
+    if (bestEl) bestEl.textContent = `${g.bestMult.toFixed(2)}x`;
+    if (!btn) return;
+    if (g.phase === 'flying') {
+      const pts = Math.round(100 * g.mult);
+      btn.textContent = `LAND NOW (+${pts} pts)`;
+      btn.className = 'btn btn-sm avi-btn avi-btn-land';
+    } else if (g.phase === 'landed') {
+      btn.textContent = `FLY AGAIN (Streak ${g.streak})`;
+      btn.className = 'btn btn-sm avi-btn avi-btn-go';
+    } else if (g.phase === 'crashed') {
+      btn.textContent = 'FLY AGAIN';
+      btn.className = 'btn btn-sm avi-btn avi-btn-go';
+    } else {
+      btn.textContent = 'TAKE OFF';
+      btn.className = 'btn btn-sm avi-btn avi-btn-go';
+    }
+  }
+
+  function resetGame() {
+    let savedHistory = [];
+    try { savedHistory = JSON.parse(localStorage.getItem('mp_aviator_hist') || '[]').slice(0, 6); } catch {}
+    gameState = {
+      phase: 'idle', // idle | flying | landed | crashed
+      mult: 1.0,
+      crashAt: 2.5,
+      elapsed: 0,
+      lastTs: 0,
+      score: 0,
+      streak: 0,
+      best: loadBestScore(),
+      bestMult: loadBestMult(),
+      history: savedHistory,
+      lastReward: 0,
+      planeX: 46,
+      planeY: 122,
+      flyAwayOffset: 0,
+      particles: [],
+      stars: Array.from({ length: 28 }, () => ({
+        x: Math.random() * 560,
+        y: Math.random() * 145,
+        r: 0.7 + Math.random() * 1.4,
+        tw: Math.random() * Math.PI * 2
+      }))
+    };
+    renderHistory();
+    syncGameHud();
+  }
+
+  function startFlight() {
+    if (!gameState) resetGame();
+    const g = gameState;
+    g.phase = 'flying';
+    g.mult = 1.0;
+    g.elapsed = 0;
+    g.lastTs = performance.now();
+    g.crashAt = sampleCrashMultiplier();
+    g.flyAwayOffset = 0;
+    g.lastReward = 0;
+    g.particles = [];
+    syncGameHud();
+  }
+
+  function landPlane() {
+    const g = gameState;
+    if (!g || g.phase !== 'flying') return;
+    g.phase = 'landed';
+    g.streak++;
+    const streakBonus = g.streak >= 3 ? Math.round(g.streak * 15) : 0;
+    g.lastReward = Math.round(100 * g.mult) + streakBonus;
+    g.score += g.lastReward;
+    if (g.score > g.best) {
+      g.best = g.score;
+      localStorage.setItem('mp_aviator_best', String(g.best));
+    }
+    if (g.mult > g.bestMult) {
+      g.bestMult = g.mult;
+      localStorage.setItem('mp_aviator_best_mult', String(g.bestMult));
+    }
+    g.history.unshift(Number(g.mult.toFixed(2)));
+    g.history = g.history.slice(0, 6);
+    localStorage.setItem('mp_aviator_hist', JSON.stringify(g.history));
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 1.2 + Math.random() * 3.4;
+      g.particles.push({ x: g.planeX, y: g.planeY, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color: i % 2 ? '#ffd641' : '#34d399' });
+    }
+    renderHistory();
+    syncGameHud();
+  }
+
+  function aviatorAction() {
+    if (!gameState) resetGame();
+    if (gameState.phase === 'flying') landPlane();
+    else startFlight();
+  }
+
+  function drawAviatorPlane(ctx, x, y, tilt, tick) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(Math.max(-0.45, Math.min(0.55, tilt)));
-    ctx.fillStyle = '#ffffff';
+    ctx.rotate(tilt);
+
+    // Glow halo
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    glow.addColorStop(0, 'rgba(255, 77, 94, 0.55)');
+    glow.addColorStop(1, 'rgba(255, 77, 94, 0)');
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.moveTo(15, 0);
-    ctx.lineTo(-12, -9);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, 9);
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tail fin
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(-22, -10);
+    ctx.lineTo(-10, -2);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#dbeafe';
+
+    // Fuselage
+    ctx.fillStyle = '#ff3b5c';
     ctx.beginPath();
-    ctx.moveTo(15, 0);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, 9);
+    ctx.moveTo(18, 0);
+    ctx.quadraticCurveTo(6, -7, -18, -2);
+    ctx.lineTo(-18, 3);
+    ctx.quadraticCurveTo(6, 7, 18, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#ffd641';
-    ctx.lineWidth = 2;
+
+    // Cockpit window
+    ctx.fillStyle = '#e0f2fe';
     ctx.beginPath();
-    ctx.moveTo(-13, 0);
-    ctx.lineTo(-22, 0);
+    ctx.ellipse(2, -3, 5.5, 2.8, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wing stripe
+    ctx.fillStyle = '#ffd641';
+    ctx.beginPath();
+    ctx.moveTo(4, 1);
+    ctx.lineTo(-10, 8);
+    ctx.lineTo(-13, 6);
+    ctx.lineTo(-2, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Spinning propeller
+    const propH = 5 + Math.abs(Math.sin(tick * 0.9)) * 9;
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(19, -propH);
+    ctx.lineTo(19, propH);
     ctx.stroke();
+
     ctx.restore();
   }
 
-  function drawGameFrame() {
+  function drawGameFrame(now = performance.now()) {
     const canvas = document.getElementById('ai-game-canvas');
     if (!canvas || !gameRunning) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
     const H = canvas.height;
     const g = gameState;
+    const dt = g.lastTs ? Math.min(0.05, (now - g.lastTs) / 1000) : 0.016;
+    g.lastTs = now;
 
+    // Deep aviator radar sky
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0f2c82');
-    sky.addColorStop(0.7, '#2959ed');
-    sky.addColorStop(1, '#7ea5ff');
+    sky.addColorStop(0, '#090f24');
+    sky.addColorStop(0.65, '#121f46');
+    sky.addColorStop(1, '#1d3169');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle moving distant stars/clouds
-    ctx.fillStyle = 'rgba(255,255,255,0.2)';
-    for (let i = 0; i < 6; i++) {
-      const cx = ((i * 110 - g.tick * 0.6) % (W + 120) + (W + 120)) % (W + 120) - 40;
-      const cy = 22 + (i % 3) * 34;
+    // Subtle radar grid
+    ctx.strokeStyle = 'rgba(126, 165, 255, 0.1)';
+    ctx.lineWidth = 1;
+    for (let x = 40; x < W; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 26; y < H; y += 32) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Twinkling stars
+    const starSpeed = g.phase === 'flying' ? 32 : 8;
+    for (const s of g.stars) {
+      s.x -= starSpeed * dt;
+      if (s.x < 0) { s.x = W; s.y = Math.random() * (H - 12); }
+      const alpha = 0.3 + 0.5 * Math.abs(Math.sin(now / 650 + s.tw));
+      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Advance flight physics
+    if (g.phase === 'flying') {
+      g.elapsed += dt;
+      g.mult = Math.max(1.0, Math.exp(g.elapsed * 0.24));
+      if (g.mult >= g.crashAt) {
+        g.mult = g.crashAt;
+        g.phase = 'crashed';
+        g.streak = 0;
+        g.history.unshift(Number(g.crashAt.toFixed(2)));
+        g.history = g.history.slice(0, 6);
+        localStorage.setItem('mp_aviator_hist', JSON.stringify(g.history));
+        renderHistory();
+        syncGameHud();
+      } else {
+        syncGameHud();
+      }
+    } else if (g.phase === 'crashed') {
+      g.flyAwayOffset += dt * 360;
+    }
+
+    // Compute curve progress
+    const p = g.phase === 'idle' ? 0.08 : Math.min(1, g.elapsed / 7.5);
+    const startX = 28;
+    const startY = H - 20;
+    const targetX = startX + p * (W - 115);
+    const targetY = startY - Math.pow(p, 0.85) * (H - 48);
+    g.planeX = g.phase === 'crashed' ? targetX + g.flyAwayOffset : targetX;
+    g.planeY = g.phase === 'crashed' ? targetY - g.flyAwayOffset * 0.45 : targetY;
+
+    // Draw glowing curve & fill
+    if (g.phase !== 'crashed') {
+      const curveGrad = ctx.createLinearGradient(startX, startY, targetX, targetY);
+      if (g.phase === 'landed') {
+        curveGrad.addColorStop(0, 'rgba(16,185,129,0.06)');
+        curveGrad.addColorStop(1, 'rgba(52,211,153,0.45)');
+      } else {
+        curveGrad.addColorStop(0, 'rgba(255,59,92,0.08)');
+        curveGrad.addColorStop(1, 'rgba(255,59,92,0.46)');
+      }
+
       ctx.beginPath();
-      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
-      ctx.arc(cx + 12, cy + 2, 10, 0, Math.PI * 2);
+      ctx.moveTo(startX, startY);
+      const cpX = startX + (targetX - startX) * 0.58;
+      const cpY = startY;
+      ctx.quadraticCurveTo(cpX, cpY, targetX, targetY);
+      ctx.lineTo(targetX, startY);
+      ctx.closePath();
+      ctx.fillStyle = curveGrad;
       ctx.fill();
-    }
 
-    if (g.started && !g.over) {
-      g.tick++;
-      g.vel += 0.24;
-      g.planeY += g.vel;
-
-      if (g.tick % 78 === 0) {
-        const gap = 58;
-        const topH = 22 + Math.random() * (H - gap - 44);
-        g.clouds.push({ x: W + 20, topH, gap, passed: false });
-        g.coins.push({ x: W + 34, y: topH + gap / 2, taken: false });
-      }
-
-      for (const c of g.clouds) {
-        c.x -= 2.4;
-        if (!c.passed && c.x + 28 < 74) {
-          c.passed = true;
-          g.score++;
-        }
-        if (74 + 11 > c.x && 74 - 10 < c.x + 26) {
-          if (g.planeY - 7 < c.topH || g.planeY + 7 > c.topH + c.gap) {
-            g.over = true;
-          }
-        }
-      }
-      g.clouds = g.clouds.filter(c => c.x > -40);
-
-      for (const coin of g.coins) {
-        coin.x -= 2.4;
-        if (!coin.taken && Math.hypot(coin.x - 74, coin.y - g.planeY) < 16) {
-          coin.taken = true;
-          g.score += 2;
-        }
-      }
-      g.coins = g.coins.filter(c => c.x > -20 && !c.taken);
-
-      if (g.planeY < 8 || g.planeY > H - 8) g.over = true;
-
-      if (g.score > g.best) {
-        g.best = g.score;
-        localStorage.setItem('mp_pilot_game_best', String(g.best));
-      }
-      const scoreEl = document.getElementById('ai-game-score');
-      const bestEl = document.getElementById('ai-game-best');
-      if (scoreEl) scoreEl.textContent = String(g.score);
-      if (bestEl) bestEl.textContent = String(g.best);
-    } else if (!g.started) {
-      g.tick++;
-      g.planeY = H / 2 + Math.sin(g.tick * 0.08) * 10;
-    }
-
-    // Draw cloud gates
-    for (const c of g.clouds) {
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillRect(c.x, 0, 26, c.topH);
-      ctx.fillRect(c.x, c.topH + c.gap, 26, H - (c.topH + c.gap));
-      ctx.fillStyle = '#dbeafe';
-      ctx.fillRect(c.x - 2, c.topH - 8, 30, 8);
-      ctx.fillRect(c.x - 2, c.topH + c.gap, 30, 8);
-    }
-
-    // Draw golden mail coins
-    for (const coin of g.coins) {
-      ctx.save();
-      ctx.translate(coin.x, coin.y);
-      ctx.fillStyle = '#ffd641';
-      ctx.fillRect(-7, -5, 14, 10);
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(-7, -5);
-      ctx.lineTo(0, 1);
-      ctx.lineTo(7, -5);
+      ctx.moveTo(startX, startY);
+      ctx.quadraticCurveTo(cpX, cpY, targetX, targetY);
+      ctx.strokeStyle = g.phase === 'landed' ? '#34d399' : '#ff3b5c';
+      ctx.lineWidth = 3.2;
+      ctx.shadowColor = g.phase === 'landed' ? '#10b981' : '#ff3b5c';
+      ctx.shadowBlur = 10;
       ctx.stroke();
-      ctx.restore();
+      ctx.shadowBlur = 0;
     }
 
-    drawPlane(ctx, 74, g.planeY, g.vel * 0.08);
+    // Draw landing sparkles
+    for (const pt of g.particles) {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life -= dt * 1.9;
+      if (pt.life > 0) {
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = pt.life;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    g.particles = g.particles.filter(pt => pt.life > 0);
 
-    if (!g.started || g.over) {
-      ctx.fillStyle = 'rgba(10, 21, 59, 0.42)';
-      ctx.fillRect(0, 0, W, H);
+    // Draw Aviator plane
+    const bob = g.phase === 'idle' ? Math.sin(now / 260) * 5 : 0;
+    const tilt = g.phase === 'idle' ? -0.18 : -0.34;
+    if (g.planeX < W + 60) {
+      drawAviatorPlane(ctx, g.planeX, g.planeY + bob, tilt, now / 30);
+    }
+
+    // Central HUD multiplier
+    ctx.textAlign = 'center';
+    if (g.phase === 'idle') {
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 14px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(g.over ? `Score: ${g.score} — Click or press Space to fly again` : 'Pilot Mail Run · Click or press Space to play!', W / 2, H / 2 + 5);
+      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText('PILOT AVIATOR', W / 2, H / 2 - 4);
+      ctx.fillStyle = '#ffd641';
+      ctx.font = '600 12.5px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Tap TAKE OFF or press Space · Land before fly-away!', W / 2, H / 2 + 18);
+    } else if (g.phase === 'flying') {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 38px system-ui, -apple-system, sans-serif';
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(`${g.mult.toFixed(2)}x`, W / 2, H / 2 + 12);
+      ctx.shadowBlur = 0;
+    } else if (g.phase === 'landed') {
+      ctx.fillStyle = '#34d399';
+      ctx.font = '800 32px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${g.mult.toFixed(2)}x`, W / 2, H / 2 + 2);
+      ctx.fillStyle = '#ffd641';
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`LANDED SAFELY · +${g.lastReward} pts`, W / 2, H / 2 + 24);
+    } else {
+      ctx.fillStyle = '#ff5a6e';
+      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText('FLEW AWAY!', W / 2, H / 2 - 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 28px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${g.crashAt.toFixed(2)}x`, W / 2, H / 2 + 26);
     }
 
     gameRaf = requestAnimationFrame(drawGameFrame);
@@ -278,10 +447,15 @@
                 </div>
                 <div class="ai-lounge" id="ai-lounge" hidden>
                   <div class="ai-lounge-head">
-                    <span class="ai-caption" id="ai-caption">Pilot is folding your paper plane…</span>
-                    <span class="ai-game-meta">Score: <b id="ai-game-score">0</b> &middot; Best: <b id="ai-game-best">0</b></span>
+                    <span class="ai-caption" id="ai-caption">Pilot is warming up the engine…</span>
+                    <span class="ai-game-meta">Pts: <b id="ai-game-score">0</b> &middot; Best: <b id="ai-game-best">1.00x</b></span>
                   </div>
-                  <canvas class="ai-game-canvas" id="ai-game-canvas" width="560" height="150" aria-label="Pilot Mail Run mini-game"></canvas>
+                  <div class="avi-history" id="ai-aviator-history"></div>
+                  <canvas class="ai-game-canvas" id="ai-game-canvas" width="560" height="150" aria-label="Pilot Aviator mini-game"></canvas>
+                  <div class="avi-controls">
+                    <button type="button" class="btn btn-sm avi-btn avi-btn-go" id="ai-aviator-btn">TAKE OFF</button>
+                    <span class="avi-note">For fun only · Space or click to play</span>
+                  </div>
                 </div>
               </div>
               <p class="ai-engine-note" id="ai-engine-note">
@@ -342,14 +516,15 @@
         const tag = document.activeElement?.tagName;
         if (tag !== 'TEXTAREA' && tag !== 'INPUT' && tag !== 'SELECT') {
           e.preventDefault();
-          flapPlane();
+          aviatorAction();
         }
       }
     });
     document.getElementById('ai-game-canvas')?.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      flapPlane();
+      aviatorAction();
     });
+    document.getElementById('ai-aviator-btn')?.addEventListener('click', aviatorAction);
 
     document.getElementById('ai-quick-chips').addEventListener('click', (e) => {
       const btn = e.target.closest('.ai-chip');
