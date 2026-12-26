@@ -1163,7 +1163,8 @@ function mapCampaignToMeta(c) {
     smtpBatchSize: c.smtp_batch_size || '50',
     smtpBatchPause: c.smtp_batch_pause || '10',
     audienceFilter: c.audience_filter || 'all',
-    audienceGroup: c.audience_group || ''
+    audienceGroup: c.audience_group || '',
+    audienceSelectedIds: Array.isArray(c.audience_selected_ids) ? c.audience_selected_ids.map(String) : []
   };
 }
 
@@ -1205,6 +1206,9 @@ function mapMetaToCampaign(meta, campaign) {
   campaign.smtp_batch_pause = meta.smtpBatchPause || '10';
   campaign.audience_filter = meta.audienceFilter || 'all';
   campaign.audience_group = meta.audienceGroup || '';
+  campaign.audience_selected_ids = Array.isArray(meta.audienceSelectedIds)
+    ? [...new Set(meta.audienceSelectedIds.map(String).filter(Boolean))]
+    : (Array.isArray(campaign.audience_selected_ids) ? campaign.audience_selected_ids.map(String) : []);
   if (isGenericCampaignName(campaign.name)) {
     const derived = deriveCampaignName(meta, '');
     if (derived) {
@@ -1270,6 +1274,10 @@ function injectCampaignModal() {
       newCamp.sent_count = 0;
       newCamp.failed_count = 0;
     }
+    // Each new campaign starts with its own isolated member list (never copies previous campaign's recipients)
+    newCamp.audience_filter = 'selected';
+    newCamp.audience_group = '';
+    newCamp.audience_selected_ids = [];
     
     if (!await saveCampaignRemote(newCamp)) return;
     STATE.campaigns.push(newCamp);

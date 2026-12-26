@@ -86,12 +86,12 @@
     for (const a of nav.children) a.setAttribute('aria-current',a.hash==='#'+key?'page':'false');
     const views = {
       calendar,reports,
-      forms:()=>panel('Signup forms',button('Create form','signup','',true),db.signup.map(f=>row(f.name,f.group,button('Link & embed','embed',f.id)+remove('signup',f.id))).join('') || empty('Publish a branded subscription page or embed a form on your site.'))+
-        panel('Review requests',button('Refresh','refresh'),db.requests.map(r=>row(r.email,`${r.name} · ${r.title} · ${date(r.at)}`,button('Approve','approve',r.id,true)+button('Dismiss','remove-request',r.id))).join('') || '<p>Submitted addresses need your approval before they join a list.</p>'),
+      forms:()=>panel('Signup forms',button('Create form','signup','',true),db.signup.map(f=>row(f.name,`${f.group}${f.askBirthday?' · asks birth date':''}`,button('Link & embed','embed',f.id)+remove('signup',f.id))).join('') || empty('Publish a branded subscription page or embed a form on your site.'))+
+        panel('Review requests',button('Refresh','refresh'),db.requests.map(r=>row(r.email,`${r.name} · ${r.title}${r.birthday?' · Born '+r.birthday:''} · ${date(r.at)}`,button('Approve','approve',r.id,true)+button('Dismiss','remove-request',r.id))).join('') || '<p>Submitted addresses need your approval before they join a list.</p>'),
       flows:()=>panel('Email sequences',button('New automation','flow','',true),db.flow.map(f=>row(f.name,
         `${f.active?'Active':'Paused'} · ${f.trigger} · ${f.group||'All groups'} · `+f.steps.map(s=>`Day ${s.day} — ${s.subject}`).join(' → '),
         button(f.active?'Pause':'Resume','toggle',f.id)+remove('flow',f.id))).join('') || empty('Welcome new members, send birthday wishes or follow up with a drip sequence.'))+
-        panel('How it works','',`<p>Publish a design from Composer, then choose one or more steps. Welcome sequences start for new server contacts. Birthday sequences use the birthday field and UTC dates. Paused welcome steps catch up on resume. Changes to a design do not alter an active sequence.</p>`),
+        panel('How it works','',`<p>Publish a design from Composer, then choose one or more steps. Welcome sequences start for new server contacts. <strong>Birthday sequences</strong> read each member’s birth date (<code>YYYY-MM-DD</code> in UTC) — collect it via <strong>Members → Edit</strong>, CSV/Excel import (<code>birthday</code> column), or a <strong>Signup form</strong> with <em>Ask for birth date</em> checked. Paused welcome steps catch up on resume. Changes to a design do not alter an active sequence.</p>`),
       segments:()=>panel('Saved segments',button('New segment','segment','',true),db.segment.map(s=>row(s.name,
         `${segmentMembers(s).length} eligible · ${s.group || 'All groups'} · ${s.activity} · ${s.days} days`,
         button('Use audience','use',s.id)+remove('segment',s.id))).join('')||empty('Build a list from group, organization and recent engagement.')),
@@ -120,13 +120,54 @@
     form(el,callback);
     return el;
   }
+  function openSignupModal(defaultAskBirthday = false) {
+    popup('New signup form',
+      input('name','Form title', defaultAskBirthday ? 'required value="Birthday Club"' : 'required')+
+      input('description','Description', defaultAskBirthday ? 'value="Share your birth date to receive birthday wishes!"' : '')+
+      input('group','Destination group','value="General" required')+
+      input('logo','Logo URL (optional)','type="url" placeholder="https://"')+
+      input('color','Brand color','type="color" value="#2959ed"')+
+      `<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="askBirthday" value="1"${defaultAskBirthday?' checked':''}> Ask for birth date (required for Birthday emails)</label>`,
+      'Publish form',
+      v=>change({kind:'signup',...v,askBirthday:Boolean(v.askBirthday)}));
+  }
   function workflow() {
     if(!db.design.length) return modal('Publish a design first','<p>Click <strong>Publish design</strong> in the Composer toolbar, then return here to create your first sequence.</p><a class="btn btn-primary" href="composer.html">Open composer</a>');
-    const el = popup('New automation',input('name','Sequence name')+select('trigger','Start when',{welcome:'A member joins',birthday:'A member has a birthday'})+group()+
+    const el = popup('New automation',
+      input('name','Sequence name')+
+      select('trigger','Start when',{welcome:'A member joins',birthday:'A member has a birthday'})+
+      group()+
+      `<div id="flow-bday-guide" hidden style="padding:12px 14px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);font-size:13px;line-height:1.5">
+        <strong style="display:block;margin-bottom:4px">How will we know each member’s birth date?</strong>
+        <p id="flow-bday-stats" style="margin:0 0 8px;color:var(--text2)"></p>
+        <div class="pilot-row" style="gap:8px;flex-wrap:wrap">
+          <a href="members.html" class="btn btn-outline btn-sm">Add birth dates in Members</a>
+          <button type="button" class="btn btn-outline btn-sm" id="flow-bday-signup">Create signup form with birth date</button>
+        </div>
+      </div>`+
       '<p>Each delay is measured from the trigger. Day 0 sends on the same day.</p><div class="pilot-stack" id="flow-steps"></div><button type="button" class="btn btn-outline">+ Add follow-up</button>',
       'Activate sequence',(values,f)=>change({kind:'flow',name:values.name,trigger:values.trigger,group:values.group,
         steps:[...f.querySelectorAll('.flow-step')].map(step=>({design:step.querySelector('select').value,day:+step.querySelector('input').value}))}));
-    const add = el.querySelector('form button[type=button]');
+    const triggerSel = el.querySelector('[name=trigger]');
+    const groupInput = el.querySelector('[name=group]');
+    const bdayGuide = el.querySelector('#flow-bday-guide');
+    const bdayStats = el.querySelector('#flow-bday-stats');
+    const updateBdayGuide = () => {
+      const isBday = triggerSel.value === 'birthday';
+      bdayGuide.hidden = !isBday;
+      if (!isBday) return;
+      const targetGroup = groupInput.value.trim();
+      const pool = contacts.filter(c => !c.is_deleted && !c.custom?.user_hidden && (!targetGroup || c.group === targetGroup));
+      const withBday = pool.filter(c => /^\d{4}-\d{2}-\d{2}$|^\d{2}-\d{2}$/.test(String(c.custom?.birthday || '').trim())).length;
+      const missing = pool.length - withBday;
+      bdayStats.innerHTML = pool.length
+        ? `<strong>${withBday} of ${pool.length}</strong> members${targetGroup?` in “${h(targetGroup)}”`:''} have a birth date saved.${missing?` <strong>${missing} missing</strong> — add them in Members (or CSV <code>birthday</code> column), or share a Signup form that asks for birth date.`:' Everyone is ready!'}`
+        : `No contacts yet. Create a <strong>Signup form</strong> asking for birth date, or add members with a birth date in <strong>Members</strong>.`;
+    };
+    triggerSel.addEventListener('change', updateBdayGuide);
+    groupInput.addEventListener('input', updateBdayGuide);
+    el.querySelector('#flow-bday-signup').onclick = () => { el.close(); openSignupModal(true); };
+    const add = el.querySelector('#flow-steps + button');
     const box = el.querySelector('#flow-steps');
     add.onclick = ()=>{
       if(box.children.length>=10)return;
@@ -169,7 +210,7 @@
       case 'approve':await change({kind:'request',action,id});break;
       case 'leave':case 'accept':await change({action,id});break;
       case 'invite':popup('Invite a teammate',input('email','Verified email','type="email" required')+select('role','Design access',{viewer:'Viewer',editor:'Editor'})+'<p>This creates an in-app invitation. No email will be sent.</p>','Invite',v=>change({kind:'collaborator',...v}));break;
-      case 'signup':popup('New signup form',input('name','Form title')+input('description','Description','')+input('group','Destination group','value="General" required')+input('logo','Logo URL (optional)','type="url" placeholder="https://"')+input('color','Brand color','type="color" value="#2959ed"'),'Publish form',v=>change({kind:'signup',...v}));break;
+      case 'signup':openSignupModal(false);break;
       case 'embed': {
         const url = API_BASE_URL+'/api/join/'+encodeURIComponent(id);
         const el = modal('Share form',`<a href="${h(url)}" target="_blank" rel="noopener">View hosted form ↗</a>

@@ -166,10 +166,10 @@ function initMembers() {
 
   // Sample CSV / Excel sheet downloads
   const SAMPLE_ROWS = [
-    ['name', 'email', 'college', 'phone', 'group'],
-    ['Aarav Sharma', 'aarav.sharma@example.com', 'Delhi University', '+91 9876543210', 'Students'],
-    ['Priya Nair', 'priya.nair@example.com', 'IIT Bombay', '+91 9123456780', 'VIP'],
-    ['Rohan Verma', 'rohan.verma@example.com', 'BITS Pilani', '+91 9988776655', 'General']
+    ['name', 'email', 'college', 'phone', 'group', 'birthday'],
+    ['Aarav Sharma', 'aarav.sharma@example.com', 'Delhi University', '+91 9876543210', 'Students', '2003-08-14'],
+    ['Priya Nair', 'priya.nair@example.com', 'IIT Bombay', '+91 9123456780', 'VIP', '2002-03-27'],
+    ['Rohan Verma', 'rohan.verma@example.com', 'BITS Pilani', '+91 9988776655', 'General', '']
   ];
   document.getElementById('btn-download-sample-csv')?.addEventListener('click', () => {
     const csv = SAMPLE_ROWS.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
@@ -733,7 +733,7 @@ function parseCSV(text) {
   const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim().length > 0);
   if (lines.length < 2) return [];
   const headers = splitCSVLine(lines[0]).map(h => h.trim());
-  const standardFields = ['name', 'full name', 'fullname', 'email', 'email address', 'college', 'organization', 'org', 'company', 'phone', 'phone number', 'mobile', 'group', 'tag', 'category'];
+  const standardFields = ['name', 'full name', 'fullname', 'email', 'email address', 'college', 'organization', 'org', 'company', 'phone', 'phone number', 'mobile', 'group', 'tag', 'category', 'birthday', 'birth date', 'birth_date', 'birthdate', 'dob'];
 
   return lines.slice(1).map(line => {
     const vals = splitCSVLine(line);
@@ -745,8 +745,10 @@ function parseCSV(text) {
     const collegeKey = headers.find(h => ['college', 'organization', 'org', 'company'].includes(h.toLowerCase()));
     const phoneKey = headers.find(h => ['phone', 'phone number', 'mobile'].includes(h.toLowerCase()));
     const groupKey = headers.find(h => ['group', 'tag', 'category'].includes(h.toLowerCase()));
+    const birthdayKey = headers.find(h => ['birthday', 'birth date', 'birth_date', 'birthdate', 'dob'].includes(h.toLowerCase()));
 
     const custom = {};
+    if (birthdayKey && obj[birthdayKey]) custom.birthday = obj[birthdayKey];
     headers.forEach(h => {
       if (!standardFields.includes(h.toLowerCase())) custom[h] = obj[h];
     });

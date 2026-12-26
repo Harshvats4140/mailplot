@@ -16,6 +16,7 @@ function saveSMTPConfigs() {
     // Do NOT write sensitive SMTP credentials to client-side localStorage!
     meta.audienceFilter = STATE.broadcastAudience || 'all';
     meta.audienceGroup = STATE.broadcastGroup || '';
+    meta.audienceSelectedIds = getCampaignSelectedIds();
 
     localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
 
@@ -370,8 +371,10 @@ function getBroadcastPrefs() {
 }
 
 function getCampaignSelectedIds() {
-  if (STATE.activeCampaign && Array.isArray(STATE.activeCampaign.audience_selected_ids)) {
-    return STATE.activeCampaign.audience_selected_ids.map(String);
+  if (STATE.activeCampaign) {
+    return Array.isArray(STATE.activeCampaign.audience_selected_ids)
+      ? STATE.activeCampaign.audience_selected_ids.map(String)
+      : [];
   }
   try { return JSON.parse(localStorage.getItem('mf_selected_ids') || '[]').map(String); } catch { return []; }
 }
@@ -1082,9 +1085,18 @@ function initBroadcast() {
   loadSMTPConfigs();
 
   if (new URLSearchParams(location.search).has('segment')) {
+    let segIds = [];
+    try { segIds = JSON.parse(localStorage.getItem('mf_selected_ids') || '[]').map(String).filter(Boolean); } catch {}
+    localStorage.removeItem('mf_selected_ids');
     STATE.broadcastAudience = 'selected';
     STATE.broadcastGroup = '';
     STATE.broadcastIndex = 0;
+    if (STATE.activeCampaign) {
+      STATE.activeCampaign.audience_filter = 'selected';
+      STATE.activeCampaign.audience_group = '';
+      STATE.activeCampaign.audience_selected_ids = [...new Set(segIds)];
+      if (typeof saveCampaign === 'function') saveCampaign(STATE.activeCampaign);
+    }
     saveSMTPConfigs();
   }
   updateBroadcastAudience();
@@ -1253,6 +1265,10 @@ function initBroadcast() {
   // Group filter dropdown
   document.getElementById('bc-group-select')?.addEventListener('change', function () {
     STATE.broadcastGroup = this.value;
+    if (STATE.activeCampaign) {
+      STATE.activeCampaign.audience_group = this.value;
+      if (typeof saveCampaign === 'function') saveCampaign(STATE.activeCampaign);
+    }
     updateBroadcastAudience();
     saveSMTPConfigs();
   });

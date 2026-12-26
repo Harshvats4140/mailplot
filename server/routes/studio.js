@@ -57,8 +57,9 @@ function createStudioRouter(store, auth, limiter) {
         const form = store.read(owner,'signup',entry.form);
         requireValue(form,'This signup form was removed.');
         requireValue(!store.recipient(user,false,entry.email),'Address already exists. Review its status in Members.');
-        store.saveContacts(user,false,[{name:entry.name,email:entry.email,group:form.group,
-          custom:{consent:true,signup:entry.form,consent_at:entry.at}}]);
+        const custom = {consent:true,signup:entry.form,consent_at:entry.at};
+        if (entry.birthday) custom.birthday = entry.birthday;
+        store.saveContacts(user,false,[{name:entry.name,email:entry.email,group:form.group,custom}]);
       } else requireValue(action === 'remove','Choose approve or dismiss.');
       store.removeItem(owner,kind,id);
       return res.json({success:true});
@@ -111,7 +112,8 @@ function createStudioRouter(store, auth, limiter) {
         const logo = trim(req.body.logo,512);
         requireValue(!logo || /^https:\/\/[^\s]+$/i.test(logo),'Use an HTTPS logo URL.');
         data = {...data, group:group || 'General',logo,description:trim(req.body.description,240),
-          color:/^#[a-f0-9]{6}$/i.test(color) ? color : '#2959ed'};
+          color:/^#[a-f0-9]{6}$/i.test(color) ? color : '#2959ed',
+          askBirthday: Boolean(req.body.askBirthday)};
         break;
       }
       case 'segment': {
@@ -152,10 +154,14 @@ function createStudioRouter(store, auth, limiter) {
     let result = '';
     if (req.method === 'POST') {
       const email = trim(req.body.email,254).toLowerCase();
+      const birthday = form.askBirthday ? trim(req.body.birthday,20) : '';
       requireValue(emailPattern.test(email) && req.body.consent === 'yes','Please check your email and consent.');
+      if (form.askBirthday) requireValue(/^\d{4}-\d{2}-\d{2}$/.test(birthday),'Please enter your birth date.');
       const pending = store.items(form.owner,'request');
       if (!req.body.website && pending.length < 2000 && !pending.some(r => r.email === email && r.form === form.id)) {
-        store.write(form.owner,'request',{form:form.id,title:form.name,email,name:trim(req.body.name),at:new Date().toISOString()},randomUUID());
+        const requestObj = {form:form.id,title:form.name,email,name:trim(req.body.name),at:new Date().toISOString()};
+        if (birthday) requestObj.birthday = birthday;
+        store.write(form.owner,'request',requestObj,randomUUID());
       }
       result = 'Thank you! Your request has been submitted for review.';
     }
@@ -173,6 +179,7 @@ function createStudioRouter(store, auth, limiter) {
       <main>${form.logo ? `<img alt="" height="44" src="${escapeHtml(form.logo)}">` : ''}<h1>${title}</h1>
       ${result ? `<p>${result}</p>` : `<p>${escapeHtml(form.description)}</p><form method="post">
       <label>Name<input name="name" maxlength="100" autocomplete="name"></label><label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+      ${form.askBirthday ? '<label>Birth date<input type="date" name="birthday" required autocomplete="bday"></label>' : ''}
       <input hidden tabindex="-1" name="website" autocomplete="off"><label><input type="checkbox" name="consent" value="yes" required> I agree to receive emails from this list.</label>
       <button>Subscribe</button></form>`}</main></html>`);
   });

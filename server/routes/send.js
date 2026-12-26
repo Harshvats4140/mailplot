@@ -209,9 +209,8 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           return res.status(400).json({ success: false, error: 'Recipient is outside the selected group.' });
         }
         if (campaign.audience_filter === 'selected' &&
-            Array.isArray(campaign.audience_selected_ids) &&
-            campaign.audience_selected_ids.length > 0 &&
-            !campaign.audience_selected_ids.map(String).includes(String(member.id))) {
+            (!Array.isArray(campaign.audience_selected_ids) ||
+             !campaign.audience_selected_ids.map(String).includes(String(member.id)))) {
           return res.status(400).json({ success: false, error: 'Recipient is outside this campaign’s selected member list.' });
         }
       } catch {
