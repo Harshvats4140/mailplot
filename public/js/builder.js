@@ -69,7 +69,8 @@
       <label>Key detail for inbox preview<input name="detail" maxlength="150"></label>
       <p>Only these two fields are shared with your configured assistant.</p><button class="btn btn-primary">Suggest with Pilot</button></form><div class="pilot-stack" id="subject-results"></div>`);
     form(el,async v=>{
-      const result=await workspaceRequest('/api/ai/pilot',{task:'subject',prompt:v.topic+'\n'+v.detail});
+      const localResult = window.MailPilotLocalLLM?.isLoaded() ? await window.MailPilotLocalLLM.suggestSubjects(v.topic, v.detail).catch(()=>null) : null;
+      const result = localResult || await workspaceRequest('/api/ai/pilot',{task:'subject',prompt:v.topic+'\n'+v.detail});
       const lines=result.answer.split(/\n/).map(l=>l.trim()).filter(Boolean);
       const ideas=lines.slice(0,3);
       $('subject-results').innerHTML=`<small>${h(result.mode)} · Select a subject to apply it.</small>

@@ -77,7 +77,8 @@ const Pilot = (() => {
       <button class="btn btn-primary">Ask Pilot</button></form><p class="pilot-answer" aria-live="polite"></p><button class="btn btn-outline" id="pilot-tour">Take a workspace tour</button>`);
     el.querySelector('#pilot-tour').onclick=()=>{el.close();tour();};
     form(el,async ({question})=>{
-      const result = await workspaceRequest('/api/ai/pilot',{prompt:question+'\nPage: '+_currentPage});
+      const localResult = window.MailPilotLocalLLM?.isLoaded() ? await window.MailPilotLocalLLM.askPilot(question+'\nPage: '+_currentPage).catch(()=>null) : null;
+      const result = localResult || await workspaceRequest('/api/ai/pilot',{prompt:question+'\nPage: '+_currentPage});
       el.querySelector('.pilot-answer').textContent = result.answer + '\n\n' + result.mode;
       return false;
     });
