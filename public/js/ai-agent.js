@@ -265,21 +265,63 @@
               </div>
             </div>
             <div>
-              <label for="ai-prompt-input" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">Describe the email you want (or changes to make)</label>
-              <textarea id="ai-prompt-input" placeholder="e.g. Write a dark-themed birthday invite for a friend with RSVP button and greeting for {{Name}}."></textarea>
+              <label for="ai-prompt-input" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">What should this email say?</label>
+              <textarea id="ai-prompt-input" placeholder="e.g. Write a wedding invitation with a warm tone, or a product launch update for members."></textarea>
             </div>
-            <div class="ai-options-row">
-              <label>Tone
-                <select id="ai-tone-select">
-                  <option value="modern clean">Modern Clean</option>
-                  <option value="bold dark">Bold Dark</option>
-                  <option value="corporate professional">Corporate</option>
-                  <option value="minimal friendly">Minimal Friendly</option>
-                </select>
-              </label>
-              <label><input type="checkbox" id="ai-opt-refine"> Update current email</label>
-              <label><input type="checkbox" id="ai-opt-signature" checked> Include signature</label>
-              <label><input type="checkbox" id="ai-opt-unsub" checked> Keep unsubscribe link</label>
+            <div class="ai-details-card">
+              <div class="ai-details-head">
+                <span>Brand, button &amp; details</span>
+                <small>Auto-saved to your email</small>
+              </div>
+              <div class="ai-details-grid">
+                <label class="ai-engine-field">
+                  <span>Organization / Sender name</span>
+                  <input type="text" id="ai-org-name" placeholder="e.g. Ascent Circle">
+                </label>
+                <label class="ai-engine-field">
+                  <span>Website URL</span>
+                  <input type="url" id="ai-org-url" placeholder="https://yourwebsite.com">
+                </label>
+              </div>
+              <div class="ai-details-grid" id="ai-cta-row">
+                <label class="ai-engine-field">
+                  <span>Button text (optional)</span>
+                  <input type="text" id="ai-btn-text" placeholder="Auto (e.g. RSVP Now)">
+                </label>
+                <label class="ai-engine-field">
+                  <span>Button link (URL)</span>
+                  <input type="url" id="ai-btn-url" placeholder="https://yourlink.com">
+                </label>
+              </div>
+              <div class="ai-details-grid ai-details-3" id="ai-event-row" hidden>
+                <label class="ai-engine-field">
+                  <span>Date</span>
+                  <input type="text" id="ai-event-date" placeholder="e.g. Sun, 14 Feb">
+                </label>
+                <label class="ai-engine-field">
+                  <span>Time</span>
+                  <input type="text" id="ai-event-time" placeholder="e.g. 6:00 PM">
+                </label>
+                <label class="ai-engine-field">
+                  <span>Venue / Location</span>
+                  <input type="text" id="ai-event-loc" placeholder="e.g. City Hall">
+                </label>
+              </div>
+              <div class="ai-options-row ai-include-row">
+                <label>Tone
+                  <select id="ai-tone-select">
+                    <option value="modern clean">Modern Clean</option>
+                    <option value="bold dark">Bold Dark</option>
+                    <option value="corporate professional">Corporate</option>
+                    <option value="minimal friendly">Minimal Friendly</option>
+                  </select>
+                </label>
+                <label><input type="checkbox" id="ai-opt-cta" checked> Button</label>
+                <label><input type="checkbox" id="ai-opt-event"> Event details</label>
+                <label><input type="checkbox" id="ai-opt-signature" checked> Signature</label>
+                <label><input type="checkbox" id="ai-opt-unsub" checked> Unsubscribe</label>
+                <label><input type="checkbox" id="ai-opt-refine"> Update current</label>
+              </div>
             </div>
             <div class="ai-alert" id="ai-agent-alert" role="status"></div>
           </div>
@@ -333,6 +375,14 @@
       syncEngineUi();
     });
 
+    document.getElementById('ai-opt-cta')?.addEventListener('change', (e) => {
+      const row = document.getElementById('ai-cta-row');
+      if (row) row.hidden = !e.target.checked;
+    });
+    document.getElementById('ai-opt-event')?.addEventListener('change', (e) => {
+      const row = document.getElementById('ai-event-row');
+      if (row) row.hidden = !e.target.checked;
+    });
     document.getElementById('ai-load-model-btn').addEventListener('click', handleLoadOrUnload);
     document.getElementById('ai-use-instant-now').addEventListener('click', () => {
       switchToInstant = true;
@@ -569,6 +619,8 @@
 
     try {
       const refine = document.getElementById('ai-opt-refine').checked;
+      const includeButton = document.getElementById('ai-opt-cta')?.checked !== false;
+      const includeEventDetails = Boolean(document.getElementById('ai-opt-event')?.checked);
       const includeSignature = document.getElementById('ai-opt-signature').checked;
       const includeUnsubscribe = document.getElementById('ai-opt-unsub').checked;
       const tone = document.getElementById('ai-tone-select').value;
@@ -576,13 +628,31 @@
       const selectedModelId = document.getElementById('ai-model-select')?.value || llm()?.getSelectedModelId();
       const codeArea = document.getElementById('code-textarea');
       const stored = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
-      const isDarkOutput = /\b(?:dark|black|night|midnight|obsidian|charcoal|amoled|noir|slate)\b/i.test(`${tone} ${prompt}`);
+      const userOrgName = (document.getElementById('ai-org-name')?.value || document.getElementById('input-org-name')?.value || stored.orgName || stored.fromName || stored.sigName || '').trim();
+      const userOrgUrl = (document.getElementById('ai-org-url')?.value || document.getElementById('input-org-url')?.value || stored.orgUrl || stored.sigWebsite || 'https://www.mailpilot.cv').trim();
+      const buttonText = (document.getElementById('ai-btn-text')?.value || '').trim();
+      const buttonUrl = (document.getElementById('ai-btn-url')?.value || document.getElementById('input-btn-url')?.value || userOrgUrl).trim();
+      const eventDate = (document.getElementById('ai-event-date')?.value || '').trim();
+      const eventTime = (document.getElementById('ai-event-time')?.value || '').trim();
+      const eventLocation = (document.getElementById('ai-event-loc')?.value || '').trim();
+
+      // Sync details back to Composer fields immediately so everything stays consistent
+      if (userOrgName) setInputVal('input-org-name', userOrgName);
+      if (userOrgUrl) setInputVal('input-org-url', userOrgUrl);
+      if (buttonUrl) setInputVal('input-btn-url', buttonUrl);
+      if (buttonText) setInputVal('input-btn-text', buttonText);
+      if (eventDate) setInputVal('input-event-date', eventDate);
+      if (eventTime) setInputVal('input-event-time', eventTime);
+      if (eventLocation) setInputVal('input-event-location', eventLocation);
+
+      const isDarkOutput = /\b(?:dark|black|night|midnight|obsidian|charcoal|amoled|noir|slate)\b/i.test(`${tone} ${prompt}`) &&
+        !/\blight\s+theme/i.test(prompt);
       const sigHtml = includeSignature && typeof window.buildOrgSignatureHTML === 'function'
         ? window.buildOrgSignatureHTML({
             ...stored,
             signature: document.getElementById('input-signature')?.value || stored.signature,
-            orgName: document.getElementById('input-org-name')?.value || stored.orgName,
-            orgUrl: document.getElementById('input-org-url')?.value || stored.orgUrl,
+            orgName: userOrgName || stored.orgName,
+            orgUrl: userOrgUrl || stored.orgUrl,
             sigEnabled: true
           }, { isDark: isDarkOutput, font: STATE.fontFamily })
         : '';
@@ -595,9 +665,16 @@
         includeSignature,
         signatureHtml: sigHtml,
         includeUnsubscribe,
-        orgName: document.getElementById('input-org-name')?.value || stored.orgName || '',
-        orgUrl: document.getElementById('input-org-url')?.value || stored.orgUrl || '',
-        accentColor: STATE.accentColor || '#ffd641'
+        includeButton,
+        buttonText,
+        buttonUrl,
+        includeEventDetails,
+        eventDate,
+        eventTime,
+        eventLocation,
+        orgName: userOrgName || 'MailPilot',
+        orgUrl: userOrgUrl,
+        accentColor: STATE.accentColor || '#2959ed'
       };
 
       if (engineChoice === 'webllm' && llm() && webGpuAvailable !== false) {
@@ -642,9 +719,26 @@
     }
   }
 
+  function prefillDetailsFromComposer() {
+    const stored = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
+    const fill = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && !el.value.trim() && val) el.value = String(val).trim();
+    };
+    const rawOrg = document.getElementById('input-org-name')?.value || stored.orgName || stored.fromName || stored.sigName || '';
+    const cleanOrg = /^your organization$/i.test(rawOrg.trim()) ? (stored.fromName || stored.sigName || '') : rawOrg;
+    fill('ai-org-name', cleanOrg);
+    fill('ai-org-url', document.getElementById('input-org-url')?.value || stored.orgUrl || stored.sigWebsite || '');
+    fill('ai-btn-url', document.getElementById('input-btn-url')?.value || stored.orgUrl || stored.sigWebsite || '');
+    fill('ai-event-date', document.getElementById('input-event-date')?.value || '');
+    fill('ai-event-time', document.getElementById('input-event-time')?.value || '');
+    fill('ai-event-loc', document.getElementById('input-event-location')?.value || '');
+  }
+
   function openAiAgent() {
     createModal();
     setAlert('');
+    prefillDetailsFromComposer();
     document.getElementById('ai-agent-modal').classList.add('open');
     refreshStatus();
     document.getElementById('ai-prompt-input')?.focus();

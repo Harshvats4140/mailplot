@@ -308,12 +308,13 @@ function refineExistingHtml({ currentHtml, prompt, tone = '', accentColor, inclu
     }
   }
 
-  // Ensure signature is embedded when requested
-  if (includeSignature && signatureHtml && !html.includes('Organization Signature')) {
+  // Ensure signature is embedded when requested (deduplicated with MP_SIG_START)
+  if (includeSignature && signatureHtml && !html.includes('MP_SIG_START') && !html.includes('Organization Signature')) {
+    const wrapped = `<div style="margin:18px 0 8px"><!-- MP_SIG_START -->${signatureHtml}<!-- MP_SIG_END --></div>`;
     if (html.includes('</body>')) {
-      html = html.replace('</body>', `<div style="padding:16px 32px">${signatureHtml}</div></body>`);
+      html = html.replace('</body>', `<div style="padding:0 32px">${wrapped}</div></body>`);
     } else {
-      html += `\n${signatureHtml}`;
+      html += `\n${wrapped}`;
     }
   }
 
@@ -334,7 +335,14 @@ function generateLocalEmailHtml({
   includeSignature = true,
   signatureHtml = '',
   includeUnsubscribe = true,
-  orgName = 'Your Organization',
+  includeButton = true,
+  buttonText = '',
+  buttonUrl = '',
+  includeEventDetails = false,
+  eventDate = '',
+  eventTime = '',
+  eventLocation = '',
+  orgName = 'MailPilot',
   orgUrl = 'https://www.mailpilot.cv',
   accentColor = '#ffd641'
 }) {
@@ -344,13 +352,13 @@ function generateLocalEmailHtml({
     return refineExistingHtml({ currentHtml, prompt, tone, accentColor, includeSignature, signatureHtml, includeUnsubscribe });
   }
 
-  const cleanOrg = String(orgName || 'Your Organization').trim();
-  const cleanOrgUrl = safeHref(orgUrl, '#');
+  const cleanOrg = String(orgName || 'MailPilot').trim();
+  const cleanOrgUrl = safeHref(orgUrl, 'https://www.mailpilot.cv');
   const type = detectTemplateType(prompt);
-  const dark = isDarkThemeRequested(prompt, tone);
-  const pureBlack = /\b(?:black|amoled|noir)\b/i.test(prompt);
+  const dark = isDarkThemeRequested(prompt, tone) && !/\blight\s+theme/i.test(prompt);
+  const pureBlack = /\b(?:black|amoled|noir)\b/i.test(prompt) && dark;
   const accent = extractColorFromPrompt(prompt, accentColor);
-  const ctaUrl = extractUrlFromPrompt(prompt, cleanOrgUrl);
+  const ctaUrl = safeHref(buttonUrl, extractUrlFromPrompt(prompt, cleanOrgUrl));
   const ctaTextColor = isLightHex(accent) ? '#181b19' : '#ffffff';
 
   const outerBg = dark ? (pureBlack ? '#000000' : '#0d1117') : '#f2f3f5';
@@ -363,12 +371,34 @@ function generateLocalEmailHtml({
   const section = buildSectionContent(type, {
     prompt, orgName: cleanOrg, accent, textMain, textSub, cardBg: softBg, border
   });
+  const finalCtaText = String(buttonText || '').trim() || section.cta;
   const isGenericSubj = !subject || /^update from\b|^new campaign\b|^untitled\b|\{\{/i.test(subject.trim());
   const displayHeadline = !isGenericSubj ? subject.trim() : section.headline;
   const bodyCopy = section.body;
-  const sigBlock = includeSignature && signatureHtml ? `<div style="margin-top:26px">${signatureHtml}</div>` : '';
+  const sigBlock = includeSignature && signatureHtml
+    ? `<div style="margin:18px 0 8px"><!-- MP_SIG_START -->${signatureHtml}<!-- MP_SIG_END --></div>`
+    : '';
   const unsubHtml = includeUnsubscribe
     ? `<p style="margin:8px 0 0;font-size:11px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub};text-decoration:underline">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${esc(cleanOrgUrl)}" style="color:${textSub};text-decoration:none">${esc(cleanOrg)}</a></p>`
+    : '';
+  const customDetailsBlock = (includeEventDetails || eventDate || eventTime || eventLocation) && !['wedding','birthday','event'].includes(type)
+    ? `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;background:${softBg};border:1px solid ${border};border-radius:10px">
+        <tr><td style="padding:16px 20px">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:${accent};text-transform:uppercase;margin-bottom:8px">Event Details</div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.7">
+            ${eventDate ? `<tr><td width="90" style="color:${textSub};padding:2px 0"><strong>Date</strong></td><td style="padding:2px 0">${esc(eventDate)}</td></tr>` : ''}
+            ${eventTime ? `<tr><td width="90" style="color:${textSub};padding:2px 0"><strong>Time</strong></td><td style="padding:2px 0">${esc(eventTime)}</td></tr>` : ''}
+            ${eventLocation ? `<tr><td width="90" style="color:${textSub};padding:2px 0"><strong>Venue</strong></td><td style="padding:2px 0">${esc(eventLocation)}</td></tr>` : ''}
+          </table>
+        </td></tr>
+      </table>`
+    : '';
+  const ctaBlock = includeButton !== false
+    ? `<table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
+            <tr><td style="background:${accent};border-radius:9px">
+              <a href="${esc(ctaUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaTextColor};font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.01em">${esc(finalCtaText)}</a>
+            </td></tr>
+          </table>`
     : '';
 
   return `<!DOCTYPE html>
@@ -389,11 +419,8 @@ function generateLocalEmailHtml({
           <p style="margin:0 0 12px;font-size:15px;color:${textMain};font-weight:600">Hi {{Name}},</p>
           <p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:${textSub}">${esc(bodyCopy)}</p>
           ${section.extraBlock}
-          <table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
-            <tr><td style="background:${accent};border-radius:9px">
-              <a href="${esc(ctaUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaTextColor};font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.01em">${esc(section.cta)}</a>
-            </td></tr>
-          </table>
+          ${customDetailsBlock}
+          ${ctaBlock}
           ${sigBlock}
         </td></tr>
         <tr><td style="padding:20px 36px 26px;background:${softBg};border-top:1px solid ${border};text-align:center">

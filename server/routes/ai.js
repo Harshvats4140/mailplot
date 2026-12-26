@@ -240,6 +240,13 @@ function createAiRouter(store, requireAuth, sendLimiter) {
       includeSignature = true,
       signatureHtml = '',
       includeUnsubscribe = true,
+      includeButton = true,
+      buttonText = '',
+      buttonUrl = '',
+      includeEventDetails = false,
+      eventDate = '',
+      eventTime = '',
+      eventLocation = '',
       orgName = '',
       orgUrl = '',
       accentColor = '#ffd641'
@@ -254,6 +261,8 @@ function createAiRouter(store, requireAuth, sendLimiter) {
 
     const cfg = resolveAiConfig(store);
     const userSettings = store.read(req.user.id, 'settings') || {};
+    const resolvedOrgName = String(orgName || userSettings.orgName || userSettings.fromName || userSettings.sigName || '').trim();
+    const resolvedOrgUrl = String(orgUrl || userSettings.orgUrl || userSettings.sigWebsite || 'https://www.mailpilot.cv').trim();
 
     // Free, zero-API built-in HTML email generator when no paid LLM key is active
     if (!cfg) {
@@ -265,8 +274,15 @@ function createAiRouter(store, requireAuth, sendLimiter) {
         includeSignature,
         signatureHtml,
         includeUnsubscribe,
-        orgName: orgName || userSettings.orgName,
-        orgUrl: orgUrl || userSettings.orgUrl,
+        includeButton: includeButton !== false,
+        buttonText: String(buttonText || '').trim().slice(0, 80),
+        buttonUrl: String(buttonUrl || '').trim().slice(0, 500),
+        includeEventDetails: Boolean(includeEventDetails),
+        eventDate: String(eventDate || '').trim().slice(0, 120),
+        eventTime: String(eventTime || '').trim().slice(0, 120),
+        eventLocation: String(eventLocation || '').trim().slice(0, 200),
+        orgName: resolvedOrgName || undefined,
+        orgUrl: resolvedOrgUrl,
         accentColor
       }));
       return res.json({

@@ -250,9 +250,16 @@
     const {
       prompt = '',
       tone = 'modern clean',
-      orgName = 'Your Organization',
+      orgName = 'MailPilot',
       orgUrl = 'https://www.mailpilot.cv',
       accentColor = '#2959ed',
+      includeButton = true,
+      buttonText = '',
+      buttonUrl = '',
+      includeEventDetails = false,
+      eventDate = '',
+      eventTime = '',
+      eventLocation = '',
       includeSignature = false,
       signatureHtml = '',
       includeUnsubscribe = true
@@ -272,23 +279,27 @@
     const textSub = isDark ? '#b8bcc2' : '#4d5566';
     const border = isDark ? (pureBlack ? '#2a2a2a' : '#30363d') : '#e2e6ef';
 
-    const cleanOrg = String(orgName || 'Your Organization').trim();
+    const cleanOrg = String(orgName || 'MailPilot').trim();
     const cleanUrl = /^https?:\/\//i.test(orgUrl) ? orgUrl : 'https://www.mailpilot.cv';
+    const finalBtnUrl = /^https?:\/\//i.test(buttonUrl) ? buttonUrl : cleanUrl;
     const title = String(copy.subject || copy.headline || `Update from ${cleanOrg}`).trim();
-    const badge = String(copy.badge || 'INVITATION').trim().toUpperCase().slice(0, 32);
+    const badge = String(copy.badge || 'MESSAGE').trim().toUpperCase().slice(0, 32);
     const headline = String(copy.headline || title).trim();
     const body = String(copy.body || '').trim();
-    const cta = String(copy.cta || 'View Details').trim().slice(0, 40);
+    const cta = String(buttonText || copy.cta || 'View Details').trim().slice(0, 40);
 
-    const hasDetails = Boolean(copy.date || copy.time || copy.venue);
+    const dDate = String(eventDate || copy.date || '').trim();
+    const dTime = String(eventTime || copy.time || '').trim();
+    const dVenue = String(eventLocation || copy.venue || '').trim();
+    const hasDetails = Boolean(includeEventDetails || dDate || dTime || dVenue) && Boolean(dDate || dTime || dVenue);
     const detailsHtml = hasDetails ? `
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;background:${softBg};border:1px solid ${border};border-radius:12px">
         <tr><td style="padding:18px 20px">
           <div style="font-size:11px;font-weight:700;letter-spacing:0.09em;color:${accent};text-transform:uppercase;margin-bottom:8px">Details</div>
           <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.75">
-            ${copy.date ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Date</strong></td><td style="padding:2px 0">${escHtml(copy.date)}</td></tr>` : ''}
-            ${copy.time ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Time</strong></td><td style="padding:2px 0">${escHtml(copy.time)}</td></tr>` : ''}
-            ${copy.venue ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Venue</strong></td><td style="padding:2px 0">${escHtml(copy.venue)}</td></tr>` : ''}
+            ${dDate ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Date</strong></td><td style="padding:2px 0">${escHtml(dDate)}</td></tr>` : ''}
+            ${dTime ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Time</strong></td><td style="padding:2px 0">${escHtml(dTime)}</td></tr>` : ''}
+            ${dVenue ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Venue</strong></td><td style="padding:2px 0">${escHtml(dVenue)}</td></tr>` : ''}
           </table>
         </td></tr>
       </table>` : '';
@@ -301,7 +312,16 @@
         </td></tr>
       </table>` : '';
 
-    const sigBlock = includeSignature && signatureHtml ? `<div style="margin-top:24px">${signatureHtml}</div>` : '';
+    const ctaHtml = includeButton !== false ? `
+          <table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
+            <tr><td style="background:${accent};border-radius:10px">
+              <a href="${escHtml(finalBtnUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaText};font-size:14px;font-weight:700;text-decoration:none">${escHtml(cta)}</a>
+            </td></tr>
+          </table>` : '';
+
+    const sigBlock = includeSignature && signatureHtml
+      ? `<div style="margin:18px 0 8px"><!-- MP_SIG_START -->${signatureHtml}<!-- MP_SIG_END --></div>`
+      : '';
     const unsubHtml = includeUnsubscribe
       ? `<p style="margin:8px 0 0;font-size:11px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub};text-decoration:underline">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${escHtml(cleanUrl)}" style="color:${textSub};text-decoration:none">${escHtml(cleanOrg)}</a></p>`
       : '';
@@ -325,11 +345,7 @@
           <p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:${textSub}">${escHtml(body)}</p>
           ${detailsHtml}
           ${bulletsHtml}
-          <table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
-            <tr><td style="background:${accent};border-radius:10px">
-              <a href="${escHtml(cleanUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaText};font-size:14px;font-weight:700;text-decoration:none">${escHtml(cta)}</a>
-            </td></tr>
-          </table>
+          ${ctaHtml}
           ${sigBlock}
         </td></tr>
         <tr><td style="padding:20px 36px 26px;background:${softBg};border-top:1px solid ${border};text-align:center">
