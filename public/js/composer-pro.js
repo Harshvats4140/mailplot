@@ -219,10 +219,32 @@
     addMergeChipsFor('input-body', MERGE_TAGS);
   }
 
+  function initCalmLayout() {
+    const panel = document.getElementById('panel-composer');
+    const toggleBtn = document.getElementById('btn-toggle-rsidebar');
+    if (!panel || !toggleBtn) return;
+
+    // Default to spacious full-width preview on desktop; user can toggle member preview anytime.
+    const saved = localStorage.getItem('mp_composer_rsidebar');
+    const hide = saved !== 'open';
+    panel.classList.toggle('cp-rsidebar-hidden', hide);
+    toggleBtn.classList.toggle('active', !hide);
+    toggleBtn.setAttribute('aria-pressed', String(!hide));
+
+    toggleBtn.addEventListener('click', () => {
+      const nextHidden = !panel.classList.contains('cp-rsidebar-hidden');
+      panel.classList.toggle('cp-rsidebar-hidden', nextHidden);
+      toggleBtn.classList.toggle('active', !nextHidden);
+      toggleBtn.setAttribute('aria-pressed', String(!nextHidden));
+      try { localStorage.setItem('mp_composer_rsidebar', nextHidden ? 'hidden' : 'open'); } catch {}
+    });
+  }
+
   window.applyThemeToCustomHtml = applyThemeToCustomHtml;
 
   document.addEventListener('DOMContentLoaded', () => {
     injectThemePresets();
     injectCountersAndAiNudge();
+    initCalmLayout();
   });
 })();

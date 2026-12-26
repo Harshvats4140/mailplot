@@ -64,13 +64,13 @@
       <!-- LEFT SIDEBAR -->
       <aside class="composer-sidebar">
         <div class="sidebar-tabs">
-          <button class="stab active" data-stab="design">Design</button>
-          <button class="stab" data-stab="content">Content</button>
+          <button class="stab active" data-stab="content">Write</button>
+          <button class="stab" data-stab="design">Design</button>
           <button class="stab" data-stab="style">Style</button>
         </div>
 
         <!-- DESIGN TAB -->
-        <div class="stab-panel active" id="stab-design">
+        <div class="stab-panel" id="stab-design">
           <button id="open-builder" class="btn btn-outline"><i class="fa-solid fa-cubes"></i> Block builder</button>
           <div class="sec-head">Template</div>
           <div class="tpl-grid">
@@ -113,28 +113,16 @@
           </div>
         </div>
 
-        <!-- CONTENT TAB -->
-        <div class="stab-panel" id="stab-content">
-          <div class="sec-head">Email Meta</div>
+        <!-- CONTENT TAB (Default — simplest path first!) -->
+        <div class="stab-panel active" id="stab-content">
+          <div class="sec-head">Your Email</div>
           <div class="field">
             <label>Subject Line</label>
             <input type="text" id="input-subject" value="You're Invited! 🎉 {{Name}}, check this out">
           </div>
           <div class="field">
-            <label>Preheader Text</label>
-            <input type="text" id="input-preheader" value="An exclusive opportunity just for you — don't miss it!">
-          </div>
-
-          <div class="sec-head">Body</div>
-          <div class="field">
             <label>Headline</label>
             <input type="text" id="input-title" value="You're Invited to Something Special">
-          </div>
-          <div class="field">
-            <label>Greeting</label>
-            <input type="text" id="input-greeting" value="Hi {{Name}},">
-            <div class="field-tip"><i class="fa-solid fa-circle-info"></i> Use <code>{{Name}}</code>,
-              <code>{{Email}}</code>, <code>{{College}}</code>, <code>{{Phone}}</code></div>
           </div>
           <div class="field">
             <label>Message Body</label>
@@ -143,45 +131,59 @@
 This is a unique opportunity to connect with like-minded individuals and grow together.</textarea>
           </div>
 
-          <div class="sec-head">Event Details</div>
-          <div class="toggle-row">
-            <label><input type="checkbox" id="toggle-event-details" checked> Show event details block</label>
-          </div>
-          <div id="event-details-fields">
-            <div class="field-row">
-              <div class="field"><label>Date</label><input type="text" id="input-event-date"
-                  value="Saturday, June 14, 2026"></div>
-              <div class="field"><label>Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM">
+          <details class="cp-fold">
+            <summary>Optional: Greeting &amp; Preheader</summary>
+            <div class="cp-fold-body">
+              <div class="field">
+                <label>Greeting</label>
+                <input type="text" id="input-greeting" value="Hi {{Name}},">
+              </div>
+              <div class="field">
+                <label>Preheader Text <span style="color:var(--text2);font-weight:400">(inbox snippet)</span></label>
+                <input type="text" id="input-preheader" value="An exclusive opportunity just for you — don't miss it!">
               </div>
             </div>
-            <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location"
-                value="Main Hall, City Convention Centre"></div>
-            <div class="field">
-              <label>Agenda (one per line)</label>
-              <textarea id="input-event-agenda" rows="3">6:00 PM — Doors Open & Registration
+          </details>
+
+          <details class="cp-fold">
+            <summary>Optional: Button (CTA)</summary>
+            <div class="cp-fold-body">
+              <div class="field"><label>Button Text</label><input type="text" id="input-btn-text" value="Reserve Your Spot Now"></div>
+              <div class="field"><label>Button URL</label><input type="text" id="input-btn-url" value="https://ascentcircle.in"></div>
+            </div>
+          </details>
+
+          <details class="cp-fold">
+            <summary>Optional: Event Details Block</summary>
+            <div class="cp-fold-body">
+              <div class="toggle-row">
+                <label><input type="checkbox" id="toggle-event-details" checked> Show event details block</label>
+              </div>
+              <div id="event-details-fields">
+                <div class="field-row">
+                  <div class="field"><label>Date</label><input type="text" id="input-event-date" value="Saturday, June 14, 2026"></div>
+                  <div class="field"><label>Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM"></div>
+                </div>
+                <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location" value="Main Hall, City Convention Centre"></div>
+                <div class="field">
+                  <label>Agenda (one per line)</label>
+                  <textarea id="input-event-agenda" rows="3">6:00 PM — Doors Open & Registration
 7:00 PM — Keynote Address
 8:30 PM — Networking & Refreshments</textarea>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
 
-          <div class="sec-head">CTA Button</div>
-          <div class="field"><label>Button Text</label><input type="text" id="input-btn-text"
-              value="Reserve Your Spot Now"></div>
-          <div class="field"><label>Button URL</label><input type="text" id="input-btn-url"
-              value="https://ascentcircle.in"></div>
-
-          <div class="sec-head">Footer</div>
-          <div class="field"><label>Signature Closing Line</label><input type="text" id="input-signature"
+          <div class="sec-head">Signature</div>
+          <div class="field"><label>Closing Line</label><input type="text" id="input-signature"
               value="With excitement, Ascent Circle Team" placeholder="Best regards, Your Name"></div>
           <div class="toggle-row" style="margin-bottom:0.5rem">
-            <label><input type="checkbox" id="toggle-org-signature" checked> Include organization signature card</label>
+            <label><input type="checkbox" id="toggle-org-signature" checked> Include signature card</label>
           </div>
-          <details id="composer-sig-editor" style="margin-bottom:0.85rem;border:1px solid var(--border);border-radius:10px;padding:0.65rem 0.75rem;background:var(--bg2,rgba(255,255,255,0.03))">
-            <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;color:var(--accent);list-style:none;display:flex;justify-content:space-between;align-items:center">
-              <span><i class="fa-solid fa-signature" style="margin-right:0.35rem"></i> Customize Signature Here</span>
-              <span style="font-size:0.72rem;color:var(--text2)">Edit ▾</span>
-            </summary>
-            <div style="display:grid;gap:0.55rem;margin-top:0.7rem">
+          <details id="composer-sig-editor" class="cp-fold">
+            <summary style="color:var(--accent)"><i class="fa-solid fa-signature" style="margin-right:0.35rem"></i> Customize Signature Here</summary>
+            <div class="cp-fold-body">
               <div class="field" style="margin:0">
                 <label>Card Layout</label>
                 <select id="csig-layout">
@@ -202,16 +204,19 @@ This is a unique opportunity to connect with like-minded individuals and grow to
               <div class="field" style="margin:0"><label>Accent Color</label><input type="color" id="csig-color" value="#1f6feb" style="height:34px;width:56px;padding:2px;border-radius:8px;cursor:pointer"></div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.2rem">
                 <button type="button" class="btn btn-primary btn-sm" id="btn-save-csig" style="flex:1"><i class="fa-solid fa-floppy-disk"></i> Save as Default</button>
-                <a href="setting.html#sender" style="font-size:0.72rem;color:var(--text2);white-space:nowrap">More options →</a>
+                <a href="setting.html#sender" style="font-size:0.72rem;color:var(--text2);white-space:nowrap">More →</a>
               </div>
             </div>
           </details>
-          <div class="field"><label>Footer Note</label><textarea id="input-footer-text"
-              rows="2">You're receiving this because you're part of our community. {{Email}}</textarea></div>
-          <div class="field"><label>Organization Name</label><input type="text" id="input-org-name"
-              value="Ascent Circle"></div>
-          <div class="field"><label>Website URL</label><input type="text" id="input-org-url"
-              value="https://ascentcircle.in"></div>
+
+          <details class="cp-fold">
+            <summary>Optional: Footer Note &amp; Organization</summary>
+            <div class="cp-fold-body">
+              <div class="field"><label>Footer Note</label><textarea id="input-footer-text" rows="2">You're receiving this because you're part of our community. {{Email}}</textarea></div>
+              <div class="field"><label>Organization Name</label><input type="text" id="input-org-name" value="Ascent Circle"></div>
+              <div class="field"><label>Website URL</label><input type="text" id="input-org-url" value="https://ascentcircle.in"></div>
+            </div>
+          </details>
         </div>
 
         <!-- STYLE TAB -->
@@ -282,12 +287,11 @@ This is a unique opportunity to connect with like-minded individuals and grow to
 
           <div class="saved-badge" id="saved-badge"><i class="fa-solid fa-check"></i> Saved</div>
 
-          <div style="display:flex;gap:0.4rem;margin-left:0.6rem;flex-wrap:wrap">
+          <div style="display:flex;gap:0.35rem;margin-left:auto;flex-wrap:wrap;align-items:center">
             <button class="btn btn-sm btn-outline" id="btn-open-sig-editor" type="button" title="Add or customize your email signature"><i class="fa-solid fa-signature"></i> Signature</button>
-            <button class="btn btn-sm btn-outline" id="btn-copy-html"><i class="fa-solid fa-copy"></i> Copy
-              HTML</button>
-            <button class="btn btn-sm btn-outline" id="btn-download-html"><i class="fa-solid fa-download"></i>
-              Download</button>
+            <button class="btn btn-sm btn-outline" id="btn-toggle-rsidebar" type="button" title="Show or hide member preview list"><i class="fa-solid fa-users"></i></button>
+            <button class="btn btn-sm btn-outline" id="btn-copy-html" title="Copy HTML"><i class="fa-solid fa-copy"></i> Copy</button>
+            <button class="btn btn-sm btn-outline" id="btn-download-html" title="Download HTML"><i class="fa-solid fa-download"></i></button>
           </div>
         </div>
 
