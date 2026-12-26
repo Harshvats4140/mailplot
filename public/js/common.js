@@ -352,9 +352,7 @@ function load() {
   if (isAuthPage) return;
 
   // Background sync with remote Supabase database
-  setTimeout(() => {
-    fetchMembersFromSupabase();
-  }, 100);
+  fetchMembersFromSupabase();
 }
 
 function getSupabaseTableName() {
@@ -523,6 +521,16 @@ let _configPromise = null;
 
 async function loadSupabaseConfig() {
   if (_configLoaded) return;
+  // Fast cache-first read so switching pages never blocks on a Render round-trip.
+  try {
+    const cached = JSON.parse(sessionStorage.getItem('mp_sb_cfg') || 'null');
+    if (cached?.supabaseUrl && cached?.supabaseAnonKey && (Date.now() - (cached.ts || 0)) < 3600000) {
+      SUPABASE_URL = cached.supabaseUrl;
+      SUPABASE_ANON_KEY = cached.supabaseAnonKey;
+      _configLoaded = true;
+      return;
+    }
+  } catch {}
   if (_configPromise) return _configPromise;
   _configPromise = (async () => {
     try {
@@ -532,6 +540,9 @@ async function loadSupabaseConfig() {
       SUPABASE_URL = cfg.supabaseUrl || '';
       SUPABASE_ANON_KEY = cfg.supabaseAnonKey || '';
       _configLoaded = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+      if (_configLoaded) {
+        try { sessionStorage.setItem('mp_sb_cfg', JSON.stringify({ supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY, ts: Date.now() })); } catch {}
+      }
     } catch (e) {
       console.warn('Failed to load Supabase config from server:', e.message);
     } finally { _configPromise = null; }
@@ -575,7 +586,6 @@ function setupRealtime() {
   client
     .channel('public-users-sync')
     .on('postgres_changes', { event: '*', schema: 'public', table: table }, payload => {
-      console.log('Realtime change in users:', payload);
       fetchMembersFromSupabase();
     })
     .subscribe();
@@ -583,7 +593,6 @@ function setupRealtime() {
   client
     .channel('public-audit-logs-sync')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auditlogs' }, payload => {
-      console.log('Realtime change in auditLogs:', payload);
       if (typeof window.refreshAuditLogs === 'function') {
         window.refreshAuditLogs(payload.new);
       }
@@ -634,7 +643,6 @@ async function checkAuth() {
     const isRecovery = window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery');
 
     if (isRecovery && !path.includes('login.html')) {
-      console.log('Redirecting recovery flow to login.html');
       window.location.href = '/login.html' + window.location.hash + window.location.search;
       return;
     }
@@ -646,9 +654,7 @@ async function checkAuth() {
     }
     if (session && isAuthPage) {
       // Already logged in → skip auth pages, unless we are in the recovery flow
-      if (isRecovery) {
-        console.log('Password recovery session detected. Skipping redirect to index.html.');
-      } else {
+      if (!isRecovery) {
         window.location.href = '/dashboard.html'; // Goes to dashboard
         return;
       }

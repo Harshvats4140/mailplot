@@ -302,12 +302,12 @@
         // ── CAMPAIGNS PANEL ──────────────────────────────────────────
         window.resumeCampaign = function(id) {
             localStorage.setItem('mf_active_campaign_id', id);
-            window.location.href = `broadcast.html?adminCampaign=${encodeURIComponent(id)}`;
+            window.location.href = 'broadcast.html';
         };
 
         window.editCampaignInComposer = function(id) {
             localStorage.setItem('mf_active_campaign_id', id);
-            window.location.href = `composer.html?adminCampaign=${encodeURIComponent(id)}`;
+            window.location.href = 'composer.html';
         };
 
         window.deleteCampaignFromAdmin = async function(id) {
@@ -361,6 +361,7 @@
                     else if (c.status === 'paused') statusBadge = '<span class="badge badge-warn">Paused</span>';
 
                     const isResumeable = c.status === 'sending' || c.status === 'paused';
+                    const canManage = c.accessRole === 'owner';
                     
                     return `<tr>
                         <td>
@@ -378,9 +379,9 @@
                         <td>${statusBadge}</td>
                         <td style="color:var(--text2);font-size:0.76rem">${new Date(c.updated_at || c.created_at).toLocaleString()}</td>
                         <td><div class="td-actions" style="display:flex;gap:0.4rem;align-items:center;">
-                            <button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="edit-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-pen"></i> Edit</button>
-                            ${isResumeable ? `<button class="btn btn-primary btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="resume-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-play"></i> Resume</button>` : ''}
-                            <button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem; color:var(--red2); border-color:rgba(218,54,51,0.3);" data-action="delete-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-trash"></i> Delete</button>
+                            ${canManage ? `<button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="edit-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
+                            ${canManage && isResumeable ? `<button class="btn btn-primary btn-sm" style="padding: 2px 6px; font-size: 0.72rem;" data-action="resume-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-play"></i> Resume</button>` : ''}
+                            ${canManage ? `<button class="btn btn-outline btn-sm" style="padding: 2px 6px; font-size: 0.72rem; color:var(--red2); border-color:rgba(218,54,51,0.3);" data-action="delete-campaign" data-id="${esc(c.id)}"><i class="fa-solid fa-trash"></i> Delete</button>` : `<span class="badge badge-gray">User controlled</span>`}
                         </div></td>
                     </tr>`;
                 }).join('');

@@ -533,3 +533,26 @@ test('config: appendMailPilotBranding appends footer once and never duplicates',
   const twice = appendMailPilotBranding(once);
   assert.equal(twice, once);
 });
+
+test('store: deleting a campaign or clearing delivery feed never refunds monthly quota', () => {
+  const store = openStore(':memory:');
+  try {
+    const user = { id: 'u-quota', email: 'quota@example.com' };
+    store.identify(user);
+    store.write(user.id, 'campaign', { id: 'c-1', user_id: user.id, name: 'Test Camp' }, 'c-1');
+
+    const ev1 = store.reserve(user.id, 'r1@example.com', 'Subj', 'c-1');
+    store.finish(ev1, true);
+    const ev2 = store.reserve(user.id, 'r2@example.com', 'Subj', 'c-1');
+    store.finish(ev2, true);
+    assert.equal(store.subscription(user.id).used, 2);
+
+    // Delete campaign & clear delivery feed — quota MUST remain 2!
+    store.removeCampaign(user.id, 'c-1');
+    store.clear(user.id);
+    assert.equal(store.subscription(user.id).used, 2);
+    assert.equal(store.logs(user.id).length, 0);
+  } finally {
+    store.close();
+  }
+});

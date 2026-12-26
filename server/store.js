@@ -56,7 +56,11 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
 
-  const kvSyncedKinds = new Set(['settings', 'admins', 'iam_roles', 'campaign_manager', 'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator', 'support_ticket']);
+  const kvSyncedKinds = new Set([
+    'settings', 'admins', 'iam_roles', 'campaign_manager',
+    'template', 'schedule', 'flow', 'signup', 'segment', 'design', 'collaborator', 'support_ticket',
+    'contact', 'mail_event', 'account', 'plan'
+  ]);
   const kvUrl = process.env.SUPABASE_URL || '';
   const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   let kvEnabled = Boolean(location !== ':memory:' && kvUrl && kvKey);
@@ -144,6 +148,23 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     if (row && !admin && row.owner !== user.id) problem('Member not found.',404);
     return row;
   }
+  function syncContact(id) {
+    const row = get('SELECT * FROM directory WHERE id=?', id);
+    if (row) syncKvUpsert(row.owner, 'contact', row.id, row);
+  }
+  function syncEvent(id) {
+    const row = get('SELECT * FROM mail_events WHERE id=?', id);
+    if (row) syncKvUpsert(row.owner, 'mail_event', row.id, row);
+  }
+  function syncAccount(id) {
+    const row = get('SELECT * FROM accounts WHERE id=?', id);
+    if (row) syncKvUpsert(row.id, 'account', 'plan', row);
+  }
+  function syncPlan(id) {
+    const row = get('SELECT * FROM plans WHERE id=?', id);
+    if (row) syncKvUpsert('__system__', 'plan', row.id, row);
+  }
+
   return {
     contacts(user,admin) {
       const rows = (admin ? all('SELECT * FROM directory ORDER BY added DESC,id') :
@@ -174,13 +195,17 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           group:m.group || 'General',custom});
         run('INSERT INTO directory VALUES(?,?,?,?,?,0,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,hidden=0',
           id,owner,old?.creator || user.email,email,data,new Date().toISOString());
+        syncContact(id);
         return contact(get('SELECT * FROM directory WHERE id=?',id));
       }));
     },
     removeContact(user,admin,id,hard) {
       if (hard && !admin) problem('Admin access required.',403);
-      if (!editable(user,admin,id)) problem('Member not found.',404);
+      const row = editable(user,admin,id);
+      if (!row) problem('Member not found.',404);
       run(hard?'DELETE FROM directory WHERE id=?':'UPDATE directory SET hidden=1 WHERE id=?',id);
+      if (hard) syncKvDelete(row.owner, 'contact', id);
+      else syncContact(id);
     },
     hideContactForUser(user,admin,id) {
       const row = editable(user,admin,id);
@@ -188,6 +213,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       const data = JSON.parse(row.data);
       data.custom = { ...(data.custom || {}), user_hidden: true };
       run('UPDATE directory SET data=? WHERE id=?',JSON.stringify(data),id);
+      syncContact(id);
     },
     setPreference(email,unsubscribe,id,ownerId) {
       return atomic(()=>{
@@ -204,14 +230,16 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           if (unsubscribe) data.custom.unsubscribed=true;
           else delete data.custom.unsubscribed;
           run('UPDATE directory SET data=? WHERE id=?',JSON.stringify(data),row.id);
+          syncContact(row.id);
         }
         return rows.length;
       });
     },
     close: () => db.close(),
     identify({id,email}) {
-      run(`INSERT INTO accounts(id,email) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email
+      const res = run(`INSERT INTO accounts(id,email) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email
            WHERE email<>excluded.email`,id,email);
+      if (res.changes) syncAccount(id);
     },
     subscription,
     overview() {
@@ -237,6 +265,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           key,name,price,quota,description,Number(active));
         if (!active) run("UPDATE accounts SET requested=NULL,requestedAt=NULL,decision='unavailable' WHERE requested=?",key);
         change(actor,null,'Updated plan '+key);
+        syncPlan(key);
         return key;
       });
     },
@@ -246,6 +275,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         if (plan === 'free' && account(id).plan === 'free') problem('Already on the default plan.');
         run('UPDATE accounts SET requested=?,requestedAt=?,decision=NULL WHERE id=?',plan,plan?Date.now():null,id);
         change(id,id,plan ? 'Requested '+plan : 'Cancelled request');
+        syncAccount(id);
       });
     },
     assign(actor,id,{action,plan}) {
@@ -263,6 +293,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           run("UPDATE accounts SET plan=?,expires=?,requested=NULL,requestedAt=NULL,decision='active' WHERE id=?",plan,expires,id);
         }
         change(actor,id,action+' '+plan);
+        syncAccount(id);
       });
     },
     reserve(id,email,subject,campaign='',variant='') {
@@ -277,22 +308,29 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     },
     finish(key,success) {
       run("UPDATE mail_events SET kind=? WHERE id=? AND kind='pending'",success?'sent':'failed',key);
+      if (success) syncEvent(key);
     },
     open(key) {
-      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,campaign,variant)
+      const eventId = randomUUID();
+      const res = run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,campaign,variant)
            SELECT ?,owner,'open',email,subject,?,campaign,variant FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
-        randomUUID(),new Date().toISOString(),key);
+        eventId,new Date().toISOString(),key);
+      if (res.changes) syncEvent(eventId);
     },
     click(key, url) {
-      run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,url,campaign,variant)
+      const eventId = randomUUID();
+      const res = run(`INSERT INTO mail_events (id,owner,kind,email,subject,timestamp,url,campaign,variant)
            SELECT ?,owner,'click',email,subject,?,?,campaign,variant FROM mail_events WHERE id=? AND kind='sent' AND hidden=0`,
-        randomUUID(),new Date().toISOString(),String(url || '').slice(0, 1000),key);
+        eventId,new Date().toISOString(),String(url || '').slice(0, 1000),key);
+      if (res.changes) syncEvent(eventId);
     },
     logs(owner) {
       return all("SELECT id,kind AS type,email,subject,timestamp,url,campaign,variant FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
     },
     clear(owner) {
+      const rows = all("SELECT id FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending'", owner);
       run("UPDATE mail_events SET hidden=1,email='',subject='',url='' WHERE owner=? AND kind<>'pending'",owner);
+      for (const r of rows) syncEvent(r.id);
     },
     lookup(kind,id) {
       const row = get('SELECT owner,payload FROM workspace WHERE kind=? AND id=?',kind,id);
@@ -319,21 +357,48 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     async hydrateFromSupabase() {
       if (!kvEnabled) return 0;
       try {
-        const res = await fetch(`${kvUrl}/rest/v1/app_kv?select=owner,kind,id,payload&limit=5000`, {
-          headers: kvHeaders()
-        });
-        if (!res.ok) {
-          if (res.status === 404) kvEnabled = false;
-          return 0;
+        let total = 0;
+        let offset = 0;
+        const pageSize = 1000;
+        while (offset < 50000) {
+          const res = await fetch(`${kvUrl}/rest/v1/app_kv?select=owner,kind,id,payload&order=owner,kind,id&limit=${pageSize}&offset=${offset}`, {
+            headers: kvHeaders()
+          });
+          if (!res.ok) {
+            if (res.status === 404) kvEnabled = false;
+            return total;
+          }
+          const rows = await res.json();
+          if (!Array.isArray(rows) || !rows.length) break;
+          for (const r of rows) {
+            if (!r?.owner || !r?.kind || !r.payload) continue;
+            const p = r.payload;
+            if (r.kind === 'contact' && p.id && p.owner && p.email) {
+              run(`INSERT INTO directory(id,owner,creator,email,data,hidden,added) VALUES(?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,creator=excluded.creator,email=excluded.email,data=excluded.data,hidden=excluded.hidden,added=excluded.added`,
+                p.id, p.owner, p.creator || '', p.email, typeof p.data === 'string' ? p.data : JSON.stringify(p.data || {}), Number(p.hidden || 0), p.added || new Date().toISOString());
+            } else if (r.kind === 'mail_event' && p.id && p.owner) {
+              run(`INSERT INTO mail_events(id,owner,kind,email,subject,timestamp,hidden,url,campaign,variant) VALUES(?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,email=excluded.email,subject=excluded.subject,timestamp=excluded.timestamp,hidden=excluded.hidden,url=excluded.url,campaign=excluded.campaign,variant=excluded.variant`,
+                p.id, p.owner, p.kind, p.email || '', p.subject || '', p.timestamp || new Date().toISOString(), Number(p.hidden || 0), p.url || null, p.campaign || null, p.variant || null);
+            } else if (r.kind === 'account' && p.id && p.email) {
+              run(`INSERT INTO accounts(id,email,plan,expires,requested,requestedAt,decision) VALUES(?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET email=excluded.email,plan=excluded.plan,expires=excluded.expires,requested=excluded.requested,requestedAt=excluded.requestedAt,decision=excluded.decision`,
+                p.id, p.email, p.plan || 'free', p.expires ?? null, p.requested ?? null, p.requestedAt ?? null, p.decision ?? null);
+            } else if (r.kind === 'plan' && p.id && p.name) {
+              run(`INSERT INTO plans(id,name,price,quota,description,active) VALUES(?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET name=excluded.name,price=excluded.price,quota=excluded.quota,description=excluded.description,active=excluded.active`,
+                p.id, p.name, Number(p.price || 0), Number(p.quota || 500), p.description || '', Number(p.active ?? 1));
+            } else {
+              run('INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload',
+                String(r.owner), String(r.kind), String(r.id || ''), JSON.stringify(p));
+            }
+            total++;
+          }
+          if (rows.length < pageSize) break;
+          offset += pageSize;
         }
-        const rows = await res.json();
-        if (!Array.isArray(rows)) return 0;
-        for (const r of rows) {
-          if (!r?.owner || !r?.kind) continue;
-          run('INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload',
-            String(r.owner), String(r.kind), String(r.id || ''), JSON.stringify(r.payload));
-        }
-        return rows.length;
+        return total;
       } catch {
         return 0;
       }

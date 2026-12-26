@@ -196,7 +196,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         if (id != null && typeof id !== 'string') {
           return res.status(400).json({ success: false, error: 'Invalid member.' });
         }
-        let member = store.recipient(req.user, isAdminUser(req), to, id);
+        let member = store.recipient(req.user, false, to, id);
         if (!member && !id?.startsWith('mp_')) {
           [member] = await legacyMembers(req, { email: 'eq.' + to, ...(id ? { id: 'eq.' + id } : {}) }, true);
         }
@@ -205,6 +205,12 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         }
         if (campaign.audience_filter === 'group' && member.group !== campaign.audience_group) {
           return res.status(400).json({ success: false, error: 'Recipient is outside the selected group.' });
+        }
+        if (campaign.audience_filter === 'selected' &&
+            Array.isArray(campaign.audience_selected_ids) &&
+            campaign.audience_selected_ids.length > 0 &&
+            !campaign.audience_selected_ids.map(String).includes(String(member.id))) {
+          return res.status(400).json({ success: false, error: 'Recipient is outside this campaign’s selected member list.' });
         }
       } catch {
         return res.status(503).json({ success: false, error: 'Cannot verify recipient group.' });

@@ -150,16 +150,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get('gmail')) {
     if (urlParams.get('gmail') === 'connected') {
-      const em = urlParams.get('email') || '';
-      showToast(em ? `Gmail connected: ${em}` : 'Gmail connected!');
+      showToast('Gmail connected!');
     } else if (urlParams.get('gmail') === 'error') {
       showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
     }
     history.replaceState({}, '', location.pathname);
   } else if (urlParams.get('outlook')) {
     if (urlParams.get('outlook') === 'connected') {
-      const em = urlParams.get('email') || '';
-      showToast(em ? `Outlook connected: ${em}` : 'Outlook connected!');
+      showToast('Outlook connected!');
     } else if (urlParams.get('outlook') === 'error') {
       showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
     }
@@ -285,7 +283,7 @@ function buildEmailHTML(member) {
   const sig = mergeTags(v('signature'), member, true);
   const footer = mergeTags(v('footer'), member, true);
   const orgName = mergeTags(v('orgName'), member, true) || 'MailPilot Studio';
-  const orgUrl = mergeTags(v('orgUrl'), member, true) || '#';
+  const orgUrl = mergeTags(v('orgUrl'), member, true) || 'https://www.mailpilot.cv';
 
   const showEvent = !!v('showEventDetails', false);
   const eDate = v('eventDate');
@@ -447,13 +445,9 @@ function getAudience() {
   const validateEmails = prefs.validateEmails !== false;
   const skipDuplicates = prefs.skipDuplicates !== false;
   const requireConsent = prefs.requireConsent === true;
-  const adminOwnerEmail = STATE.activeCampaign?.accessRole === 'admin'
-    ? String(STATE.activeCampaign.created_by_email || '').trim().toLowerCase()
-    : '';
 
   let activeMembers = (STATE.members || []).filter(m => {
     if (m.is_deleted || m.custom?.user_hidden) return false;
-    if (adminOwnerEmail && String(m.custom?.created_by || '').trim().toLowerCase() !== adminOwnerEmail) return false;
     if (m.custom && m.custom.unsubscribed === true) return false;
     if (validateEmails && !isValidEmail(m.email)) return false;
     if (requireConsent && !(m.custom && (m.custom.consent === true || m.custom.opted_in === true))) return false;
@@ -737,7 +731,7 @@ async function tick(audience) {
   const fromName = document.getElementById('smtp-from-name')?.value || '';
   const fromEmail = document.getElementById('smtp-from-email')?.value || '';
 
-  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected || STATE.activeCampaign?.accessRole === 'admin') {
+  if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected) {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
     let attempt = 0;
@@ -835,11 +829,6 @@ async function tick(audience) {
 }
 
 function startBroadcast() {
-  const requestedAdminCampaignId = new URLSearchParams(window.location.search).get('adminCampaign');
-  if (requestedAdminCampaignId && STATE.activeCampaign?.id !== requestedAdminCampaignId) {
-    showToast('The selected user campaign is still loading. Try again in a moment.', 'warn');
-    return;
-  }
   const audience = getAudience();
   if (!audience.length) { showToast('No members in selected audience', 'warn'); return; }
   const hostInput = document.getElementById('smtp-host');
@@ -1030,12 +1019,7 @@ function resetBroadcast() {
 }
 
 async function confirmBroadcastStart() {
-  const requestedAdminCampaignId = new URLSearchParams(window.location.search).get('adminCampaign');
-  if (requestedAdminCampaignId && STATE.activeCampaign?.id !== requestedAdminCampaignId) {
-    showToast('The selected user campaign is still loading. Try again in a moment.', 'warn');
-    return;
-  }
-  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected && STATE.activeCampaign?.accessRole !== 'admin') {
+  if (!document.getElementById('smtp-pass').value && !window._gmailOAuthConnected && !window._outlookOAuthConnected && !window._zohoOAuthConnected) {
     showToast('Connect Gmail, Outlook, Zoho or SMTP before sending.', 'warn');
     return;
   }
@@ -1386,7 +1370,7 @@ async function loadScheduledBroadcasts() {
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get('zoho')) {
-    if (urlParams.get('zoho') === 'connected') showToast(`Zoho Mail connected${urlParams.get('email') ? ': ' + urlParams.get('email') : '!'}`);
+    if (urlParams.get('zoho') === 'connected') showToast('Zoho Mail connected!');
     else if (urlParams.get('zoho') === 'error') showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
     history.replaceState({}, '', location.pathname);
   }
