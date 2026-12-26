@@ -18,7 +18,7 @@ function saveSMTPConfigs() {
     meta.audienceGroup = STATE.broadcastGroup || '';
     meta.audienceSelectedIds = getCampaignSelectedIds();
 
-    localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+    saveComposerMeta(meta);
 
     if (STATE.activeCampaign) {
       mapMetaToCampaign(meta, STATE.activeCampaign);
@@ -63,7 +63,7 @@ async function loadSMTPConfigs() {
     if (typeof loadSupabaseConfig === 'function') await loadSupabaseConfig();
     if (typeof initSupabaseClient === 'function') initSupabaseClient();
     const headers = await getAuthHeaders();
-    const res = await fetch(`${window.API_BASE_URL}/api/settings`, { headers });
+    const res = await apiFetch(`${window.API_BASE_URL}/api/settings`, { headers });
     if (res.ok) {
       const data = await res.json();
       if (data.success && data.settings) {
@@ -71,6 +71,7 @@ async function loadSMTPConfigs() {
         fillSmtpFields(s);
         const sanitized = { ...s };
         delete sanitized.smtpPass;
+        delete sanitized.googleAppPasswords;
         localStorage.setItem('mf_settings', JSON.stringify(sanitized));
         const configured = Boolean(s.gmailConnected || s.outlookConnected || s.zohoConnected || (s.smtpHost && s.smtpUser && s.smtpPass));
         window._gmailOAuthConnected = Boolean(s.gmailConnected);
@@ -251,6 +252,7 @@ async function saveSmtpToServer() {
     const s = data.settings || payload;
     const sanitized = { ...s };
     delete sanitized.smtpPass;
+        delete sanitized.googleAppPasswords;
     localStorage.setItem('mf_settings', JSON.stringify(sanitized));
     if (document.getElementById('smtp-pass')) document.getElementById('smtp-pass').value = s.smtpPass || '••••••••';
     applySmtpUiState(Boolean(s.smtpHost && s.smtpUser && s.smtpPass), s);
@@ -267,7 +269,7 @@ async function saveSmtpToServer() {
 function buildEmailHTML(member) {
   const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
   if (meta.codeEdited && meta.customHtml) {
-    return mergeTags(meta.customHtml, member, true);
+    return mergeTags(meta.customHtml, member, true, true);
   }
 
   const v = (key, fallback = '') => meta[key] !== undefined ? meta[key] : fallback;
@@ -277,10 +279,10 @@ function buildEmailHTML(member) {
 
   const subject = mergeTags(v('subject'), member, true);
   const greeting = mergeTags(v('greeting'), member, true);
-  const body = mergeTags(v('body'), member, true).replace(/\n/g, '<br>');
+  const body = esc(mergeTags(v('body'), member, true)).replace(/\n/g, '<br>');
   const title = mergeTags(v('title'), member, true);
   const btnText = mergeTags(v('btnText'), member, true);
-  const btnUrl = mergeTags(v('btnUrl'), member, true);
+  const btnUrl = safeEmailHref(mergeTags(v('btnUrl'), member, true));
   const sig = mergeTags(v('signature'), member, true);
   const footer = mergeTags(v('footer'), member, true);
   const orgName = mergeTags(v('orgName'), member, true) || 'MailPilot Studio';
@@ -552,10 +554,10 @@ function addLog(msg, type = 'info') {
   } catch (e) { }
 }
 
-function deleteInvalidMember(id, email) {
+async function deleteInvalidMember(id, email) {
+  if (!await deleteMemberFromDatabase(id)) return;
   STATE.members = STATE.members.filter(x => x.id !== id);
   if (STATE.previewMemberId === id) STATE.previewMemberId = null;
-  deleteMemberFromDatabase(id);
   save();
   updateBroadcastAudience();
   addLog(`🗑️ Removed invalid email <${email}> from member database.`, 'sys');
@@ -740,11 +742,12 @@ async function tick(audience) {
   if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected) {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
+    const idempotencyKey = createIdempotencyKey();
     let attempt = 0;
     while (attempt < maxAttempts) {
       attempt++;
       try {
-        const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+        const headers = await getAuthHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey });
         const response = await fetch(`${window.API_BASE_URL}/send`, {
           method: 'POST',
           headers: headers,
@@ -1242,7 +1245,7 @@ function initBroadcast() {
   });
 
   // Per-campaign recipient list picker events
-  document.getElementById('bc-sel-search')?.addEventListener('input', renderCampaignMemberPicker);
+  document.getElementById('bc-sel-search')?.addEventListener('input', debounce(renderCampaignMemberPicker, 160));
   document.getElementById('bc-sel-list')?.addEventListener('change', (e) => {
     const cb = e.target.closest('.bc-sel-cb');
     if (!cb) return;
@@ -1330,17 +1333,21 @@ function initBroadcast() {
     closePostModal();
   });
 
-  document.getElementById('post-bc-delete')?.addEventListener('click', () => {
-    const ids = new Set(sentMemberIds);
-    const removedCount = ids.size;
-    sentMemberIds.forEach(id => {
-      deleteMemberFromDatabase(id, false); // Logically delete in DB
-    });
-    STATE.members = STATE.members.filter(m => !ids.has(m.id));
-    save();
-    updateBroadcastAudience();
-    addLog(`🗑️ Removed ${removedCount} sent members from database.`, 'sys');
-    closePostModal();
+  document.getElementById('post-bc-delete')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const ids = [...new Set(sentMemberIds)];
+      const { deleted } = await workspaceRequest('/api/members/bulk-delete', { ids, hard: false });
+      await fetchMembersFromSupabase();
+      updateBroadcastAudience();
+      addLog(`Removed ${deleted} sent members from database.`, 'sys');
+      closePostModal();
+    } catch (error) {
+      addLog(error.message, 'err');
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
@@ -1357,8 +1364,10 @@ async function loadScheduledBroadcasts() {
   if (!card || !body) return;
   try {
     const headers = await getAuthHeaders();
-    const res = await fetch(`${window.API_BASE_URL}/api/schedules`, { headers });
+    const res = await fetchAllPages(`${window.API_BASE_URL}/api/schedules`, { headers });
+    if (!res.ok) throw new Error('Scheduled broadcasts could not load.');
     const data = await res.json().catch(() => ({}));
+    if (!data.success) throw new Error(data.error || 'Scheduled broadcasts could not load.');
     const list = Array.isArray(data?.data) ? data.data : [];
     if (!list.length) { card.style.display = 'none'; return; }
     card.style.display = '';
@@ -1386,7 +1395,14 @@ async function loadScheduledBroadcasts() {
         loadScheduledBroadcasts();
       });
     });
-  } catch { /* ignore */ }
+  } catch (error) {
+    card.style.display = '';
+    renderRetryState(body, {
+      title: 'Scheduled broadcasts are unavailable',
+      message: error.message || 'Check your connection and retry.',
+      onRetry: loadScheduledBroadcasts
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1420,7 +1436,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = document.getElementById('btn-test-send-myself');
     if (btn) btn.disabled = true;
     try {
-      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() });
       const res = await fetch(`${window.API_BASE_URL}/send`, {
         method: 'POST', headers,
         body: JSON.stringify({ to: to.trim(), subject, html, memberId: 'test', table: 'users' })

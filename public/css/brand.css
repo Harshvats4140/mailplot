@@ -1,5 +1,15 @@
 @import url("../assets/type.css");
 
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+body { max-width: 100%; min-width: 0; overflow-x: clip; }
+img, picture, video, canvas, iframe { max-width: 100%; }
+:where(input, select, textarea, button) { max-width: 100%; min-width: 0; }
+pre, code { max-width: 100%; overflow-wrap: anywhere; }
+
 :root {
   --font: 'DM Sans', system-ui, sans-serif;
   --font-d: 'Plus Jakarta Sans', var(--font);
@@ -8,6 +18,10 @@
   --brand-hover: #1c46d2;
   --brand-ring: #376bfa24;
   --brand-shadow: 0 2px 4px #1538bc24, inset 0 1px #ffffff24;
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(.2,.7,.2,1);
 }
 :is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) {
   display: inline-flex;
@@ -26,3 +40,12 @@
   margin-left: -.19em;
 }
 :is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) img { width: 1.7em; height: 1.7em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

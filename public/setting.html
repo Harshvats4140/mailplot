@@ -5,8 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Settings — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Configure MailPilot Studio email connections, organization details, signatures, preferences, and account settings.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
     <script src="assets/supabase.js"></script>
@@ -866,20 +868,21 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 
 <body class="view-setting">
 
     <!-- ══ TOPBAR ══ -->
     <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Settings</span>
     </div>
     <div class="topbar-right">
       
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -1120,7 +1123,7 @@
                                 <label style="margin:0">Live Signature Preview</label>
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-copy-sig-html"><i class="fa-solid fa-copy"></i> Copy Signature HTML</button>
                             </div>
-                            <div id="org-sig-preview" style="background:#ffffff;color:#181b19;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto"></div>
+                            <div id="org-sig-preview" style="max-width:100%;background:#ffffff;color:#181b19;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:hidden;overflow-wrap:anywhere"></div>
                         </div>
                     </div>
                     <div class="field">
@@ -1150,9 +1153,9 @@
                         <div style="flex:1">
                             <input type="file" id="logo-file-input" accept="image/*" style="display:none">
                             <div style="display:flex;gap:0.5rem">
-                                <button class="btn btn-outline btn-sm" id="btn-upload-logo"><i
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-upload-logo"><i
                                         class="fa-solid fa-upload"></i> Upload Logo</button>
-                                <button class="btn btn-ghost btn-sm" id="btn-remove-logo"><i
+                                <button type="button" class="btn btn-ghost btn-sm" id="btn-remove-logo"><i
                                         class="fa-solid fa-trash"></i> Remove</button>
                             </div>
                             <div class="field-tip" style="margin-top:0.5rem"><i class="fa-solid fa-circle-info"></i> PNG, JPG, WebP, or SVG (up to 10MB). Large images are automatically resized &amp; optimized for emails.</div>
@@ -1268,14 +1271,14 @@
                             <label>New Password</label>
                             <div class="pw-wrap">
                                 <input type="password" id="sec-new-password" placeholder="Minimum 8 characters" autocomplete="new-password">
-                                <button class="pw-toggle" type="button" onclick="secTogglePw('sec-new-password', this)"><i class="fa-solid fa-eye"></i></button>
+                                <button class="pw-toggle" type="button" data-toggle-password="sec-new-password" aria-label="Show password" aria-controls="sec-new-password"><i class="fa-solid fa-eye"></i></button>
                             </div>
                         </div>
                         <div class="field">
                             <label>Confirm Password</label>
                             <div class="pw-wrap">
                                 <input type="password" id="sec-confirm-password" placeholder="Re-enter new password" autocomplete="new-password">
-                                <button class="pw-toggle" type="button" onclick="secTogglePw('sec-confirm-password', this)"><i class="fa-solid fa-eye"></i></button>
+                                <button class="pw-toggle" type="button" data-toggle-password="sec-confirm-password" aria-label="Show password" aria-controls="sec-confirm-password"><i class="fa-solid fa-eye"></i></button>
                             </div>
                         </div>
 
@@ -1309,7 +1312,7 @@
                         <h3><i class="fa-brands fa-google" style="color:#ea4335"></i> Google App Passwords</h3>
                         <span class="badge badge-gold"><i class="fa-solid fa-shield"></i> SMTP Auth</span>
                     </div>
-                    <p class="s-card-sub">Optional: save Google App Passwords to autofill SMTP credentials for Gmail or Google Workspace sending. This is only needed if you choose Gmail as your SMTP provider.</p>
+                    <p class="s-card-sub">MailPilot encrypts saved app passwords on the server. Apply one to use Gmail SMTP. Browser-only passwords from earlier versions must be added again.</p>
 
                     <div class="alert alert-warn" style="margin-bottom:1rem">
                         <i class="fa-solid fa-triangle-exclamation"></i>
@@ -1323,7 +1326,7 @@
                     <div id="app-pw-add-form" style="margin-top:1rem;padding:1rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);display:none">
                         <div class="field">
                             <label>Label (e.g. "MailPilot SMTP")</label>
-                            <input type="text" id="app-pw-label" placeholder="Friendly label for this password">
+                            <input type="text" id="app-pw-label" maxlength="80" placeholder="Friendly label for this password">
                         </div>
                         <div class="field">
                             <label>Gmail Address</label>
@@ -1333,18 +1336,18 @@
                             <label>App Password (16-char, no spaces)</label>
                             <div class="pw-wrap">
                                 <input type="password" id="app-pw-value" placeholder="xxxx xxxx xxxx xxxx" maxlength="19">
-                                <button class="pw-toggle" type="button" onclick="secTogglePw('app-pw-value', this)"><i class="fa-solid fa-eye"></i></button>
+                                <button class="pw-toggle" type="button" data-toggle-password="app-pw-value" aria-label="Show password" aria-controls="app-pw-value"><i class="fa-solid fa-eye"></i></button>
                             </div>
                         </div>
                         <div style="display:flex;gap:0.5rem;margin-top:0.5rem">
-                            <button class="btn btn-primary btn-sm" id="btn-save-app-pw"><i class="fa-solid fa-check"></i> Save</button>
-                            <button class="btn btn-ghost btn-sm" id="btn-cancel-app-pw"><i class="fa-solid fa-xmark"></i> Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-save-app-pw"><i class="fa-solid fa-check"></i> Save</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-app-pw"><i class="fa-solid fa-xmark"></i> Cancel</button>
                         </div>
                     </div>
 
                     <div style="margin-top:1rem;display:flex;gap:0.5rem;flex-wrap:wrap">
-                        <button class="btn btn-outline btn-sm" id="btn-add-app-pw"><i class="fa-solid fa-plus"></i> Add App Password</button>
-                        <button class="btn btn-ghost btn-sm" id="btn-apply-app-pw-to-smtp" style="display:none"><i class="fa-solid fa-plug"></i> Apply to SMTP Settings</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-add-app-pw"><i class="fa-solid fa-plus"></i> Add App Password</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-apply-app-pw-to-smtp" style="display:none"><i class="fa-solid fa-plug"></i> Apply to SMTP Settings</button>
                     </div>
                 </div>
 
@@ -1363,7 +1366,7 @@
                         <div>Last sign-in: <span id="session-last-signin" style="color:var(--text)">—</span></div>
                     </div>
                     <div style="margin-top:1rem">
-                        <button class="btn btn-danger-outline btn-sm" id="btn-sign-out-all">
+                        <button type="button" class="btn btn-danger-outline btn-sm" id="btn-sign-out-all">
                             <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out of All Sessions
                         </button>
                     </div>
@@ -1467,32 +1470,32 @@
                         <h3><i class="fa-solid fa-bolt"></i> Quick Presets</h3>
                     </div>
                     <div class="preset-grid">
-                        <button class="preset-btn" data-preset="gmail">
+                        <button type="button" class="preset-btn" data-preset="gmail">
                             <i class="fa-brands fa-google" style="color:#ea4335"></i>
                             <div><span class="pname">Gmail / Google Workspace</span><span class="pdetail">smtp.gmail.com
                                     · Port 587</span></div>
                         </button>
-                        <button class="preset-btn" data-preset="outlook">
+                        <button type="button" class="preset-btn" data-preset="outlook">
                             <i class="fa-brands fa-microsoft" style="color:#0078d4"></i>
                             <div><span class="pname">Outlook / Office 365</span><span class="pdetail">smtp.office365.com
                                     · Port 587</span></div>
                         </button>
-                        <button class="preset-btn" data-preset="zoho">
+                        <button type="button" class="preset-btn" data-preset="zoho">
                             <i class="fa-solid fa-z" style="color:#c8202f"></i>
                             <div><span class="pname">Zoho Mail</span><span class="pdetail">smtp.zoho.com · Port
                                     587</span></div>
                         </button>
-                        <button class="preset-btn" data-preset="sendgrid">
+                        <button type="button" class="preset-btn" data-preset="sendgrid">
                             <i class="fa-solid fa-paper-plane" style="color:#1a82e2"></i>
                             <div><span class="pname">SendGrid</span><span class="pdetail">smtp.sendgrid.net · Port
                                     587</span></div>
                         </button>
-                        <button class="preset-btn" data-preset="mailgun">
+                        <button type="button" class="preset-btn" data-preset="mailgun">
                             <i class="fa-solid fa-envelope-circle-check" style="color:#f06b66"></i>
                             <div><span class="pname">Mailgun</span><span class="pdetail">smtp.mailgun.org · Port
                                     587</span></div>
                         </button>
-                        <button class="preset-btn" data-preset="ses">
+                        <button type="button" class="preset-btn" data-preset="ses">
                             <i class="fa-brands fa-aws" style="color:#ff9900"></i>
                             <div><span class="pname">Amazon SES</span><span
                                     class="pdetail">email-smtp.us-east-1...</span></div>
@@ -1523,7 +1526,7 @@
                             <label>Password / App Key</label>
                             <div class="pw-wrap">
                                 <input type="password" id="set-smtp-pass" placeholder="App password or API key">
-                                <button class="pw-toggle" id="toggle-smtp-pass" type="button"><i
+                                <button class="pw-toggle" id="toggle-smtp-pass" type="button" aria-label="Show SMTP password"><i
                                         class="fa-solid fa-eye"></i></button>
                             </div>
                         </div>
@@ -1537,7 +1540,7 @@
                         </select>
                     </div>
                     <div style="display:flex;gap:0.6rem;margin-top:1rem">
-                        <button class="btn btn-outline" id="btn-test-connection"><i
+                        <button type="button" class="btn btn-outline" id="btn-test-connection"><i
                                 class="fa-solid fa-plug-circle-check"></i> Test Connection</button>
                         <span id="test-conn-result"
                             style="font-size:0.78rem;display:flex;align-items:center;gap:0.4rem"></span>
@@ -1685,9 +1688,9 @@
                         full backup (members, groups, and settings) as a single JSON file. Import it later or on another
                         device to restore everything.</div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-                        <button class="btn btn-green" id="btn-export-backup"><i class="fa-solid fa-download"></i> Export
+                        <button type="button" class="btn btn-green" id="btn-export-backup"><i class="fa-solid fa-download"></i> Export
                             Full Backup (JSON)</button>
-                        <button class="btn btn-outline" id="btn-import-backup"><i class="fa-solid fa-upload"></i> Import
+                        <button type="button" class="btn btn-outline" id="btn-import-backup"><i class="fa-solid fa-upload"></i> Import
                             Backup</button>
                         <input type="file" id="backup-file-input" accept=".json" style="display:none">
                     </div>
@@ -1698,7 +1701,7 @@
                         <h3><i class="fa-solid fa-file-csv"></i> Member Data</h3>
                     </div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-                        <button class="btn btn-outline" id="btn-export-members-csv"><i class="fa-solid fa-download"></i>
+                        <button type="button" class="btn btn-outline" id="btn-export-members-csv"><i class="fa-solid fa-download"></i>
                             Export Members as CSV</button>
                         <a href="dashboard.html" class="btn btn-outline"><i
                                 class="fa-solid fa-arrow-up-right-from-square"></i> Manage in Members Tab</a>
@@ -1769,7 +1772,7 @@
                         <label>Anon / Public API Key</label>
                         <div class="pw-wrap">
                             <input type="password" id="set-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIs...">
-                            <button class="pw-toggle" id="toggle-sb-key" type="button"><i class="fa-solid fa-eye"></i></button>
+                            <button class="pw-toggle" id="toggle-sb-key" type="button" aria-label="Show service key"><i class="fa-solid fa-eye"></i></button>
                         </div>
                         <div class="field-tip"><i class="fa-solid fa-circle-info"></i> Use the <code>anon</code> public key from your Supabase dashboard &rarr; Settings &rarr; API.</div>
                     </div>
@@ -1778,7 +1781,7 @@
                         <input type="text" id="set-supabase-table" placeholder="members">
                     </div>
                     <div style="display:flex;gap:0.6rem;align-items:center;margin-top:1rem;flex-wrap:wrap">
-                        <button class="btn btn-outline" id="btn-sb-test"><i class="fa-solid fa-plug-circle-check"></i> Test Connection</button>
+                        <button type="button" class="btn btn-outline" id="btn-sb-test"><i class="fa-solid fa-plug-circle-check"></i> Test Connection</button>
                         <span id="sb-test-result" style="font-size:0.78rem;display:flex;align-items:center;gap:0.4rem"></span>
                     </div>
                 </div>
@@ -1793,9 +1796,9 @@
                         <div class="stat-box green"><span class="num" id="sb-stat-remote">&mdash;</span><span class="lbl">Supabase Members</span></div>
                     </div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-                        <button class="btn btn-primary" id="btn-sb-pull"><i class="fa-solid fa-cloud-arrow-down"></i> Pull from Supabase</button>
-                        <button class="btn btn-outline" id="btn-sb-push"><i class="fa-solid fa-cloud-arrow-up"></i> Push to Supabase</button>
-                        <button class="btn btn-ghost" id="btn-sb-count"><i class="fa-solid fa-list-ol"></i> Refresh Count</button>
+                        <button type="button" class="btn btn-primary" id="btn-sb-pull"><i class="fa-solid fa-cloud-arrow-down"></i> Pull from Supabase</button>
+                        <button type="button" class="btn btn-outline" id="btn-sb-push"><i class="fa-solid fa-cloud-arrow-up"></i> Push to Supabase</button>
+                        <button type="button" class="btn btn-ghost" id="btn-sb-count"><i class="fa-solid fa-list-ol"></i> Refresh Count</button>
                     </div>
                     <div id="sb-sync-log" style="margin-top:1rem;font-family:var(--font-m);font-size:0.73rem;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:0.75rem 1rem;max-height:140px;overflow-y:auto;display:none"></div>
                 </div>
@@ -1826,19 +1829,19 @@
                     <div class="danger-row">
                         <div class="danger-info"><strong>Clear all members</strong><span>Permanently delete every member
                                 from your directory</span></div>
-                        <button class="btn btn-danger-outline btn-sm" id="btn-danger-clear-members"><i
+                        <button type="button" class="btn btn-danger-outline btn-sm" id="btn-danger-clear-members"><i
                                 class="fa-solid fa-trash"></i> Clear Members</button>
                     </div>
                     <div class="danger-row">
                         <div class="danger-info"><strong>Reset all settings</strong><span>Restore every setting on this
                                 page to its default value</span></div>
-                        <button class="btn btn-danger-outline btn-sm" id="btn-danger-reset-settings"><i
+                        <button type="button" class="btn btn-danger-outline btn-sm" id="btn-danger-reset-settings"><i
                                 class="fa-solid fa-rotate-left"></i> Reset Settings</button>
                     </div>
                     <div class="danger-row">
                         <div class="danger-info"><strong>Erase everything</strong><span>Delete all members, groups,
                                 settings, and logs — full factory reset</span></div>
-                        <button class="btn btn-red btn-sm" id="btn-danger-erase-all"><i class="fa-solid fa-bomb"></i>
+                        <button type="button" class="btn btn-red btn-sm" id="btn-danger-erase-all"><i class="fa-solid fa-bomb"></i>
                             Erase Everything</button>
                     </div>
                 </div>
@@ -1875,9 +1878,9 @@
                 <span class="status" id="save-status"><i class="fa-solid fa-circle-check"></i> All changes saved
                     automatically</span>
                 <div class="ml-auto">
-                    <button class="btn btn-outline" id="btn-discard"><i class="fa-solid fa-rotate-left"></i> Discard
+                    <button type="button" class="btn btn-outline" id="btn-discard"><i class="fa-solid fa-rotate-left"></i> Discard
                         Changes</button>
-                    <button class="btn btn-primary" id="btn-save-settings"><i class="fa-solid fa-floppy-disk"></i> Save
+                    <button type="button" class="btn btn-primary" id="btn-save-settings"><i class="fa-solid fa-floppy-disk"></i> Save
                         Settings</button>
                 </div>
             </div>
@@ -1897,8 +1900,8 @@
             <input type="text" class="confirm-input" id="confirm-input" placeholder="Type DELETE to confirm"
                 style="display:none">
             <div class="modal-actions">
-                <button class="btn btn-ghost" id="confirm-cancel">Cancel</button>
-                <button class="btn btn-red" id="confirm-ok">Confirm</button>
+                <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancel</button>
+                <button type="button" class="btn btn-red" id="confirm-ok">Confirm</button>
             </div>
         </div>
     </div>

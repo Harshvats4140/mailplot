@@ -1,4 +1,5 @@
 @import url("brand.css");
+@import url("ui-polish.css");
 
 :root {
   --secondary: #606c84;
@@ -95,7 +96,7 @@ h1, h2 { font: 800 clamp(32px,2.8vw,40px)/1.2 var(--display); letter-spacing: -.
   border-radius: 8px;
 }
 .reveal-password:hover { background: #eff4ff; color: var(--ink); }
-.forgot-link { font-size: 13px; }
+.forgot-link { padding: 0; border: 0; background: none; color: var(--brand); font-size: 13px; text-align: right; text-decoration: underline; text-underline-offset: 2px; }
 .register-link, .signin-link { margin-top: 26px; text-align: center; font-size: 14px; color: var(--secondary); }
 .register-link a, .signin-link a { margin-left: 3px; }
 footer { font-size: 12.5px; color: var(--secondary); align-self: end; }

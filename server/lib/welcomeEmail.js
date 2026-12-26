@@ -3,6 +3,7 @@ const { encrypt, decrypt } = require('./crypto');
 const { sendGmailApi } = require('./gmailApi');
 const { sendOutlookApi } = require('./outlookApi');
 const { sendZohoApi } = require('./zohoApi');
+const { logger } = require('./logger');
 
 const WELCOME_LOGO_URL = 'https://txupfqcyrtjwjveqtfxp.supabase.co/storage/v1/object/public/Mailpilot/icon-192.png';
 
@@ -15,58 +16,124 @@ function esc(value) {
 function buildWelcomeEmailHtml(rawName = 'there') {
   const name = esc(String(rawName || 'there').trim() || 'there');
   const html = `<!doctype html>
-<html lang="en">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Welcome to MailPilot Studio</title>
 <style>
-  @keyframes mpFloat { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-6px) scale(1.03)} }
-  @keyframes mpBeam { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table, td { border-collapse: collapse !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; }
+  img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+  @keyframes mpFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   .mp-logo-3d { animation: mpFloat 3.6s ease-in-out infinite; }
-  .mp-beam { background-size: 200% 200%; animation: mpBeam 5s ease infinite; }
+  @media (prefers-reduced-motion: reduce) { .mp-logo-3d { animation: none !important; } }
+  @media only screen and (max-width: 600px) {
+    .mp-outer { padding: 14px 10px !important; }
+    .mp-card { width: 100% !important; border-radius: 16px !important; }
+    .mp-hero { padding: 28px 18px 24px !important; border-radius: 16px 16px 0 0 !important; }
+    .mp-hero-title { font-size: 21px !important; line-height: 1.25 !important; }
+    .mp-body { padding: 24px 18px 20px !important; }
+    .mp-h1 { font-size: 20px !important; line-height: 1.3 !important; }
+    .mp-step { padding: 12px 13px !important; font-size: 13.5px !important; }
+    .mp-btn-wrap { width: 100% !important; }
+    .mp-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; padding: 14px 20px !important; text-align: center !important; }
+    .mp-footer { padding: 14px 16px 18px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .mp-bg { background-color: #091124 !important; }
+    .mp-card { background-color: #131d36 !important; border-color: #24355d !important; }
+    .mp-body { background-color: #131d36 !important; color: #e8eefc !important; }
+    .mp-h1 { color: #ffffff !important; }
+    .mp-copy { color: #b7c5e3 !important; }
+    .mp-step { background-color: #1b294b !important; border-color: #2c4173 !important; color: #e8eefc !important; }
+    .mp-step-accent { color: #7cb0ff !important; }
+    .mp-help { color: #9db0d4 !important; }
+    .mp-help-link { color: #7cb0ff !important; }
+    .mp-footer { background-color: #0f182e !important; border-top-color: #24355d !important; color: #94a6c9 !important; }
+    .mp-footer a { color: #7cb0ff !important; }
+    .mp-footer .mp-footer-org { color: #cbd5e8 !important; }
+  }
 </style>
 </head>
-<body style="margin:0;padding:0;background:#08122b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:linear-gradient(160deg,#060f26 0%,#0f275c 50%,#071433 100%);padding:40px 14px;">
-    <tr><td align="center">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;background:#ffffff;border-radius:24px;overflow:hidden;border:1px solid rgba(155,193,255,0.38);box-shadow:0 28px 65px rgba(2,8,23,0.65),0 10px 0 #122a66;">
-        <tr><td class="mp-beam" style="height:6px;line-height:6px;font-size:0;background:linear-gradient(90deg,#2453dd,#56d4ff,#ffdf6b,#2453dd);">&nbsp;</td></tr>
-        <tr>
-          <td align="center" style="background:linear-gradient(145deg,#0d2359 0%,#153b8f 60%,#0a1b47 100%);padding:38px 28px 34px;">
-            <div class="mp-logo-3d" style="display:inline-block;padding:10px;border-radius:22px;background:linear-gradient(145deg,rgba(255,255,255,0.22),rgba(255,255,255,0.06));border:1px solid rgba(255,255,255,0.32);box-shadow:0 16px 34px rgba(2,8,23,0.48),inset 0 1px 0 rgba(255,255,255,0.45);">
-              <img src="${WELCOME_LOGO_URL}" width="56" height="56" alt="MailPilot Studio" style="display:block;border-radius:14px;border:0;" />
-            </div>
-            <div style="margin-top:16px;color:#ffffff;font-size:24px;font-weight:800;letter-spacing:-0.6px;">Welcome to MailPilot <span style="font-weight:400;color:#b8d7ff;">Studio</span></div>
-            <div style="margin-top:8px;display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(255,223,107,0.16);border:1px solid rgba(255,223,107,0.42);color:#ffdf6b;font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;">Give Your Emails Wings</div>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:36px 32px 28px;color:#142038;font-size:15px;line-height:1.68;background:linear-gradient(180deg,#ffffff 0%,#f6f9ff 100%);">
-            <h1 style="margin:0 0 12px;font-size:24px;font-weight:800;color:#0d2254;">Hey ${name}, you’re all set!</h1>
-            <p style="margin:0 0 22px;color:#46546e;">Thanks for joining <strong>MailPilot Studio</strong>. Here’s how to send your first campaign in under 2 minutes:</p>
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
-              <tr><td style="padding:12px 14px;border-radius:12px;background:#eef3fc;border:1px solid #d7e2f7;font-size:13.5px;color:#142038;">
-                <strong style="color:#2453dd;">1. Connect your email</strong> &mdash; Link Gmail, Outlook, or Zoho in 1 click (Settings &rarr; Email Connection).
-              </td></tr>
-              <tr><td style="height:8px;font-size:0;line-height:0">&nbsp;</td></tr>
-              <tr><td style="padding:12px 14px;border-radius:12px;background:#eef3fc;border:1px solid #d7e2f7;font-size:13.5px;color:#142038;">
-                <strong style="color:#2453dd;">2. Add your audience</strong> &mdash; Import CSV/Excel contacts or add members in your private workspace.
-              </td></tr>
-              <tr><td style="height:8px;font-size:0;line-height:0">&nbsp;</td></tr>
-              <tr><td style="padding:12px 14px;border-radius:12px;background:#eef3fc;border:1px solid #d7e2f7;font-size:13.5px;color:#142038;">
-                <strong style="color:#2453dd;">3. Design &amp; broadcast</strong> &mdash; Pick a 1-click theme, add your signature, send, and track opens &amp; clicks live.
-              </td></tr>
-            </table>
-            <table cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
-              <tr><td align="center" style="border-radius:14px;background:linear-gradient(180deg,#3d73ff 0%,#2453dd 100%);box-shadow:0 12px 26px rgba(36,83,221,0.38),0 5px 0 #17369a;">
-                <a href="https://www.mailpilot.cv/dashboard.html" style="display:inline-block;padding:15px 34px;color:#ffffff;font-size:15px;font-weight:800;text-decoration:none;border-radius:14px;border-top:1px solid rgba(255,255,255,0.35);">Open My Workspace &rarr;</a>
-              </td></tr>
-            </table>
-            <p style="margin:0;font-size:12.5px;color:#62708c;">Need help anytime? Visit <a href="https://www.mailpilot.cv/support.html" style="color:#2453dd;font-weight:700;text-decoration:none;">Support Center</a> or reply to this email.</p>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<body class="mp-bg" bgcolor="#eef2f9" style="margin:0;padding:0;background-color:#eef2f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="mp-bg" bgcolor="#eef2f9" style="width:100%;background-color:#eef2f9;">
+    <tr>
+      <td align="center" class="mp-outer" style="padding:32px 14px;">
+        <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="mp-card" bgcolor="#ffffff" style="width:100%;max-width:560px;background-color:#ffffff;border:1px solid #d7e1f4;border-radius:20px;border-collapse:separate !important;overflow:hidden;">
+          <tr>
+            <td height="5" bgcolor="#2453dd" style="height:5px;line-height:5px;font-size:0;background-color:#2453dd;background-image:linear-gradient(90deg,#2453dd,#38bdf8,#facc15,#2453dd);">&nbsp;</td>
+          </tr>
+          <tr>
+            <td align="center" class="mp-hero" bgcolor="#0f2b70" style="background-color:#0f2b70;background-image:linear-gradient(145deg,#0d2359 0%,#163e96 60%,#0b1e4d 100%);padding:34px 24px 30px;text-align:center;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td align="center" bgcolor="#1b439e" class="mp-logo-3d" style="background-color:#1b439e;border:1px solid #4873d4;border-radius:18px;padding:8px;">
+                    <img src="${WELCOME_LOGO_URL}" width="56" height="56" alt="MailPilot Studio" style="display:block;width:56px;height:56px;border-radius:12px;border:0;" />
+                  </td>
+                </tr>
+              </table>
+              <div class="mp-hero-title" style="margin:16px 0 0;color:#ffffff;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-0.4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+                Welcome to MailPilot <span style="font-weight:400;color:#c2dbff;">Studio</span>
+              </div>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin-top:10px;">
+                <tr>
+                  <td bgcolor="#263f80" style="background-color:#263f80;border:1px solid #e6c656;border-radius:999px;padding:5px 14px;color:#ffdf6b;font-size:11px;line-height:1.2;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;">
+                    Give Your Emails Wings
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="mp-body" bgcolor="#ffffff" style="padding:30px 28px 24px;background-color:#ffffff;color:#142038;font-size:15px;line-height:1.6;word-wrap:break-word;overflow-wrap:break-word;">
+              <h1 class="mp-h1" style="margin:0 0 10px;font-size:22px;line-height:1.3;font-weight:800;color:#0d2254;letter-spacing:-0.2px;">Hey ${name}, you’re all set!</h1>
+              <p class="mp-copy" style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#47556e;">Thanks for joining <strong style="color:#0d2254;" class="mp-h1">MailPilot Studio</strong>. Here’s how to send your first campaign in under 2 minutes:</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td class="mp-step" bgcolor="#eef3fc" style="padding:13px 15px;border-radius:12px;background-color:#eef3fc;border:1px solid #d5e1f7;font-size:14px;line-height:1.5;color:#142038;">
+                    <strong class="mp-step-accent" style="color:#2453dd;">1. Connect your email</strong> &mdash; Link Gmail, Outlook, or Zoho in 1 click from Settings &rarr; Email Connection.
+                  </td>
+                </tr>
+                <tr><td height="8" style="height:8px;line-height:8px;font-size:0;">&nbsp;</td></tr>
+                <tr>
+                  <td class="mp-step" bgcolor="#eef3fc" style="padding:13px 15px;border-radius:12px;background-color:#eef3fc;border:1px solid #d5e1f7;font-size:14px;line-height:1.5;color:#142038;">
+                    <strong class="mp-step-accent" style="color:#2453dd;">2. Add your audience</strong> &mdash; Import CSV/Excel contacts or add members in your private workspace.
+                  </td>
+                </tr>
+                <tr><td height="8" style="height:8px;line-height:8px;font-size:0;">&nbsp;</td></tr>
+                <tr>
+                  <td class="mp-step" bgcolor="#eef3fc" style="padding:13px 15px;border-radius:12px;background-color:#eef3fc;border:1px solid #d5e1f7;font-size:14px;line-height:1.5;color:#142038;">
+                    <strong class="mp-step-accent" style="color:#2453dd;">3. Design &amp; broadcast</strong> &mdash; Pick a theme, add your signature, send, and track opens &amp; clicks live.
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="mp-btn-wrap" style="margin:0 0 18px;">
+                <tr>
+                  <td align="center" bgcolor="#2453dd" style="border-radius:12px;background-color:#2453dd;">
+                    <a href="https://www.mailpilot.cv/dashboard.html" class="mp-btn" style="display:inline-block;padding:14px 30px;color:#ffffff;font-size:15px;line-height:1.2;font-weight:700;text-decoration:none;border-radius:12px;background-color:#2453dd;min-height:20px;">Open My Workspace &rarr;</a>
+                  </td>
+                </tr>
+              </table>
+              <p class="mp-help" style="margin:0;font-size:13px;line-height:1.55;color:#5c6b86;">Need help anytime? Visit <a href="https://www.mailpilot.cv/support.html" class="mp-help-link" style="color:#2453dd;font-weight:700;text-decoration:none;">Support Center</a> or reply to this email.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" data-mp-branding="1" class="mp-footer" bgcolor="#f5f8fd" style="padding:16px 22px 20px;background-color:#f5f8fd;border-top:1px solid #e2eaf7;text-align:center;font-size:12px;line-height:1.5;color:#62728f;">
+              Sent with <a href="https://www.mailpilot.cv" target="_blank" rel="noopener" style="color:#2453dd;font-weight:700;text-decoration:none;">MailPilot Studio</a>
+              &nbsp;&middot;&nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener" class="mp-footer-org" style="color:#374151;font-weight:600;text-decoration:none;">Ascent Circle</a>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
   </table>
 </body>
 </html>`;
@@ -170,7 +237,7 @@ function maybeSendWelcomeEmail(store, user) {
 
   task
     .catch(err => {
-      console.warn('Welcome email send failed (will retry next login):', err.message);
+      logger.warn('welcome_email_send_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       store.removeItem(user.id, 'welcome_sent', 'sent');
     })
     .finally(() => inFlight.delete(user.id));

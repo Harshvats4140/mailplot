@@ -2,6 +2,7 @@ const express = require('express');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { isAdminUser } = require('../middleware/auth');
 const { generateLocalEmailHtml } = require('../lib/localHtmlAgent');
+const { logger } = require('../lib/logger');
 
 const SYSTEM_OWNER = '__system__';
 const SYSTEM_AI_KIND = 'ai';
@@ -323,7 +324,7 @@ function createAiRouter(store, requireAuth, sendLimiter) {
         model: cfg.model
       });
     } catch (err) {
-      console.error('AI HTML generation error:', err.message);
+      logger.error('ai_html_generation_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(502).json({
         success: false,
         error: err.message || 'AI generation failed. Please try again later.'

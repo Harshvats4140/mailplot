@@ -4,19 +4,31 @@
   "description": "Secure local SMTP relay for MailPilot Studio",
   "main": "server/server.js",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.16.0"
   },
   "scripts": {
-    "start": "node server/server.js",
+    "start": "node --require ./server/instrumentation.js server/server.js",
     "test": "node --test tests/*.test.js",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "restore:sqlite": "node scripts/restore-sqlite-backup.js"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.85.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.22.3",
     "express-rate-limit": "^8.5.2",
     "helmet": "^8.3.0",
-    "nodemailer": "^11.1.0"
+    "nodemailer": "^11.1.0",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.4.0",
+    "undici": "^7.30.5"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.1"
   }
 }

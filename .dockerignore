@@ -1,8 +1,10 @@
 node_modules
 .env
 .git
+.github
 .code-review-graph
 .vscode
+docs
 tests
 *.sqlite
 *.sqlite-shm

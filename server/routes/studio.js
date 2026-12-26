@@ -1,6 +1,8 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { resolvePublicBaseUrl } = require('../lib/config');
+const { invalidateMemberCache } = require('../lib/cache');
+const { getPage, pageArray, pageMeta } = require('../lib/pagination');
 
 const trim = (value, length = 100) => typeof value === 'string' ? value.trim().slice(0, length) : '';
 const emailPattern = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
@@ -30,13 +32,30 @@ function createStudioRouter(store, auth, limiter) {
   const invites = user => store.items(null,'collaborator').filter(invite => invite.email === verified(user));
   router.get('/api/studio', auth, (req,res) => {
     const owner = req.user.id;
-    const data = Object.fromEntries(kinds.map(kind => [kind,store.items(owner,kind)]));
-    const shared = invites(req.user).map(invite => ({
-      ...invite, designs: invite.accepted ? store.items(invite.owner,'design') : []
-    }));
+    const page = getPage(req);
+    const resourcePages = Object.fromEntries(kinds.map(kind => [kind,
+      store.itemsPage(owner, kind, page.limit, page.offset, 'rowid', true)
+    ]));
+    const data = {};
+    const pagination = {};
+    for (const kind of kinds) {
+      data[kind] = resourcePages[kind].data;
+      pagination[kind] = pageMeta(resourcePages[kind].total,page);
+    }
+    const allInvites = invites(req.user);
+    const designsByOwner = store.itemsByOwners(allInvites.filter(i => i.accepted).map(i => i.owner),'design');
+    const sharedAll = allInvites.map(invite => {
+      const paged = pageArray(invite.accepted ? (designsByOwner.get(invite.owner) || []) : [],page);
+      return { ...invite, designs:paged.data, designPagination:paged.pagination };
+    });
+    const sharedPage = pageArray(sharedAll,page);
+    const requestPage = store.itemsPage(owner,'request',page.limit,page.offset,'rowid',true);
+    pagination.shared = sharedPage.pagination;
+    pagination.requests = pageMeta(requestPage.total,page);
     const { limit, planName } = getDesignLimit(store, owner);
-    const designCount = data.design.length + store.items(owner, 'template').length;
-    res.json({success:true, ...data, shared, requests:store.items(owner,'request'), designCount, designLimit: limit, planName});
+    const templates = store.itemsPage(owner,'template',1,0,'updatedAt',true);
+    const designCount = resourcePages.design.total + templates.total;
+    res.json({success:true, ...data, shared:sharedPage.data, requests:requestPage.data, pagination, designCount, designLimit: limit, planName});
   });
 
   router.post('/api/studio', auth, (req,res) => {
@@ -60,6 +79,7 @@ function createStudioRouter(store, auth, limiter) {
         const custom = {consent:true,signup:entry.form,consent_at:entry.at};
         if (entry.birthday) custom.birthday = entry.birthday;
         store.saveContacts(user,false,[{name:entry.name,email:entry.email,group:form.group,custom}]);
+        invalidateMemberCache(owner).catch(() => {});
       } else requireValue(action === 'remove','Choose approve or dismiss.');
       store.removeItem(owner,kind,id);
       return res.json({success:true});

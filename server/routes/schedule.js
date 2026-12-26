@@ -1,4 +1,5 @@
 const express = require('express');
+const { getPage, pageMeta } = require('../lib/pagination');
 const crypto = require('node:crypto');
 const { currentRecipient, divideAudience, enqueueFlows, enqueueSupabaseFlows } = require('../lib/automation');
 const { encrypt, decrypt, createPreferenceToken, signClickUrl } = require('../lib/crypto');
@@ -6,6 +7,8 @@ const { resolvePublicBaseUrl, appendMailPilotBranding } = require('../lib/config
 const { sendGmailApi } = require('../lib/gmailApi');
 const { sendOutlookApi } = require('../lib/outlookApi');
 const { sendZohoApi } = require('../lib/zohoApi');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
+const { logger } = require('../lib/logger');
 
 function personalize(text, recipient, optOut, html = false) {
   const fields = {name:recipient.name,email:recipient.email,college:recipient.college,phone:recipient.phone,group:recipient.group};
@@ -178,7 +181,7 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
         }
       }
     } catch (err) {
-      console.error('Schedule runner error:', err.message);
+      logger.error('schedule_runner_failed', { error_name: err?.name || 'Error', error_code: err?.code });
     } finally {
       ticking = false;
     }
@@ -187,19 +190,20 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
 
 function createScheduleRouter(store, requireAuth, startTimer = true) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware();
   if (startTimer) {
     const timer = setInterval(createScheduleRunner(store),30000);
     timer.unref();
   }
 
   router.get('/api/schedules', requireAuth, (req, res) => {
-    const data = store.items(req.user.id, 'schedule')
-      .map(({ html, recipients, alternate, lastError, ...rest }) => ({ ...rest, variantB:alternate?.subject, recipientCount: Array.isArray(recipients) ? recipients.length : 0 }))
-      .sort((a, b) => String(a.sendAt || '').localeCompare(String(b.sendAt || '')));
-    res.json({ success: true, data });
+    const page = getPage(req);
+    const result = store.itemsPage(req.user.id, 'schedule', page.limit, page.offset, 'sendAt', false);
+    const data = result.data.map(({ html, recipients, alternate, lastError, ...rest }) => ({ ...rest, variantB:alternate?.subject, recipientCount: Array.isArray(recipients) ? recipients.length : 0 }));
+    res.json({ success: true, data, pagination: pageMeta(result.total, page) });
   });
 
-  router.post('/api/schedules', requireAuth, (req, res) => {
+  router.post('/api/schedules', requireAuth, idempotency, (req, res) => {
     const subject = String(req.body?.subject || '').trim().slice(0, 180);
     const html = String(req.body?.html || '');
     const sendAtRaw = String(req.body?.sendAt || '');
@@ -250,7 +254,7 @@ function createScheduleRouter(store, requireAuth, startTimer = true) {
     });
   });
 
-  router.post('/api/schedules/:id', requireAuth, (req,res) => {
+  router.post('/api/schedules/:id', requireAuth, idempotency, (req,res) => {
     const item = store.read(req.user.id,'schedule',req.params.id);
     if (item?.status !== 'scheduled') return res.status(409).json({success:false,error:'Only pending schedules can be changed.'});
     const at = Date.parse(req.body.sendAt);

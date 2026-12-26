@@ -4,6 +4,7 @@
 
 const livePreview = ['localhost','127.0.0.1'].includes(location.hostname) && ['5500','5501'].includes(location.port);
 window.API_BASE_URL = livePreview || location.protocol === 'file:' ? 'http://127.0.0.1:3000' : location.origin;
+window.memberDirectoryLoaded = false;
 
 // ── SIDEBAR NAVIGATION SHELL ────────────────────────────────
 // Determine current page for active state
@@ -42,8 +43,64 @@ const _NAV_PAGES = {
 };
 
 // Auth pages that should NOT get the sidebar
-const _AUTH_PAGES = ['login.html','register.html','reset.html','verify.html'];
+const _AUTH_PAGES = ['login.html','register.html'];
 const _isAuthPage = _AUTH_PAGES.some(p => window.location.pathname.includes(p));
+
+// Workspace pages may render cached drafts before their first network response.
+// Keep them hidden until the session matches the owner of that cache.
+let workspaceOwner = '';
+try { workspaceOwner = JSON.parse(localStorage.getItem('mf_session'))?.user?.id || ''; } catch {}
+if (!_isAuthPage) document.documentElement.style.visibility = 'hidden';
+
+function clearWorkspaceCache() {
+  for (const key of [
+    'mf_members', 'mf_groups', 'mf_deleted_ids', 'mf_selected_ids', 'mf_last_modified',
+    'mf_active_campaign_id', 'mf_campaigns_fallback', 'mf_composer_meta', 'mf_broadcast_logs',
+    'mf_settings', 'mf_session', 'mf_smtp_user', 'mf_smtp_pass', 'mf_app_passwords'
+  ]) localStorage.removeItem(key);
+}
+
+// Imported templates and favourites are local-only. Keep them under their
+// original account instead of discarding them when someone signs out.
+function templateStorageKey(key, owner = workspaceOwner) {
+  return key + ':' + owner;
+}
+for (const key of ['mf_custom_templates', 'mf_tpl_favs']) {
+  const value = localStorage.getItem(key);
+  if (workspaceOwner && value) {
+    localStorage.setItem(templateStorageKey(key), value);
+    localStorage.removeItem(key);
+  }
+}
+if (!workspaceOwner) clearWorkspaceCache();
+localStorage.removeItem('mf_app_passwords');
+
+async function signOutWorkspace(scope) {
+  try {
+    const client = initSupabaseClient();
+    if (!client) throw new Error('Sign-in service is unavailable.');
+    const { error } = await client.auth.signOut({ scope });
+    if (error) throw error;
+    try {
+      await fetch(`${window.API_BASE_URL}/api/session`, { method: 'DELETE', credentials: 'same-origin' });
+    } catch { /* Supabase sign-out remains authoritative if the API is unreachable. */ }
+    clearWorkspaceCache();
+    location.replace('login.html');
+  } catch (error) {
+    showToast('Sign out failed. ' + error.message, 'err');
+  }
+}
+
+window.addEventListener('storage', event => {
+  if (_isAuthPage || event.key !== 'mf_session' || !workspaceOwner) return;
+  if (getCurrentUserId() !== workspaceOwner) {
+    document.documentElement.style.visibility = 'hidden';
+    location.replace('login.html');
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && !_isAuthPage) location.reload();
+});
 
 function uiIcon(name) {
   return `<svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`;
@@ -96,6 +153,14 @@ function initSidebar() {
         ${link('admin', 'shield-check', 'Admin panel')}
       </nav>
       <a class="powered-by" href="https://ascentcircle.in" rel="noopener" target="_blank">Powered by <b>Ascent Circle</b></a>
+      <footer class="sidebar-meta">
+        <span>&copy; <span class="copyright-year">2026</span> MailPilot</span>
+        <nav aria-label="Legal">
+          <a href="terms.html">Terms</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
+        </nav>
+      </footer>
       <div class="sidebar-footer">
         <div id="mp-user-dropdown" hidden>
           <a href="profile.html">${uiIcon('circle-user-round')} My profile</a>
@@ -153,12 +218,7 @@ function initSidebar() {
     if (!userDrop.hidden) { setUserMenu(false); userBtn.focus(); }
     else if (sidebar.classList.contains('mobile-open')) close.click();
   });
-  document.getElementById('mp-sidebar-logout').addEventListener('click', async () => {
-    const client = initSupabaseClient();
-    if (client) await client.auth.signOut();
-    localStorage.removeItem('mf_session');
-    window.location.href = 'login.html';
-  });
+  document.getElementById('mp-sidebar-logout').addEventListener('click', () => signOutWorkspace('local'));
 }
 
 function updateSidebarUser(user) {
@@ -189,11 +249,132 @@ function updateSidebarUser(user) {
 // Authorization comes from the server and the verified Auth account.
 let adminAccess = false;
 function isCurrentUserAdmin() { return adminAccess; }
-async function workspaceRequest(path,body) {
-  const headers = await getAuthHeaders({'Content-Type':'application/json'});
-  const response = await fetch(window.API_BASE_URL + path, {
-    headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined
+const nativeFetch = window.fetch.bind(window);
+const inFlightGets = new Map();
+function apiFetch(input, init = {}) {
+  const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
+  const method = String(init.method || request?.method || 'GET').toUpperCase();
+  // Mutations and cancellable reads retain their normal fetch semantics.
+  if (method !== 'GET' || init.signal || request?.signal) return nativeFetch(input, init);
+  const headers = new Headers(init.headers || request?.headers || undefined);
+  const headerKey = [...headers.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const url = request?.url || new URL(String(input), window.location.href).href;
+  const optionsKey = [
+    url, method, headerKey,
+    init.credentials || request?.credentials || 'same-origin',
+    init.mode || request?.mode || 'cors',
+    init.cache || request?.cache || 'default',
+    init.redirect || request?.redirect || 'follow',
+    init.referrer || request?.referrer || '',
+    init.referrerPolicy || request?.referrerPolicy || ''
+  ];
+  const key = JSON.stringify(optionsKey);
+  let pending = inFlightGets.get(key);
+  if (!pending) {
+    pending = Promise.resolve().then(() => nativeFetch(input, init));
+    inFlightGets.set(key, pending);
+  }
+  return pending.then(response => response.clone()).finally(() => {
+    if (inFlightGets.get(key) === pending) inFlightGets.delete(key);
   });
+}
+window.apiFetch = apiFetch;
+async function fetchAllPages(input, init) {
+  const url = new URL(typeof input === 'string' ? input : input.url, window.location.href);
+  // An explicit limit or offset means the caller requested a single API page.
+  if (url.searchParams.has('limit') || url.searchParams.has('offset')) return apiFetch(input, init);
+  const firstUrl = new URL(url);
+  firstUrl.searchParams.set('limit', '500');
+  firstUrl.searchParams.set('offset', '0');
+  const first = await apiFetch(firstUrl.toString(), init);
+  if (!first.ok) return first;
+  let payload;
+  try { payload = await first.clone().json(); } catch { return first; }
+  const collectionMeta = body => {
+    const meta = body?.pagination;
+    if (!meta || typeof meta !== 'object') return [];
+    if (Number.isSafeInteger(meta.limit)) {
+      const key = ['data', 'logs', 'accounts'].find(name => Array.isArray(body[name])) || null;
+      return key ? [[key, meta]] : [];
+    }
+    return Object.entries(meta).filter(([key, value]) => Array.isArray(body[key]) && value && Number.isSafeInteger(value.limit));
+  };
+  let pages = collectionMeta(payload);
+  if (!pages.length) return first;
+  const combined = { ...payload };
+  for (const [key] of pages) combined[key] = [...payload[key]];
+  let currentMeta = new Map(pages);
+  const pageSize = Math.max(1, ...pages.map(([, meta]) => meta.limit || 500));
+  let pageOffset = Math.max(...pages.map(([, meta]) => (meta.offset || 0) + (meta.limit || pageSize)));
+  let requests = 0;
+  let metadataIncomplete = false;
+  const maxPages = 1000;
+  while ([...currentMeta.values()].some(meta => meta.hasMore) && requests < maxPages) {
+    const totalsKnown = [...currentMeta.values()].every(meta => Number.isSafeInteger(meta.total));
+    const requiredPages = totalsKnown
+      ? Math.max(0, ...[...currentMeta.values()].map(meta => Math.ceil(meta.total / pageSize) - Math.ceil(pageOffset / pageSize)))
+      : 4;
+    const batchSize = Math.min(4, maxPages - requests, requiredPages || (totalsKnown ? 0 : 1));
+    if (!batchSize) break;
+    const offsets = Array.from({ length: batchSize }, (_, index) => pageOffset + index * pageSize);
+    const responses = await Promise.all(offsets.map(async offset => {
+      const nextUrl = new URL(firstUrl);
+      nextUrl.searchParams.set('offset', String(offset));
+      const response = await apiFetch(nextUrl.toString(), init);
+      if (!response.ok) throw new Error(`Could not load API page at offset ${offset}.`);
+      return { offset, payload: await response.json() };
+    }));
+    requests += responses.length;
+    for (const { payload: next } of responses) {
+      const nextPages = collectionMeta(next);
+      if (!nextPages.length) {
+        metadataIncomplete = true;
+        currentMeta = new Map([...currentMeta].map(([key, meta]) => [key, { ...meta, hasMore: false }]));
+        break;
+      }
+      const nextMeta = new Map(nextPages);
+      for (const [key] of currentMeta) {
+        if (!Array.isArray(next[key])) continue;
+        combined[key].push(...next[key]);
+      }
+      currentMeta = nextMeta;
+      if (![...currentMeta.values()].some(meta => meta.hasMore)) break;
+    }
+    pageOffset += responses.length * pageSize;
+  }
+  const finalMeta = collectionMeta(payload);
+  for (const [key, meta] of finalMeta) {
+    const total = meta.total ?? combined[key].length;
+    const completed = !metadataIncomplete && !(currentMeta.get(key)?.hasMore);
+    combined.pagination = combined.pagination.limit
+      ? { ...meta, total, limit: combined[key].length, offset: 0, hasMore: !completed, nextOffset: completed ? null : combined[key].length }
+      : { ...combined.pagination, [key]: { ...meta, total, limit: combined[key].length, offset: 0, hasMore: !completed, nextOffset: completed ? null : combined[key].length } };
+  }
+  const body = JSON.stringify(combined);
+  const pageResponse = {
+    ok: first.ok, status: first.status, statusText: first.statusText, url: first.url, headers: first.headers,
+    json: async () => combined, text: async () => body,
+    clone() { return pageResponse; }
+  };
+  return pageResponse;
+}
+window.fetchAllPages = fetchAllPages;
+function createIdempotencyKey() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  if (window.crypto?.getRandomValues) {
+    const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
+  const random = Math.random().toString(36).slice(2);
+  return `mp-${Date.now().toString(36)}-${random}-${random}`;
+}
+window.createIdempotencyKey = createIdempotencyKey;
+async function workspaceRequest(path,body,idempotencyKey = '') {
+  const headers = await getAuthHeaders({'Content-Type':'application/json'});
+  if (body) headers['Idempotency-Key'] = idempotencyKey || createIdempotencyKey();
+  const request = { headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined };
+  const url = window.API_BASE_URL + path;
+  const response = body ? await fetch(url, request) : await fetchAllPages(url, request);
   const data = await response.json();
   if (!response.ok || !data.success) throw new Error(data.error || 'Request failed. Try again.');
   return data;
@@ -234,15 +415,40 @@ function hideEmbeddedChrome() {} // no-op kept for compatibility
 
 
 // ── UTILITIES ──────────────────────────────────────────────
+// Always quote fields and treat spreadsheet formula prefixes as literal text.
+function encodeCsv(rows) {
+  return rows.map(row => row.map(value => {
+    const text = String(value ?? '');
+    const literal = /^[\s\u0000]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+    return '"' + literal.replace(/"/g, '""') + '"';
+  }).join(',')).join('\r\n');
+}
+
+function downloadCsv(rows, filename) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\uFEFF', encodeCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function isValidEmail(e) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+  return /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(String(e || '').trim());
 }
 
 // ── STATE ──────────────────────────────────────────────────
+function cachedList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(value)) return value;
+  } catch {}
+  return [];
+}
+
 const STATE = {
   members: [],
   groups: ['General'],
-  selectedIds: new Set(JSON.parse(localStorage.getItem('mf_selected_ids') || '[]')),
+  selectedIds: new Set(cachedList('mf_selected_ids')),
   selectedMemberId: null,
   previewMemberId: null,
   template: 'event',
@@ -264,7 +470,7 @@ const STATE = {
 
 function safeSaveMembersCache(members) {
   try {
-    localStorage.setItem('mf_members', JSON.stringify(members));
+    localStorage.setItem('mf_members', JSON.stringify(members.filter(m => !m.is_deleted && !m.custom?.user_hidden)));
   } catch (e) {
     console.warn('Skipped localStorage member cache (quota limit):', e.message);
   }
@@ -311,8 +517,6 @@ function save() {
     console.warn('Skipped localStorage metadata cache:', e.message);
   }
 
-  // 3. Asynchronously sync to remote database
-  syncWithDatabase();
 }
 
 function saveSelectedIds() {
@@ -359,6 +563,40 @@ function getSupabaseTableName() {
   return 'users';
 }
 
+let _serverCookieToken = '';
+let _serverCookieSync = null;
+
+async function syncServerSessionCookie(token) {
+  // Supabase access tokens are JWTs. Keep non-JWT test/dev tokens on the
+  // existing bearer path instead of issuing a doomed cookie exchange.
+  if (typeof token !== 'string' || token.split('.').length !== 3) return false;
+  if (token === _serverCookieToken) return true;
+  if (_serverCookieSync?.token === token) return _serverCookieSync.promise;
+  const promise = (async () => {
+    try {
+      const response = await fetch(`${window.API_BASE_URL}/api/session`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const cookieCheck = response.ok && await fetch(`${window.API_BASE_URL}/api/session`, {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (cookieCheck?.ok) {
+        _serverCookieToken = token;
+        return true;
+      }
+    } catch (error) {
+      console.warn('Could not refresh the secure API session cookie:', error.message);
+    }
+    return false;
+  })();
+  _serverCookieSync = { token, promise };
+  try { return await promise; }
+  finally { if (_serverCookieSync?.promise === promise) _serverCookieSync = null; }
+}
+
 async function getAuthHeaders(customHeaders = {}) {
   await loadSupabaseConfig();
   const headers = { ...customHeaders };
@@ -366,8 +604,11 @@ async function getAuthHeaders(customHeaders = {}) {
     const client = initSupabaseClient();
     if (client) {
       const { data: { session } } = await client.auth.getSession();
-      if (session?.access_token) {
-        headers['Authorization'] = `Bearer ${session.access_token}`;
+      if (session?.access_token && (!workspaceOwner || workspaceOwner === session.user.id)) {
+        let sameOriginApi = false;
+        try { sameOriginApi = new URL(window.API_BASE_URL, location.href).origin === location.origin; } catch {}
+        const cookieReady = sameOriginApi && await syncServerSessionCookie(session.access_token);
+        if (!cookieReady) headers['Authorization'] = `Bearer ${session.access_token}`;
       }
     }
   } catch (e) {
@@ -376,54 +617,20 @@ async function getAuthHeaders(customHeaders = {}) {
   return headers;
 }
 
-async function syncWithDatabase() {
-  if (!STATE.members || STATE.members.length === 0) return;
-  const syncable = STATE.members.filter(m => m && m.email && (!m.id || String(m.id).startsWith('mp_')));
-  if (syncable.length === 0) return;
-  try {
-    const table = getSupabaseTableName();
-    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
-    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify(syncable)
-    });
-    const result = await response.json();
-    if (!result.success) {
-      showToast('Member changes could not sync. Check the connection.', 'err');
-      console.error('Database sync failed:', result.error);
-      return;
-    }
-    if (Array.isArray(result.data) && result.data.length) {
-      const byEmail = new Map(result.data.map(r => [String(r.email || '').toLowerCase(), r]));
-      STATE.members = STATE.members.map(m => {
-        if (!m.id || String(m.id).startsWith('mp_')) {
-          const updated = byEmail.get(String(m.email || '').toLowerCase());
-          if (updated) return { ...m, ...updated };
-        }
-        return m;
-      });
-      safeSaveMembersCache(STATE.members);
-      if (typeof window.refreshAll === 'function') window.refreshAll();
-    }
-  } catch (e) {
-    showToast('Member changes are only saved locally.', 'err');
-    console.error('Network error during database sync:', e);
-  }
-}
-
 async function fetchMembersFromSupabase() {
   try {
     const table = getSupabaseTableName();
     const headers = await getAuthHeaders();
     const isAdminView = _currentPage === 'admin';
     const allParam = isAdminView ? '&all=true' : '';
-    const response = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}${allParam}`, {
+    const response = await fetchAllPages(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}${allParam}`, {
       headers: headers
     });
     if (!response.ok) throw new Error(response.statusText);
     const result = await response.json();
+    if (!result.success || !Array.isArray(result.data)) throw new Error(result.error || 'Member directory is unavailable.');
     if (result.success && result.data) {
+      window.memberDirectoryLoaded = true;
       const deletedIds = new Set(JSON.parse(localStorage.getItem('mf_deleted_ids') || '[]'));
       
       const remoteMembers = result.data.map(remote => ({
@@ -449,7 +656,7 @@ async function fetchMembersFromSupabase() {
         filteredRemote.forEach(m => mergedMap.set(m.email.toLowerCase(), m));
         // Only keep unsynced local entries created by the signed-in user (never leaked from Admin cache).
         (STATE.members || []).forEach(m => {
-          if (deletedIds.has(m.id)) return;
+          if (m.is_deleted || m.custom?.user_hidden || deletedIds.has(m.id)) return;
           const creator = String(m.custom?.created_by || '').trim().toLowerCase();
           if (creator && myEmail && creator !== myEmail) return;
           if (m.id && String(m.id).startsWith('mp_') && !mergedMap.has(m.email.toLowerCase())) return;
@@ -483,7 +690,10 @@ async function fetchMembersFromSupabase() {
       }
     }
   } catch (e) {
+    window.memberDirectoryLoaded = true;
     console.error('Error fetching members from database:', e);
+    if (_currentPage === 'members' && typeof window.refreshAll === 'function') window.refreshAll();
+    if (typeof window.onMemberDirectoryUnavailable === 'function') window.onMemberDirectoryUnavailable();
   }
 }
 
@@ -504,6 +714,7 @@ async function deleteMemberFromDatabase(idOrEmail, hard = false, scope = '') {
     }
     return true;
   } catch (e) {
+    showToast('Network error removing member.', 'err');
     console.error('Network error during database delete:', e);
     return false;
   }
@@ -534,7 +745,7 @@ async function loadSupabaseConfig() {
   if (_configPromise) return _configPromise;
   _configPromise = (async () => {
     try {
-      const res = await fetch(`${window.API_BASE_URL || ''}/api/config`);
+      const res = await apiFetch(`${window.API_BASE_URL || ''}/api/config`);
       if (!res.ok) throw new Error('Config endpoint failed');
       const cfg = await res.json();
       SUPABASE_URL = cfg.supabaseUrl || '';
@@ -643,16 +854,25 @@ async function checkAuth() {
     const isRecovery = window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery');
 
     if (isRecovery && !path.includes('login.html')) {
-      window.location.href = '/login.html' + window.location.hash + window.location.search;
+      window.location.href = '/login.html' + window.location.search + window.location.hash;
       return;
     }
 
-    if (!session && !isAuthPage) {
-      // No active session outside auth pages → force login
-      window.location.href = '/login.html';
+    if (!session) {
+      clearWorkspaceCache();
+      if (!isAuthPage) location.replace('/login.html');
       return;
     }
-    if (session && isAuthPage) {
+    if (workspaceOwner && workspaceOwner !== session.user.id) {
+      clearWorkspaceCache();
+      if (!isAuthPage) {
+        // Rebuild in-memory page state before syncing the new account.
+        location.reload();
+        return;
+      }
+    }
+    workspaceOwner = session.user.id;
+    if (isAuthPage) {
       // Already logged in → skip auth pages, unless we are in the recovery flow
       if (!isRecovery) {
         window.location.href = '/dashboard.html'; // Goes to dashboard
@@ -679,7 +899,8 @@ async function checkAuth() {
         const rawSettings = localStorage.getItem('mf_settings');
         if (rawSettings) {
           const settingsObj = JSON.parse(rawSettings);
-          if (settingsObj.smtpPass) {
+          if (settingsObj.smtpPass || settingsObj.supabaseKey) {
+            delete settingsObj.supabaseKey;
             delete settingsObj.smtpPass;
             localStorage.setItem('mf_settings', JSON.stringify(settingsObj));
           }
@@ -691,7 +912,7 @@ async function checkAuth() {
           const compMetaObj = JSON.parse(rawComposer);
           if (compMetaObj.smtpPass) {
             delete compMetaObj.smtpPass;
-            localStorage.setItem('mf_composer_meta', JSON.stringify(compMetaObj));
+            saveComposerMeta(compMetaObj);
           }
         }
       } catch (e) {
@@ -699,6 +920,14 @@ async function checkAuth() {
       }
 
       updateSidebarUser(session.user);
+      document.documentElement.style.removeProperty('visibility');
+      client.auth.onAuthStateChange((event, next) => {
+        if (event === 'SIGNED_OUT' || (next?.user && next.user.id !== workspaceOwner)) {
+          document.documentElement.style.visibility = 'hidden';
+          if (getCurrentUserId() === workspaceOwner) clearWorkspaceCache();
+          location.replace('/login.html');
+        }
+      });
       window.dispatchEvent(new CustomEvent('pilot:ready',{detail:{id:session.user.id}})); // update sidebar with logged-in user
       
       // Check banner dismissal state in Supabase metadata
@@ -736,7 +965,38 @@ async function dismissSmtpInfoBanner() {
 
 // ── UTILS ──────────────────────────────────────────────────
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
-function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+window.contactEmailMarkup = function (value) {
+  const email = String(value ?? '').trim();
+  if (!/^[^\s@<>\"']+@[^\s@<>\"']+\.[^\s@<>\"']+$/.test(email)) return esc(email);
+  return `<a class="contact-link" href="mailto:${esc(email)}">${esc(email)}</a>`;
+};
+window.contactPhoneMarkup = function (value) {
+  const phone = String(value ?? '').trim();
+  const dial = phone.replace(/[^\d+]/g, '');
+  if (!/^\+?\d{5,15}$/.test(dial)) return esc(phone || '—');
+  return `<a class="contact-link" href="tel:${dial}">${esc(phone)}</a>`;
+};
+function saveComposerMeta(meta) {
+  const safe = { ...meta };
+  const mask = '\u2022'.repeat(8);
+  if (safe.smtpPass && safe.smtpPass !== mask) safe.smtpPass = mask;
+  delete safe.smtp_pass;
+  localStorage.setItem('mf_composer_meta', JSON.stringify(safe));
+  return safe;
+}
+function debounce(callback, wait = 200) {
+  let timer;
+  return function (...args) {
+    clearTimeout(timer);
+    const context = this;
+    timer = setTimeout(() => callback.apply(context, args), wait);
+  };
+}
+window.debounce = debounce;
 function ts() { return new Date().toTimeString().slice(0, 8); }
 function formatAppDate(value, withTime = false) {
   if (!value) return '—';
@@ -773,19 +1033,21 @@ function initials(name) {
   const p = (name || '?').trim().split(/\s+/);
   return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase();
 }
-function mergeTags(text, member, preserveUnsubscribe = true) {
+function mergeTags(text, member, preserveUnsubscribe = true, escapeHtmlValues = false) {
   if (!member) return text;
+
+  const value = raw => escapeHtmlValues ? esc(raw) : String(raw ?? '');
 
   const origin = window.API_BASE_URL;
   const table = typeof getSupabaseTableName === 'function' ? getSupabaseTableName() : 'users';
   const unsubscribeUrl = `${origin}/unsubscribe.html?email=${encodeURIComponent(member.email)}&table=${encodeURIComponent(table)}&id=${encodeURIComponent(member.id || '')}`;
 
   let res = text
-    .replace(/\{\{Name\}\}/gi, member.name || '')
-    .replace(/\{\{Email\}\}/gi, member.email || '')
-    .replace(/\{\{College\}\}/gi, member.college || '')
-    .replace(/\{\{Phone\}\}/gi, member.phone || '')
-    .replace(/\{\{Group\}\}/gi, member.group || '');
+    .replace(/\{\{Name\}\}/gi, () => value(member.name))
+    .replace(/\{\{Email\}\}/gi, () => value(member.email))
+    .replace(/\{\{College\}\}/gi, () => value(member.college))
+    .replace(/\{\{Phone\}\}/gi, () => value(member.phone))
+    .replace(/\{\{Group\}\}/gi, () => value(member.group));
 
   if (!preserveUnsubscribe) {
     res = res.replace(/\{\{unsubscribe_url\}\}/gi, unsubscribeUrl);
@@ -796,23 +1058,178 @@ function mergeTags(text, member, preserveUnsubscribe = true) {
       // Escape any regex special chars in the key before building the pattern
       const safeK = String(k).replace(/[.\\*+?^${}()|[\]]/g, '\\$&');
       const regex = new RegExp('\\{\\{\\s*' + safeK + '\\s*\\}\\}', 'gi');
-      res = res.replace(regex, member.custom[k] || '');
+      res = res.replace(regex, () => value(member.custom[k]));
     });
   }
   return res;
 }
 
-function showToast(msg, type = 'ok') {
+function safeEmailHref(raw) {
+  const value = String(raw || '').trim();
+  if (!value || /[\u0000-\u001f\u007f]/.test(value)) return '';
+  if (/^\{\{unsubscribe_url\}\}$/i.test(value)) return value;
+  try {
+    const parsed = new URL(value);
+    return ['https:', 'http:', 'mailto:', 'tel:'].includes(parsed.protocol) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
+function showToast(msg, type = 'ok', action = null) {
   const t = document.getElementById('toast');
   if (!t) return;
   t.querySelector('#toast-msg').textContent = msg;
+  t.setAttribute('role', type === 'err' ? 'alert' : 'status');
+  t.setAttribute('aria-live', type === 'err' ? 'assertive' : 'polite');
+  t.setAttribute('aria-atomic', 'true');
   const icon = t.querySelector('i');
   if (icon) {
     icon.className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
   }
+  let actionButton = t.querySelector('[data-toast-action]');
+  if (action?.label && typeof action.onClick === 'function') {
+    if (!actionButton) {
+      actionButton = document.createElement('button');
+      actionButton.type = 'button';
+      actionButton.dataset.toastAction = '';
+      actionButton.className = 'toast-action';
+      t.append(actionButton);
+    }
+    actionButton.textContent = action.label;
+    actionButton.disabled = false;
+    actionButton.onclick = async () => {
+      actionButton.disabled = true;
+      clearTimeout(t._t);
+      t.className = 'toast';
+      try { await action.onClick(); }
+      catch (error) { showToast(error.message || 'Could not undo this change.', 'err'); }
+    };
+  } else {
+    actionButton?.remove();
+    actionButton = null;
+  }
   t.className = `toast show ${type}`;
-  clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 3000);
+  clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, actionButton ? 8000 : 3000);
 }
+
+function renderRetryState(container, { title = 'Could not load this data', message = 'Check your connection and retry.', onRetry, colSpan = 1 } = {}) {
+  if (!container) return;
+  container.removeAttribute('aria-busy');
+  const state = document.createElement('div');
+  state.className = 'error-state';
+  state.setAttribute('role', 'alert');
+  const icon = document.createElement('i');
+  icon.className = 'fa-solid fa-triangle-exclamation';
+  icon.setAttribute('aria-hidden', 'true');
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  const description = document.createElement('p');
+  description.textContent = message;
+  state.append(icon, heading, description);
+  if (typeof onRetry === 'function') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-outline btn-sm';
+    button.textContent = 'Retry';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Retrying…';
+      state.setAttribute('aria-busy', 'true');
+      try { await onRetry(); }
+      catch (error) {
+        button.disabled = false;
+        button.textContent = 'Retry';
+        state.removeAttribute('aria-busy');
+        description.textContent = error.message || 'Retry failed. Check your connection and try again.';
+      }
+    });
+    state.append(button);
+  }
+  if (/^(tbody|thead|tfoot)$/i.test(container.tagName)) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = Math.max(1, Number(colSpan) || 1);
+    cell.append(state);
+    row.append(cell);
+    container.replaceChildren(row);
+  } else {
+    container.replaceChildren(state);
+  }
+}
+window.renderRetryState = renderRetryState;
+
+let formErrorSequence = 0;
+function showFormError(form, message) {
+  if (!form) return;
+  let summary = form.querySelector?.('[data-form-error]');
+  if (!summary) {
+    summary = document.createElement('p');
+    summary.className = 'form-error';
+    summary.dataset.formError = '';
+    summary.setAttribute('role', 'alert');
+    form.prepend(summary);
+  }
+  summary.textContent = message;
+}
+window.showFormError = showFormError;
+
+function setFieldError(field, message) {
+  if (!field) return;
+  let error = field.dataset.formErrorId ? document.getElementById(field.dataset.formErrorId) : null;
+  if (!error) {
+    error = document.createElement('span');
+    error.className = 'field-error';
+    error.id = `field-error-${++formErrorSequence}`;
+    field.dataset.formErrorId = error.id;
+    field.insertAdjacentElement('afterend', error);
+  }
+  error.textContent = message;
+  field.setAttribute('aria-invalid', 'true');
+  field.setAttribute('aria-errormessage', error.id);
+}
+window.setFieldError = setFieldError;
+
+function clearFieldError(field) {
+  if (!field) return;
+  if (field.dataset.formErrorId) document.getElementById(field.dataset.formErrorId)?.remove();
+  delete field.dataset.formErrorId;
+  field.removeAttribute('aria-invalid');
+  field.removeAttribute('aria-errormessage');
+}
+
+function clearFormErrors(form) {
+  if (!form) return;
+  form.querySelectorAll('[data-form-error]').forEach(node => node.remove());
+  form.querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);
+}
+window.clearFormErrors = clearFormErrors;
+
+document.addEventListener('invalid', event => {
+  const field = event.target;
+  const form = field?.form || field?.closest?.('form');
+  if (!form) return;
+  event.preventDefault();
+  const label = [...form.querySelectorAll('label[for]')].find(item => item.htmlFor === field.id)?.textContent?.trim();
+  const message = field.validationMessage || 'Please check this field.';
+  setFieldError(field, message);
+  showFormError(form, label ? `${label}: ${message}` : message);
+}, true);
+
+document.addEventListener('input', event => {
+  const field = event.target;
+  const hasValue = field?.type === 'checkbox' || field?.type === 'radio'
+    ? field.checked
+    : Boolean(String(field?.value || '').trim());
+  if (field?.validity?.valid && hasValue) {
+    clearFieldError(field);
+    const form = field?.form || field?.closest?.('form');
+    if (form && !form.querySelector('[aria-invalid="true"]')) form.querySelector('[data-form-error]')?.remove();
+  }
+}, true);
+document.addEventListener('reset', event => {
+  setTimeout(() => clearFormErrors(event.target), 0);
+}, true);
 
 // ── SHARED NAVIGATION / HEADER LOGIC ──────────────────────
 function updateThemeIcon() {
@@ -904,7 +1321,7 @@ function updateMemberBadge() {
 async function fetchCampaignsFromSupabase() {
   try {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${window.API_BASE_URL}/api/campaigns`, { headers });
+    const response = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns`, { headers });
     
     if (!response.ok) {
       console.warn('Supabase campaign API failed. Falling back to local storage campaign cache.');
@@ -931,7 +1348,10 @@ function loadCampaignsFromLocalStorage() {
   try {
     const cached = localStorage.getItem('mf_campaigns_fallback');
     if (cached) {
-      STATE.campaigns = JSON.parse(cached);
+      STATE.campaigns = JSON.parse(cached).map(campaign => ({
+        ...campaign,
+        ...(campaign.smtp_pass ? { smtp_pass: '••••••••' } : {})
+      }));
     } else {
       STATE.campaigns = [];
     }
@@ -945,7 +1365,11 @@ function loadCampaignsFromLocalStorage() {
 
 function saveCampaignsToLocalStorage() {
   try {
-    localStorage.setItem('mf_campaigns_fallback', JSON.stringify(STATE.campaigns));
+    const safeCampaigns = STATE.campaigns.map(campaign => ({
+      ...campaign,
+      ...(campaign.smtp_pass ? { smtp_pass: '••••••••' } : {})
+    }));
+    localStorage.setItem('mf_campaigns_fallback', JSON.stringify(safeCampaigns));
   } catch (e) {
     console.error('Error saving fallback campaigns:', e);
   }
@@ -1014,7 +1438,7 @@ function initActiveCampaign(remoteLoaded = false) {
     localStorage.setItem('mf_active_campaign_id', active.id);
     
     const meta = mapCampaignToMeta(active);
-    localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+    saveComposerMeta(meta);
     
     STATE.broadcastAudience = active.audience_filter || 'all';
     STATE.broadcastGroup = active.audience_group || '';
@@ -1058,7 +1482,7 @@ async function selectCampaignAndReload(campaignId) {
   localStorage.setItem('mf_active_campaign_id', active.id);
   
   const meta = mapCampaignToMeta(active);
-  localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+  saveComposerMeta(meta);
   
   window.location.reload();
 }
@@ -1098,7 +1522,7 @@ window.flushCampaign = flushCampaign;
 
 async function saveCampaignRemote(campaign) {
   try {
-    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() });
     const response = await fetch(`${window.API_BASE_URL}/api/campaigns`, {
       method: 'POST',
       headers: headers,
@@ -1158,7 +1582,7 @@ function mapCampaignToMeta(c) {
     smtpFromName: c.smtp_from_name || '',
     smtpFromEmail: c.smtp_from_email || '',
     smtpUser: c.smtp_user || '',
-    smtpPass: c.smtp_pass || '',
+    smtpPass: c.smtp_pass ? '••••••••' : '',
     smtpDelay: c.smtp_delay || '300',
     smtpBatchSize: c.smtp_batch_size || '50',
     smtpBatchPause: c.smtp_batch_pause || '10',
@@ -1200,7 +1624,7 @@ function mapMetaToCampaign(meta, campaign) {
   campaign.smtp_from_name = meta.smtpFromName || '';
   campaign.smtp_from_email = meta.smtpFromEmail || '';
   campaign.smtp_user = meta.smtpUser || '';
-  campaign.smtp_pass = meta.smtpPass || '';
+  campaign.smtp_pass = meta.smtpPass ? '••••••••' : '';
   campaign.smtp_delay = meta.smtpDelay || '300';
   campaign.smtp_batch_size = meta.smtpBatchSize || '50';
   campaign.smtp_batch_pause = meta.smtpBatchPause || '10';
@@ -1450,7 +1874,7 @@ window.viewCampaignsByUser = async function(userId, email) {
   
   try {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+    const response = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
     if (!response.ok) throw new Error('API failed');
     const result = await response.json();
     const campaigns = result.data || [];
@@ -1509,9 +1933,9 @@ window.viewMembersByUser = function(userId, email) {
     tbody.innerHTML = filtered.map(m => `
       <tr>
         <td style="padding:8px;"><strong>${esc(m.name)}</strong></td>
-        <td style="padding:8px;color:var(--text2)">${esc(m.email)}</td>
+        <td style="padding:8px;color:var(--text2)">${window.contactEmailMarkup(m.email)}</td>
         <td style="padding:8px;color:var(--text2)">${esc(m.college || '—')}</td>
-        <td style="padding:8px;color:var(--text2)">${esc(m.phone || '—')}</td>
+        <td style="padding:8px;color:var(--text2)">${window.contactPhoneMarkup(m.phone)}</td>
         <td style="padding:8px;">${m.group ? `<span class="group-pill" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : '—'}</td>
       </tr>
     `).join('');

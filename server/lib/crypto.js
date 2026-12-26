@@ -1,7 +1,8 @@
 const crypto = require('crypto');
+const { logger } = require('./logger');
 
 function getEncryptionKey() {
-  const raw = process.env.ENCRYPTION_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const raw = process.env.ENCRYPTION_KEY || '';
   if (!raw) throw new Error('Encryption key is not configured.');
   return crypto.createHash('sha256').update(raw).digest();
 }
@@ -26,7 +27,7 @@ function encrypt(text) {
     const tag = cipher.getAuthTag();
     return `gcm:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
   } catch (err) {
-    console.error('Encryption failed:', err.message);
+    logger.error('credential_encryption_failed', { error_name: err?.name || 'Error', error_code: err?.code });
     return '';
   }
 }
@@ -38,19 +39,20 @@ function encrypt(text) {
 function decrypt(text) {
   if (!text || typeof text !== 'string') return '';
   if (text.startsWith('gcm:')) {
-    try {
-      const parts = text.split(':');
-      if (parts.length !== 4) return '';
-      const iv = Buffer.from(parts[1], 'hex');
-      const tag = Buffer.from(parts[2], 'hex');
-      const encrypted = Buffer.from(parts[3], 'hex');
-      const key = getEncryptionKey();
-      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-      decipher.setAuthTag(tag);
-      return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-    } catch {
-      return '';
+    const parts = text.split(':');
+    if (parts.length !== 4) return '';
+    const iv = Buffer.from(parts[1], 'hex');
+    const tag = Buffer.from(parts[2], 'hex');
+    const encrypted = Buffer.from(parts[3], 'hex');
+    const rawKeys = [process.env.ENCRYPTION_KEY, process.env.SUPABASE_SERVICE_ROLE_KEY].filter(Boolean);
+    for (const raw of [...new Set(rawKeys)]) {
+      try {
+        const decipher = crypto.createDecipheriv('aes-256-gcm', crypto.createHash('sha256').update(raw).digest(), iv);
+        decipher.setAuthTag(tag);
+        return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+      } catch { /* try a previous key so existing encrypted settings survive key rotation */ }
     }
+    return '';
   }
   if (text.startsWith('enc:')) {
     try {
@@ -77,7 +79,11 @@ function timingSafeEqualText(left, right) {
 }
 
 function preferenceSecret() {
-  return process.env.PREFERENCE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  return process.env.PREFERENCE_SECRET || '';
+}
+
+function preferenceSecretsForVerification() {
+  return [...new Set([process.env.PREFERENCE_SECRET, process.env.SUPABASE_SERVICE_ROLE_KEY].filter(Boolean))];
 }
 
 function createPreferenceToken(email, id, action, scope = {}) {
@@ -99,12 +105,13 @@ function createPreferenceToken(email, id, action, scope = {}) {
 
 function verifyPreferenceToken(token, action) {
   if (typeof token !== 'string' || !token.includes('.')) return null;
-  const secret = preferenceSecret();
-  if (!secret) return null;
   const [payload, signature, ...extra] = token.split('.');
   if (!payload || !signature || extra.length) return null;
-  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  if (!timingSafeEqualText(signature, expected)) return null;
+  const signatureMatches = preferenceSecretsForVerification().some(secret => {
+    const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+    return timingSafeEqualText(signature, expected);
+  });
+  if (!signatureMatches) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!data || data.action !== action || typeof data.email !== 'string' ||
@@ -129,7 +136,13 @@ function verifyClickUrl(eventId, targetUrl, sig) {
   try {
     const parsed = new URL(targetUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    return timingSafeEqualText(sig, signClickUrl(eventId, targetUrl));
+    return preferenceSecretsForVerification().some(secret => {
+      const expected = crypto.createHmac('sha256', secret)
+        .update(`click:${eventId}:${targetUrl}`)
+        .digest('base64url')
+        .slice(0, 24);
+      return timingSafeEqualText(sig, expected);
+    });
   } catch {
     return false;
   }

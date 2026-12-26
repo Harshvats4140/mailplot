@@ -365,7 +365,7 @@
 
   function boot() {
     const file = currentPageFile();
-    if (['login.html', 'register.html', 'reset.html', 'verify.html', 'admin.html', 'unsubscribe.html', 'sample-email.html'].includes(file)) {
+    if (['login.html', 'register.html', 'admin.html', 'unsubscribe.html', 'sample-email.html'].includes(file)) {
       return;
     }
     render();

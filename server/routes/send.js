@@ -16,6 +16,9 @@ const {
 } = require('../lib/smtp');
 const { getSupabaseHeaders, isAdminUser } = require('../middleware/auth');
 const { legacyMembers } = require('./members');
+const { getPage, pageMeta } = require('../lib/pagination');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
+const { logger } = require('../lib/logger');
 
 const TRACKING_PIXEL = Buffer.from(
   'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
@@ -24,6 +27,7 @@ const TRACKING_PIXEL = Buffer.from(
 
 function createSendRouter(store, requireAuth, sendLimiter) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware({ required: true });
 
   router.get('/track/open', (req, res) => {
     if (typeof req.query.event === 'string') store.open(req.query.event);
@@ -52,17 +56,15 @@ function createSendRouter(store, requireAuth, sendLimiter) {
   });
 
   router.get('/stats', requireAuth, (req, res) => {
-    const logs = store.logs(req.user.id);
-    const sends = logs.filter(l => l.type === 'sent');
-    const opens = logs.filter(l => l.type === 'open');
-    const clicks = logs.filter(l => l.type === 'click');
-
-    const totalSent = sends.length;
-    const totalOpens = opens.length;
-    const totalClicks = clicks.length;
-    const uniqueSent = new Set(sends.map(s => String(s.email || '').toLowerCase()).filter(Boolean)).size || totalSent;
-    const uniqueOpens = new Set(opens.map(o => String(o.email || '').toLowerCase()).filter(Boolean)).size;
-    const uniqueClicks = new Set(clicks.map(c => String(c.email || '').toLowerCase()).filter(Boolean)).size;
+    const page = getPage(req);
+    const { data: logs, total } = store.logsPage(req.user.id, page.limit, page.offset);
+    const counts = store.logSummary(req.user.id);
+    const totalSent = counts.totalSent || 0;
+    const totalOpens = counts.totalOpens || 0;
+    const totalClicks = counts.totalClicks || 0;
+    const uniqueSent = counts.uniqueSent || totalSent;
+    const uniqueOpens = counts.uniqueOpens || 0;
+    const uniqueClicks = counts.uniqueClicks || 0;
 
     res.status(200).json({
       success: true,
@@ -76,7 +78,8 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         openRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueOpens / uniqueSent) * 100)) : 0,
         clickRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueClicks / uniqueSent) * 100)) : 0
       },
-      logs: logs.slice().reverse()
+      logs,
+      pagination: pageMeta(total, page)
     });
   });
 
@@ -85,7 +88,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     res.status(200).json({ success: true, message: 'All statistics cleared.' });
   });
 
-  router.post('/send', requireAuth, sendLimiter, async (req, res) => {
+  router.post('/send', requireAuth, sendLimiter, idempotency, async (req, res) => {
     const {
       host, port, user, pass, fromName, fromEmail,
       to, subject, html, trackingBaseUrl, campaignId, table = 'users'
@@ -235,7 +238,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
 
     const baseUrl = resolvePublicBaseUrl(req, trackingBaseUrl);
     if (isLocalUrl(baseUrl)) {
-      console.warn(`Sending email with local base URL (${baseUrl}). Set TRACKING_BASE_URL in .env to your deployed HTTPS domain so recipients can open unsubscribe/tracking links.`);
+      logger.warn('email_tracking_base_url_is_local');
     }
 
     const trackingPixelUrl = `${baseUrl}/track/open?event=${eventId}`;
@@ -349,7 +352,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: info.id, transport: 'gmail-api' });
       } catch (error) {
-        console.error('Gmail API send failed:', error.message);
+        logger.error('gmail_api_send_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         const admin = isAdminUser(req);
         let publicMsg = error.message;
         if (!admin) {
@@ -390,7 +393,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: info.id, transport: 'outlook-api' });
       } catch (error) {
-        console.error('Outlook API send failed:', error.message);
+        logger.error('outlook_api_send_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         const admin = isAdminUser(req);
         let publicMsg = error.message;
         if (!admin) {
@@ -429,7 +432,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: info.id, transport: 'zoho-api' });
       } catch (error) {
-        console.error('Zoho API send failed:', error.message);
+        logger.error('zoho_api_send_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         const admin = isAdminUser(req);
         return respond(500, {
           success: false,
@@ -452,7 +455,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: info.messageId || 'Brevo-API' });
       } catch (error) {
-        console.error('Brevo API dispatch failed:', error.message);
+        logger.error('brevo_dispatch_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         return respond(500, { success: false, error: error.message });
       }
     }
@@ -468,7 +471,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: info.id || 'Resend-API' });
       } catch (error) {
-        console.error('Resend API dispatch failed:', error.message);
+        logger.error('resend_dispatch_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         return respond(500, { success: false, error: error.message });
       }
     }
@@ -484,7 +487,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         });
         return respond(200, { success: true, messageId: 'SendGrid-API' });
       } catch (error) {
-        console.error('SendGrid API dispatch failed:', error.message);
+        logger.error('sendgrid_dispatch_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         return respond(500, { success: false, error: error.message });
       }
     }
@@ -506,7 +509,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         const info = await sendMailercloudREST(passVal, payload);
         return respond(200, { success: true, messageId: info.message_id || 'Mailercloud-REST-API' });
       } catch (error) {
-        console.warn(`Mailercloud REST API failed (${error.message}), falling back to SMTP relay...`);
+        logger.warn('mailercloud_rest_dispatch_failed_using_smtp_fallback', { error_name: error?.name || 'Error', error_code: error?.code });
         try {
           const transporter = getPooledTransporter({
             host: 'smtp.mailercloud.com',
@@ -518,7 +521,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           const info = await transporter.sendMail(mailOptions);
           return respond(200, { success: true, messageId: info.messageId });
         } catch (smtpError) {
-          console.error('Mailercloud SMTP fallback failed:', smtpError.message);
+          logger.error('mailercloud_smtp_fallback_failed', { error_name: smtpError?.name || 'Error', error_code: smtpError?.code });
           return respond(500, {
             success: false,
             error: `Mailercloud dispatch failed: ${formatSmtpError(smtpError, isAdminUser(req))}`,
@@ -540,7 +543,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       const info = await transporter.sendMail(mailOptions);
       return respond(200, { success: true, messageId: info.messageId });
     } catch (error) {
-      console.error(`Error sending email to ${to}:`, error.message);
+      logger.error('email_send_failed', { error_name: error?.name || 'Error', error_code: error?.code });
       const isValidation = /SMTP host|Missing SMTP/.test(error.message);
       return respond(isValidation ? 400 : 500, {
         success: false,

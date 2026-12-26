@@ -8,6 +8,8 @@
   let data;
 
   function renderCustomer() {
+    root.removeAttribute('aria-busy');
+    root.classList.remove('skeleton-stack');
     const {current,plans,used} = data;
     const plan = plans.find(p=>p.id===current.plan);
     const requested = plans.find(p=>p.id===current.requested);
@@ -44,11 +46,12 @@
       }).join('')}</div>
       <aside class="billing-note"><strong>How subscriptions work</strong>
         <p>Administrators review requests and arrange payment separately. Requesting a plan does not charge you. Paid access lasts 30 days from approval and returns to the free plan at expiry. Renewals add 30 days. Switching plans replaces your current term.</p>
-        <span>Online checkout · Coming soon</span>
       </aside>`;
   }
 
   function renderAdmin() {
+    root.removeAttribute('aria-busy');
+    root.classList.remove('skeleton-stack');
     const {plans,accounts} = data;
     const planName = id => esc(plans.find(p=>p.id===id)?.name || '—');
     root.innerHTML = `
@@ -68,21 +71,21 @@
           <thead><tr><th>Account</th><th>Plan</th><th>Used this month</th><th>Expires</th><th>Request</th><th>Manage</th></tr></thead>
           <tbody>${accounts.map((a,index)=>`
             <tr data-account="${index}">
-              <td>${esc(a.email)}</td><td>${planName(a.plan)}</td><td>${a.used.toLocaleString()}</td><td>${date(a.expires)}</td>
-              <td>${a.requested ? `<b>${planName(a.requested)}</b><br>${date(a.requestedAt)}` : '—'}</td>
-              <td><div class="plan-actions">
+              <td data-label="Account">${window.contactEmailMarkup(a.email)}</td><td data-label="Plan">${planName(a.plan)}</td><td data-label="Used this month">${a.used.toLocaleString()}</td><td data-label="Expires">${date(a.expires)}</td>
+              <td data-label="Request">${a.requested ? `<b>${planName(a.requested)}</b><br>${date(a.requestedAt)}` : '—'}</td>
+              <td data-label="Manage"><div class="plan-actions">
                 ${a.requested ? '<button class="btn btn-primary btn-sm" data-action="approve">Approve</button><button class="btn btn-outline btn-sm" data-action="decline">Decline</button>':''}
                 <button class="btn btn-outline btn-sm" data-action="assign">Assign</button>
               </div></td>
             </tr>`).join('')}</tbody>
         </table></div>
       </div>`;
-    root.querySelector('#plan-search').oninput = event => {
+    root.querySelector('#plan-search').oninput = debounce(event => {
       const q = event.target.value.toLowerCase().trim();
       for (const row of root.querySelectorAll('[data-account]')) {
         row.hidden = !accounts[row.dataset.account].email.toLowerCase().includes(q);
       }
-    };
+    }, 180);
   }
 
   async function reload(message='') {
@@ -93,6 +96,11 @@
       status.textContent = message;
     } catch(error) {
       status.textContent = error.message;
+      if (root.getAttribute('aria-busy') === 'true') {
+        root.removeAttribute('aria-busy');
+        root.classList.remove('skeleton-stack');
+        root.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>Plans could not load</strong><p>${esc(error.message)}</p></div>`;
+      }
     }
   }
 
@@ -162,7 +170,7 @@
       const account = data.accounts[button.closest('tr').dataset.account];
       const label = {approve:'Approve',decline:'Decline',assign:'Assign'}[action];
       ask(label+' subscription',`
-        <p>${esc(account.email)}</p>
+        <p>${window.contactEmailMarkup(account.email)}</p>
         ${action==='assign'? `<label>Plan<select name="plan" required><option value="">Choose a plan</option>${data.plans.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>` :
         `<p>${label} the request for ${esc(data.plans.find(p=>p.id===account.requested)?.name)}?</p>`}
         <p>No payment is processed here. Changes apply immediately.</p>`,label,async values=>{

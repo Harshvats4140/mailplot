@@ -1,9 +1,9 @@
 const Pilot = (() => {
-  const safe = s => esc(String(s ?? '')).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const safe = esc;
   const byId = id => document.getElementById(id);
   const date = d => new Date(d).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
   const localTime = d => new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  const empty = text => `<div class="pilot-empty"><img src="assets/pilot-flight.webp" alt=""><p>${safe(text)}</p></div>`;
+  const empty = text => `<div class="pilot-empty"><img src="assets/pilot-flight.webp" alt="" loading="lazy" decoding="async"><p>${safe(text)}</p></div>`;
   function modal(title, content, wide=false) {
     const el = document.createElement('dialog');
     el.className = 'pilot-dialog' + (wide?' pilot-wide':'');
@@ -38,16 +38,17 @@ const Pilot = (() => {
     const el = modal('Jump to a page',`<input type="search" aria-label="Search pages" placeholder="Search pages and tools…" autofocus><div class="pilot-list"></div>`);
     const search = el.querySelector('input');
     const list = el.querySelector('.pilot-list');
-    search.oninput = ()=>{
+    const renderSearchResults = debounce(()=>{
       list.innerHTML = Object.entries(pages).filter(([name])=>name.toLowerCase().includes(search.value.trim().toLowerCase()))
         .map(([name,page])=>`<a href="${page.includes('#')?page:page+'.html'}">${name} ${uiIcon('arrow-right')}</a>`).join('') || '<p>No pages found.</p>';
-    };
+    }, 120);
+    search.addEventListener('input', renderSearchResults);
     list.onclick = ()=>el.close();
     search.onkeydown = event=>{
       if(event.key === 'Enter') list.querySelector('a')?.click();
       if(event.key === 'ArrowDown'){event.preventDefault();list.querySelector('a')?.focus();}
     };
-    search.oninput();
+    renderSearchResults();
   }
   function tour() {
     const steps=[
@@ -127,7 +128,7 @@ const Pilot = (() => {
       fab.className = 'pilot-fab';
       fab.title = 'Ask Pilot';
       fab.setAttribute('aria-label', 'Ask Pilot');
-      fab.innerHTML = '<img src="assets/pilot-flight.webp" alt=""><span>Ask Pilot</span>';
+      fab.innerHTML = '<img src="assets/pilot-flight.webp" alt="" loading="lazy" decoding="async"><span>Ask Pilot</span>';
       fab.onclick = coach;
       document.body.append(fab);
     }

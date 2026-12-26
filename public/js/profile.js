@@ -44,7 +44,17 @@ async function loadUserProfile() {
 
     // Hero display
     document.getElementById('hero-name').textContent = name || email.split('@')[0];
-    document.getElementById('hero-email').textContent = email;
+    const heroEmail = document.getElementById('hero-email');
+    heroEmail.textContent = email;
+    heroEmail.href = email ? `mailto:${encodeURIComponent(email)}` : 'mailto:';
+    const heroPhone = document.getElementById('hero-phone');
+    const heroPhoneWrap = document.getElementById('hero-phone-wrap');
+    if (heroPhone && heroPhoneWrap) {
+      const dial = phone.replace(/[^\d+]/g, '');
+      heroPhone.textContent = phone;
+      heroPhone.href = /^\+?\d{5,15}$/.test(dial) ? `tel:${dial}` : 'tel:';
+      heroPhoneWrap.hidden = !phone;
+    }
 
     // Initials & Avatars
     const initialsStr = initials(name || email.split('@')[0]);
@@ -134,12 +144,49 @@ const avatarFilename = document.getElementById('avatar-filename');
 const heroRemoveBtn = document.getElementById('hero-remove-photo-btn');
 const dropZone = document.getElementById('drop-zone');
 
-function applyAvatar(file) {
-  if (!file || !file.type.startsWith('image/')) { showToast('Please upload a valid image', 'err'); return; }
+function convertAvatarImageToWebP(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.decoding = 'async';
+    const finish = (callback, value) => {
+      URL.revokeObjectURL(objectUrl);
+      callback(value);
+    };
+    image.onerror = () => finish(reject, new Error('Could not decode this image. Try a PNG, JPG, WebP, GIF or AVIF photo.'));
+    image.onload = () => {
+      try {
+        const maxSide = 512;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((image.naturalWidth || image.width) * scale));
+        canvas.height = Math.max(1, Math.round((image.naturalHeight || image.height) * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image conversion is unavailable in this browser.');
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let output = canvas.toDataURL('image/webp', 0.84);
+        if (!output.startsWith('data:image/webp;')) {
+          context.fillStyle = '#ffffff';
+          context.globalCompositeOperation = 'destination-over';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          output = canvas.toDataURL('image/jpeg', 0.82);
+        }
+        if (output.length > 700000) throw new Error('The converted photo is still too large. Try a smaller image.');
+        finish(resolve, output);
+      } catch (error) {
+        finish(reject, error);
+      }
+    };
+    image.src = objectUrl;
+  });
+}
+window.convertAvatarImageToWebP = convertAvatarImageToWebP;
+
+async function applyAvatar(file) {
+  if (!file || !/^image\/(?:jpeg|png|webp|gif|avif)$/i.test(file.type)) { showToast('Please upload a PNG, JPG, WebP, GIF or AVIF photo.', 'err'); return; }
   if (file.size > 5 * 1024 * 1024) { showToast('Image too large (max 5MB)', 'err'); return; }
-  const reader = new FileReader();
-  reader.onload = async e => {
-    const src = e.target.result;
+  try {
+    const src = await convertAvatarImageToWebP(file);
     if (heroAvatarImg) { heroAvatarImg.src = src; heroAvatarImg.style.display = 'block'; }
     if (heroAvatarInitials) heroAvatarInitials.style.display = 'none';
     if (avatarPreviewImg) { avatarPreviewImg.src = src; avatarPreviewImg.style.display = 'block'; }
@@ -184,12 +231,17 @@ function applyAvatar(file) {
         }
       }
     }
-  };
-  reader.readAsDataURL(file);
+  } catch (error) {
+    showToast(error.message || 'Could not process this photo.', 'err');
+  }
 }
 
 if (avatarFileInput) {
-  avatarFileInput.addEventListener('change', e => { if (e.target.files[0]) applyAvatar(e.target.files[0]); });
+  avatarFileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) applyAvatar(file);
+  });
 }
 
 if (dropZone) {
@@ -444,7 +496,7 @@ function refreshProfileStats() {
   const list = STATE.campaigns || [];
   const totals = {
     campaigns: list.length,
-    templates: JSON.parse(localStorage.getItem('mf_custom_templates') || '[]').length,
+    templates: cachedList(templateStorageKey('mf_custom_templates')).length,
     contacts: STATE.members.filter(m=>!m.is_deleted).length,
     sent: list.reduce((sum,c)=>sum+Number(c.sent_count || 0),0),
     drafts: list.filter(c=>c.status==='draft').length,
@@ -479,10 +531,12 @@ function togglePassVisibility(id, btn) {
   const icon = btn.querySelector('i');
   if (input.type === 'password') {
     input.type = 'text';
+    btn.setAttribute('aria-label', 'Hide password');
     icon.classList.remove('fa-eye');
     icon.classList.add('fa-eye-slash');
   } else {
     input.type = 'password';
+    btn.setAttribute('aria-label', 'Show password');
     icon.classList.remove('fa-eye-slash');
     icon.classList.add('fa-eye');
   }
@@ -530,3 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadUserProfile();
   loadProfileActivity();
 });
+
+for (const button of document.querySelectorAll('[data-toggle-password]')) {
+  button.addEventListener('click', () => togglePassVisibility(button.dataset.togglePassword, button));
+}

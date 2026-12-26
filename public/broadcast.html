@@ -5,8 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Broadcast — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Create and schedule personalized email broadcasts in MailPilot Studio, choose your audience, preview the message, and monitor delivery.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
@@ -15,20 +17,21 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 
 <body class="view-broadcast">
 
   <!-- ══ PAGE TOPBAR ══ -->
   <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Broadcast</span>
     </div>
     <div class="topbar-right">
       
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -108,7 +111,7 @@
               <span>Note: <strong id="unsubscribed-excluded-count">0</strong> unsubscribed member(s) will be automatically excluded from this broadcast.</span>
             </div>
             <div class="pilot-row" style="margin-top:14px">
-              <button class="btn btn-outline" id="review-audience">Review email</button>
+              <button type="button" class="btn btn-outline" id="review-audience">Review email</button>
               <a href="studio.html#segments">Saved segments ↗</a>
             </div>
           </div>
@@ -239,15 +242,15 @@
 
           <!-- Actions -->
           <div class="broadcast-actions" style="display:flex;gap:0.7rem;flex-wrap:wrap;align-items:center">
-            <button class="btn btn-green btn-lg" id="btn-start-broadcast"><i class="fa-solid fa-circle-play"></i> Start
+            <button type="button" class="btn btn-green btn-lg" id="btn-start-broadcast"><i class="fa-solid fa-circle-play"></i> Start
               Broadcasting</button>
             <button class="btn btn-outline btn-lg" id="btn-test-send-myself" type="button" title="Send a test copy to your own email"><i class="fa-solid fa-flask"></i> Send Test</button>
             <button class="btn btn-outline btn-lg" id="btn-schedule-open" type="button"><i class="fa-solid fa-clock"></i> Schedule</button>
-            <button class="btn btn-outline btn-lg" id="btn-pause-broadcast" style="display:none"><i
+            <button type="button" class="btn btn-outline btn-lg" id="btn-pause-broadcast" style="display:none"><i
                 class="fa-solid fa-pause"></i> Pause</button>
-            <button class="btn btn-outline btn-lg" id="btn-stop-broadcast" style="display:none"><i
+            <button type="button" class="btn btn-outline btn-lg" id="btn-stop-broadcast" style="display:none"><i
                 class="fa-solid fa-stop"></i> Stop</button>
-            <button class="btn btn-outline btn-sm" id="btn-reset-broadcast" style="margin-left:auto"><i
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-broadcast" style="margin-left:auto"><i
                 class="fa-solid fa-rotate"></i> Reset</button>
           </div>
 
@@ -255,7 +258,7 @@
           <div class="config-card" id="scheduled-list-card" style="display:none">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem">
               <h4 style="margin:0"><i class="fa-solid fa-clock"></i> Scheduled broadcasts</h4>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-schedules"><i class="fa-solid fa-arrows-rotate"></i></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-schedules" aria-label="Refresh scheduled campaigns"><i class="fa-solid fa-arrows-rotate"></i></button>
             </div>
             <div id="scheduled-list-body" style="display:grid;gap:0.5rem;font-size:0.82rem"></div>
           </div>
@@ -275,9 +278,9 @@
         <div class="broadcast-logs-panel">
           <div class="logs-head">
             <h3><i class="fa-solid fa-terminal" style="margin-right:0.3rem"></i> Sending log</h3>
-            <button class="btn btn-ghost btn-sm" id="btn-clear-logs"><i class="fa-solid fa-trash-can"></i>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-logs"><i class="fa-solid fa-trash-can"></i>
               Clear</button>
-            <button class="btn btn-outline btn-sm" id="btn-export-logs"><i class="fa-solid fa-download"></i>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-logs"><i class="fa-solid fa-download"></i>
               Export</button>
           </div>
           <div class="logs-terminal" id="logs-terminal">
@@ -305,10 +308,10 @@
       <p style="font-size:0.78rem;font-weight:600;color:var(--text);margin-bottom:0.7rem">What would you like to do with the members who were sent emails?</p>
 
       <div style="display:flex;gap:0.7rem;justify-content:center;flex-wrap:wrap">
-        <button id="post-bc-keep" style="flex:1;min-width:140px;padding:0.65rem 1rem;border-radius:var(--r);border:1.5px solid var(--border2);background:var(--surface);color:var(--text);font-family:var(--font);font-size:0.83rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.45rem;transition:all 0.2s">
+        <button type="button" id="post-bc-keep" style="flex:1;min-width:140px;padding:0.65rem 1rem;border-radius:var(--r);border:1.5px solid var(--border2);background:var(--surface);color:var(--text);font-family:var(--font);font-size:0.83rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.45rem;transition:all 0.2s">
           <i class="fa-solid fa-database" style="color:var(--green)"></i> Keep Members
         </button>
-        <button id="post-bc-delete" style="flex:1;min-width:140px;padding:0.65rem 1rem;border-radius:var(--r);border:1.5px solid rgba(242,92,110,0.4);background:rgba(242,92,110,0.08);color:var(--red);font-family:var(--font);font-size:0.83rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.45rem;transition:all 0.2s">
+        <button type="button" id="post-bc-delete" style="flex:1;min-width:140px;padding:0.65rem 1rem;border-radius:var(--r);border:1.5px solid rgba(242,92,110,0.4);background:rgba(242,92,110,0.08);color:var(--red);font-family:var(--font);font-size:0.83rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.45rem;transition:all 0.2s">
           <i class="fa-solid fa-trash-can"></i> Delete Sent Members
         </button>
       </div>
@@ -321,7 +324,7 @@
     <div class="modal-box">
       <div class="modal-head">
         <h3><i class="fa-solid fa-paper-plane" style="color:var(--accent);margin-right:0.4rem"></i> Configure Broadcast Run</h3>
-        <button class="modal-close" id="modal-send-limit-close" type="button"><i class="fa-solid fa-xmark"></i></button>
+        <button class="modal-close" id="modal-send-limit-close" type="button" aria-label="Close send limit dialog"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div style="font-size:0.85rem;color:var(--text2);margin-bottom:1.1rem">
         You are about to send to <strong id="modal-send-target-count" style="color:var(--text)">0</strong> remaining member(s) from your selected audience.

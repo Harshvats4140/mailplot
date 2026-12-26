@@ -45,7 +45,8 @@ function saveComposerState() {
     smtpFromName: getVal('smtp-from-name', currentMeta.smtpFromName || ''),
     smtpFromEmail: getVal('smtp-from-email', currentMeta.smtpFromEmail || ''),
     smtpUser: getVal('smtp-user', currentMeta.smtpUser || ''),
-    smtpPass: getVal('smtp-pass', currentMeta.smtpPass || ''),
+    // Drafts can indicate an existing password, but never persist its value.
+    smtpPass: currentMeta.smtpPass ? '••••••••' : '',
     smtpDelay: getVal('smtp-delay', currentMeta.smtpDelay || '300'),
     smtpBatchSize: getVal('smtp-batch-size', currentMeta.smtpBatchSize || '50'),
     smtpBatchPause: getVal('smtp-batch-pause', currentMeta.smtpBatchPause || '10'),
@@ -62,7 +63,7 @@ function saveComposerState() {
     // Custom Code Value
     customHtml: getVal('code-textarea', currentMeta.customHtml || ''),
   };
-  localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+  saveComposerMeta(meta);
   window.recordDraft?.();
 
   if (STATE.activeCampaign) {
@@ -151,7 +152,7 @@ function loadComposer() {
 
 // ── HTML TEMPLATE ENGINE ──────────────────────────────────
 function buildEmailHTML(member) {
-  if (STATE.codeEdited) return mergeTags(document.getElementById('code-textarea').value,member);
+  if (STATE.codeEdited) return mergeTags(document.getElementById('code-textarea').value, member, true, true);
   const v = (id) => (document.getElementById(id) || {}).value || '';
   const bannerSel = v('select-banner');
   const banner = bannerSel === 'custom' ? v('input-banner-url') : bannerSel;
@@ -159,10 +160,10 @@ function buildEmailHTML(member) {
 
   const subject = mergeTags(v('input-subject'), member);
   const greeting = mergeTags(v('input-greeting'), member);
-  const body = mergeTags(v('input-body'), member).replace(/\n/g, '<br>');
+  const body = esc(mergeTags(v('input-body'), member)).replace(/\n/g, '<br>');
   const title = mergeTags(v('input-title'), member);
   const btnText = mergeTags(v('input-btn-text'), member);
-  const btnUrl = mergeTags(v('input-btn-url'), member);
+  const btnUrl = safeEmailHref(mergeTags(v('input-btn-url'), member));
   const sig = mergeTags(v('input-signature'), member);
   const footer = mergeTags(v('input-footer-text'), member);
   const orgName = mergeTags(v('input-org-name'), member) || 'MailPilot Studio';
@@ -405,7 +406,7 @@ function updatePreview(persist = true) {
   let html = "";
   if (STATE.codeEdited) {
     const rawHtml = document.getElementById('code-textarea').value;
-    html = mergeTags(rawHtml, member);
+    html = mergeTags(rawHtml, member, true, true);
   } else {
     html = buildEmailHTML(member);
     const codeArea = document.getElementById('code-textarea');
@@ -799,9 +800,9 @@ function initComposer() {
   document.getElementById('btn-export-csv')?.addEventListener('click', exportToCSV);
 
   // Search input in sidebar member switcher
-  document.getElementById('composer-member-search')?.addEventListener('input', function () {
+  document.getElementById('composer-member-search')?.addEventListener('input', debounce(function () {
     renderComposerMembers(this.value);
-  });
+  }, 160));
 
   for (const id of ['btn-open-broadcast-from-composer','btn-quick-send']) {
     document.getElementById(id)?.addEventListener('click', async event => {
@@ -825,7 +826,7 @@ function initComposer() {
     const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(null) : (document.getElementById('code-textarea')?.value || '');
     if (!html) { showToast('Write or generate an email first.', 'warn'); return; }
     try {
-      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() });
       const res = await fetch(`${window.API_BASE_URL}/api/templates`, {
         method: 'POST',
         headers,
@@ -851,7 +852,7 @@ function initComposer() {
     const btn = document.getElementById('btn-composer-test-send');
     if (btn) btn.disabled = true;
     try {
-      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() });
       const res = await fetch(`${window.API_BASE_URL}/send`, {
         method: 'POST',
         headers,

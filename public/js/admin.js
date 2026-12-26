@@ -3,19 +3,14 @@
         ══════════════════════════════════════════════════════════ */
 
         // ── UTILS ──────────────────────────────────────────────────
-        function saveMembersCache() {
-            try {
-                saveMembersCache();
-            } catch (err) {
-                console.warn('Skipping localStorage cache (storage full):', err.message);
-            }
+        function updateAdminMemberCounts() {
+            // The admin directory must never be cached as the personal audience.
             const activeCount = (STATE.members || []).filter(m => !m.is_deleted).length;
             const navBadge = document.getElementById('nav-member-count');
             if (navBadge) navBadge.textContent = String(activeCount);
             if (typeof updateMemberBadge === 'function') updateMemberBadge();
         }
 
-        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
         function initials(name) { const p = (name || '?').trim().split(/\s+/); return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
         function timeAgo(iso) {
             if (!iso) return 'never';
@@ -42,7 +37,7 @@
                 updateSubscription(access);
                 initAdmin();
                 const initialHash = location.hash.replace(/^#/, '');
-                if (['overview','campaigns','templates','members','groups','plans','roles','logs','ai','health'].includes(initialHash)) {
+                if (['overview','campaigns','templates','members','groups','plans','roles','logs','support','health'].includes(initialHash)) {
                     navigateTo(initialHash);
                 }
             } catch {
@@ -114,22 +109,30 @@
             document.getElementById('nav-member-count').textContent = count;
             document.getElementById('nav-group-count').textContent = STATE.groups ? STATE.groups.length : 0;
             
-            await renderOverview();
-            renderAdminSupportTickets();
-            
+            const tasks = [renderOverview(), renderAdminSupportTickets()];
             const activeSection = document.querySelector('.admin-section.active');
             if (activeSection) {
                 const id = activeSection.id.replace('sec-', '');
-                if (id === 'members') renderAdminMembersTable();
-                if (id === 'groups') renderGroupsGrid();
-                if (id === 'roles') renderAdminsTable();
-                if (id === 'logs') renderAdminLogs();
-                if (id === 'health') renderSystemHealth();
-                if (id === 'campaigns') renderCampaignsTable();
-                if (id === 'templates') renderTemplateGallery();
+                if (id === 'members') tasks.push(renderAdminMembersTable());
+                if (id === 'groups') tasks.push(renderGroupsGrid());
+                if (id === 'roles') tasks.push(renderAdminsTable());
+                if (id === 'logs') tasks.push(renderAdminLogs());
+                if (id === 'health') tasks.push(renderSystemHealth());
+                if (id === 'campaigns') tasks.push(renderCampaignsTable());
+                if (id === 'templates') tasks.push(renderTemplateGallery());
             }
+            await Promise.allSettled(tasks);
         }
         window.refreshAll = refreshAll;
+        window.onMemberDirectoryUnavailable = () => {
+            const body = document.getElementById('admin-members-table');
+            renderRetryState(body, {
+                title: 'Member directory could not load',
+                message: 'Check your connection and retry loading the directory.',
+                onRetry: fetchMembersFromSupabase,
+                colSpan: 7
+            });
+        };
 
         // ── OVERVIEW RENDER ─────────────────────────────────────────
         async function renderOverview() {
@@ -144,7 +147,7 @@
             let totalDelivered = 0;
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
                 if (response.ok) {
                     const res = await response.json();
                     if (res.success) {
@@ -276,7 +279,7 @@
             const feed = document.getElementById('activity-feed');
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 if (response.ok) {
                     const result = await response.json();
                     if (result.success && result.data && result.data.length > 0) {
@@ -333,14 +336,16 @@
 
         async function renderCampaignsTable() {
             const body = document.getElementById('campaigns-table-body');
-            body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text2)">Loading campaigns...</td></tr>`;
+            body.setAttribute('aria-busy', 'true');
+            body.innerHTML = Array.from({length:4},(_,index)=>`<tr class="skeleton-row" aria-hidden="true"><td colspan="9"><span class="skeleton skeleton-line ${index % 2 ? 'skeleton-name' : ''}"></span></td></tr>`).join('');
             
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
                 if (!response.ok) throw new Error('Campaigns API failed');
                 const result = await response.json();
                 const campaigns = result.data || [];
+                body.removeAttribute('aria-busy');
                 
                 if (!campaigns.length) {
                     body.innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="fa-solid fa-inbox"></i><p>No campaigns recorded yet.</p></div></td></tr>`;
@@ -387,7 +392,8 @@
                 }).join('');
             } catch (e) {
                 console.error(e);
-                body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--red2)">Failed to load campaign records.</td></tr>`;
+                body.removeAttribute('aria-busy');
+                renderRetryState(body, { title: 'Campaigns could not load', message: e.message, onRetry: renderCampaignsTable, colSpan: 9 });
             }
         }
 
@@ -395,7 +401,7 @@
         document.getElementById('btn-export-campaigns').addEventListener('click', async () => {
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns?all=true`, { headers });
                 const result = await response.json();
                 const campaigns = result.data || [];
                 if (!campaigns.length) { showToast('No campaigns to export', 'warn'); return; }
@@ -411,7 +417,7 @@
                     c.status || 'draft',
                     c.updated_at || c.created_at || ''
                 ])];
-                const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const csv = encodeCsv(rows);
                 const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'campaigns.csv'; a.click();
                 showToast('Campaigns exported');
             } catch (e) {
@@ -444,7 +450,7 @@
             if (!savedCard || !savedGrid) return;
             try {
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/templates`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/templates`, { headers });
                 const data = await res.json().catch(() => ({}));
                 const list = Array.isArray(data?.data) ? data.data : [];
                 if (!list.length) { savedCard.style.display = 'none'; return; }
@@ -469,7 +475,7 @@
                         meta.subject = tpl.subject || meta.subject || '';
                         meta.customHtml = tpl.html;
                         meta.codeEdited = true;
-                        localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+                        saveComposerMeta(meta);
                         location.href = 'composer.html';
                     });
                 });
@@ -621,13 +627,13 @@
                       <div class="row-avatar" style="background:${avatarColor(m.name)}">${initials(m.name)}</div>
                       <div style="min-width:0">
                         <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px">${esc(m.name)}</div>
-                        <div style="color:var(--text2);font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px">${esc(m.email)}</div>
+                        <div style="color:var(--text2);font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px">${window.contactEmailMarkup(m.email)}</div>
                       </div>
                     </div>
                   </td>
                   <td style="color:var(--text2);font-size:0.78rem">
                     <div>${esc(m.college || '—')}</div>
-                    <div>${esc(m.phone || '—')}</div>
+                    <div>${window.contactPhoneMarkup(m.phone)}</div>
                   </td>
                   <td style="color:var(--text2);font-size:0.76rem;white-space:nowrap">
                     <div style="color:var(--text);font-weight:500">${esc(memberOwnerLabel(m))}</div>
@@ -669,7 +675,7 @@
                 const result = await response.json().catch(() => ({}));
                 if (response.ok && result.success) {
                     member.is_deleted = false;
-                    saveMembersCache();
+                    updateAdminMemberCounts();
                     await logAudit('info', `Restored member ${member.email}`);
                     renderAdminMembersTable();
                     renderOverview();
@@ -690,7 +696,7 @@
                 const ok = await deleteMemberFromDatabase(member.id, true);
                 if (!ok) return;
                 STATE.members = STATE.members.filter(m => String(m.id) !== String(member.id));
-                saveMembersCache();
+                updateAdminMemberCounts();
                 await logAudit('danger', `Permanently purged member ${member.email} from database`);
                 renderAdminMembersTable();
                 renderOverview();
@@ -705,7 +711,7 @@
                 const ok = await deleteMemberFromDatabase(member.id, false);
                 if (!ok) return;
                 member.is_deleted = true;
-                saveMembersCache();
+                updateAdminMemberCounts();
                 await logAudit('warning', `Soft-deleted member ${member.email}`);
                 renderAdminMembersTable();
                 renderOverview();
@@ -758,7 +764,7 @@
                     const result = await response.json().catch(() => ({}));
                     if (response.ok && result.success) {
                         STATE.members[idx] = result.data?.[0] || updatedMember;
-                        saveMembersCache();
+                        updateAdminMemberCounts();
                         await logAudit('info', `Edited member ${updatedMember.email}`);
                         renderAdminMembersTable();
                         renderOverview();
@@ -774,7 +780,7 @@
             }
         });
 
-        document.getElementById('admin-member-search').addEventListener('input', renderAdminMembersTable);
+        document.getElementById('admin-member-search').addEventListener('input', debounce(renderAdminMembersTable, 180));
         document.getElementById('admin-owner-filter')?.addEventListener('change', renderAdminMembersTable);
         document.getElementById('admin-sub-filter')?.addEventListener('change', renderAdminMembersTable);
         document.getElementById('admin-group-filter').addEventListener('change', renderAdminMembersTable);
@@ -811,7 +817,7 @@
                         if (idSet.has(String(m.id))) m.is_deleted = true;
                     }
                 }
-                saveMembersCache();
+                updateAdminMemberCounts();
                 document.getElementById('nav-member-count').textContent = STATE.members.filter(m => !m.is_deleted).length;
                 renderAdminMembersTable();
                 renderGroupsGrid();
@@ -853,7 +859,7 @@
             const members = (STATE.members || []).filter(m => !m.is_deleted);
             if (!members.length) { showToast('No active members to export', 'warn'); return; }
             const rows = [['name', 'email', 'college', 'phone', 'group'], ...members.map(m => [m.name, m.email, m.college || '', m.phone || '', m.group || ''])];
-            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const csv = encodeCsv(rows);
             const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'members.csv'; a.click();
             showToast('Members exported');
         });
@@ -1005,6 +1011,7 @@
         function renderIamRows() {
             const body = document.getElementById('admins-table-body');
             if (!body) return;
+            body.removeAttribute('aria-busy');
             const q = (document.getElementById('iam-search')?.value || '').trim().toLowerCase();
             const filter = document.getElementById('iam-role-filter')?.value || 'all';
             const filtered = _iamMembers.filter(m => {
@@ -1052,7 +1059,7 @@
                       <div class="row-avatar" style="background:${avatarColor(displayName)}">${esc((displayName[0] || '?').toUpperCase())}</div>
                       <div>
                         <div style="font-weight:600">${esc(displayName)}${verifiedIcon}${isSelf ? ' <span class="badge badge-green" style="margin-left:5px">You</span>' : ''}</div>
-                        <div style="font-size:0.74rem;color:var(--text2)">${esc(m.email)}</div>
+                        <div style="font-size:0.74rem;color:var(--text2)">${window.contactEmailMarkup(m.email)}</div>
                       </div>
                     </div>
                   </td>
@@ -1117,15 +1124,17 @@
         async function renderAdminsTable() {
             const body = document.getElementById('admins-table-body');
             if (!body) return;
-            body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>';
+            body.setAttribute('aria-busy', 'true');
+            body.innerHTML = Array.from({length:4},(_,index)=>`<tr class="skeleton-row" aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line ${index % 2 ? 'skeleton-name' : ''}"></span></td></tr>`).join('');
             try {
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/admin/roles`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/admin/roles`, { headers });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load IAM directory.');
                 applyIamPayload(data);
             } catch (err) {
-                body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--red2)">${esc(err.message)}</td></tr>`;
+                body.removeAttribute('aria-busy');
+                body.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>IAM directory could not load</strong><p>${esc(err.message)}</p></div></td></tr>`;
             }
         }
 
@@ -1207,7 +1216,7 @@
             const selectEl = event.target.closest('.iam-role-select');
             if (selectEl) handleIamRoleChange(selectEl);
         });
-        document.getElementById('iam-search')?.addEventListener('input', renderIamRows);
+        document.getElementById('iam-search')?.addEventListener('input', debounce(renderIamRows, 180));
         document.getElementById('iam-role-filter')?.addEventListener('change', renderIamRows);
         document.getElementById('btn-refresh-admins')?.addEventListener('click', renderAdminsTable);
 
@@ -1248,7 +1257,7 @@
             
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 if (!response.ok) throw new Error('Failed to fetch logs');
                 const result = await response.json();
                 
@@ -1279,7 +1288,7 @@
         document.getElementById('btn-export-admin-logs').addEventListener('click', async () => {
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
+                const response = await fetchAllPages(`${window.API_BASE_URL}/api/logs?all=true`, { headers });
                 const result = await response.json();
                 if (result.success && result.data) {
                     const txt = result.data.map(l => `[${l.timestamp}] (${l.actionType}) ${l.userName} (${l.userRole}): ${l.details}`).join('\n');
@@ -1298,7 +1307,7 @@
             document.getElementById('env-screen').textContent = `${window.screen.width} × ${window.screen.height}`;
             document.getElementById('env-lang').textContent = navigator.language || 'en-US';
             
-            fetch(`${window.API_BASE_URL}/api/health`)
+            apiFetch(`${window.API_BASE_URL}/api/health`)
                 .then(res => res.json().then(data => ({ ok: res.ok && data.status === 'ok' })))
                 .then(({ ok }) => {
                     const statusEl = document.getElementById('hs-settings-bar');
@@ -1393,6 +1402,7 @@
         function renderAdminSupportList() {
             const container = document.getElementById('admin-support-list');
             if (!container) return;
+            container.removeAttribute('aria-busy');
             const filter = document.getElementById('admin-support-filter')?.value || 'all';
             const rows = _adminTickets.filter(t => filter === 'all' || t.status === filter);
             const openCount = _adminTickets.filter(t => t.status !== 'resolved').length;
@@ -1439,16 +1449,18 @@
         async function renderAdminSupportTickets() {
             const container = document.getElementById('admin-support-list');
             if (!container) return;
-            container.innerHTML = '<div class="a-card" style="text-align:center;color:var(--text2)">Loading support tickets…</div>';
+            container.setAttribute('aria-busy', 'true');
+            container.innerHTML = '<div class="skeleton-card"><span class="skeleton skeleton-line"></span><p style="margin-top:18px"><span class="skeleton skeleton-line skeleton-name"></span></p></div><div class="skeleton-card"><span class="skeleton skeleton-line skeleton-short"></span><p style="margin-top:18px"><span class="skeleton skeleton-line"></span></p></div>';
             try {
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/support/tickets?all=true`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/support/tickets?all=true`, { headers });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success) throw new Error(data.error || 'Could not load tickets.');
                 _adminTickets = data.data || [];
                 renderAdminSupportList();
             } catch (err) {
-                container.innerHTML = `<div class="a-card" style="text-align:center;color:var(--red2)">${esc(err.message)}</div>`;
+                container.removeAttribute('aria-busy');
+                renderRetryState(container, { title: 'Requests could not load', message: err.message, onRetry: renderAdminSupportTickets });
             }
         }
 

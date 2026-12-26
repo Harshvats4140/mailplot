@@ -2,12 +2,14 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const {
   PUBLIC_DIR,
   PORT,
   NODE_ENV,
+  API_TIMEOUT_MS,
+  API_P95_WARN_MS,
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
   ALLOWED_ORIGINS,
@@ -15,9 +17,19 @@ const {
   FRONTEND_HTML,
   assertRequiredEnv
 } = require('./lib/config');
+const { configureHttpPool, closeHttpPool } = require('./lib/httpPool');
+configureHttpPool();
 const { openStore, registerSubscriptions } = require('./store');
 const { createRequireAuth, isAdminUser, attachAdminStore } = require('./middleware/auth');
 const { closeTransporters } = require('./lib/smtp');
+const { status: cacheStatus, close: closeCache } = require('./lib/cache');
+const { createRateLimitStore } = require('./lib/rateLimitStore');
+const { brotli } = require('./lib/brotli');
+const { createSessionRouter } = require('./routes/session');
+const { createBackupManager, enabledByEnvironment } = require('./lib/backup');
+const { logger } = require('./lib/logger');
+const { shutdownTelemetry, telemetryEnabled } = require('./instrumentation');
+const { requestObservability, apiRequestTimeout, apiLatencySummary } = require('./middleware/observability');
 const { createMembersRouter } = require('./routes/members');
 const { createPreferencesRouter } = require('./routes/preferences');
 const { createCampaignsRouter } = require('./routes/campaigns');
@@ -39,6 +51,7 @@ app.set('trust proxy', 1); // Preserve HTTPS protocol & real client IP behind Re
 const store = openStore();
 attachAdminStore(store);
 const requireAuth = createRequireAuth(store);
+const backupManager = createBackupManager({ store, enabled: enabledByEnvironment() });
 
 // ── SECURITY HEADERS & CSP ─────────────────────────────────
 const connectSrc = [
@@ -57,8 +70,8 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'], // Remaining small pages still use inline scripts; wasm-unsafe-eval for on-device AI
-      scriptSrcAttr: ["'unsafe-inline'"], // Allow legacy inline event handlers on smaller pages
+      scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'],
+      scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
       fontSrc: ["'self'", 'data:'],
@@ -73,10 +86,16 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false
 }));
+app.use(brotli);
 app.use((req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path === '/stats' || req.path === '/send') {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   next();
 });
+app.use(requestObservability);
+app.use(apiRequestTimeout(API_TIMEOUT_MS));
 
 // ── CORS (strict in production: same-origin + ALLOWED_ORIGINS only) ──
 app.use(cors((req, callback) => {
@@ -99,7 +118,9 @@ const authLimiter = rateLimit({
   max: 30,
   message: { success: false, error: 'Too many requests. Please try again later.' },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  store: createRateLimitStore('auth'),
+  passOnStoreError: false
 });
 
 const publicSignupLimiter = rateLimit({
@@ -107,7 +128,9 @@ const publicSignupLimiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, error: 'Please wait before trying again.' }
+  message: { success: false, error: 'Please wait before trying again.' },
+  store: createRateLimitStore('public-signup'),
+  passOnStoreError: false
 });
 
 const sendLimiter = rateLimit({
@@ -115,7 +138,9 @@ const sendLimiter = rateLimit({
   max: 60,
   message: { success: false, error: 'Send rate limit exceeded. Please slow down.' },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  store: createRateLimitStore('send'),
+  passOnStoreError: false
 });
 
 // ── BODY PARSERS ───────────────────────────────────────────
@@ -123,6 +148,7 @@ const sendLimiter = rateLimit({
 app.use(createMembersRouter(store, requireAuth));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ limit: '2mb', extended: true }));
+app.use(createSessionRouter(authLimiter));
 
 // ── SAFE STATIC FILE SERVING ───────────────────────────────
 app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { maxAge: '1d' }));
@@ -150,6 +176,13 @@ app.get('/api/health', (req, res) => {
       status: 'ok',
       db: dbOk ? 'ok' : 'degraded',
       kvSync: typeof store.kvStatus === 'function' ? store.kvStatus() : 'unknown',
+      cache: cacheStatus(),
+      dataStore: 'sqlite-local',
+      sharedRateLimits: cacheStatus() === 'redis' ? 'ready' : 'process-local',
+      scaling: 'single-instance-only',
+      latency: { ...apiLatencySummary(), warningThresholdMs: API_P95_WARN_MS },
+      backups: backupManager.status(),
+      telemetry: { enabled: telemetryEnabled() },
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     });
@@ -175,13 +208,23 @@ app.use(createStudioRouter(store, requireAuth, publicSignupLimiter));
 app.use(createScheduleRouter(store, requireAuth));
 app.use(createSupportRouter(store, requireAuth, sendLimiter));
 
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ success: false, error: 'Route not found.' });
+  if (req.accepts('html')) return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
+  res.sendStatus(404);
+});
+
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {
   if (err?.type === 'entity.too.large') {
     return res.status(413).json({ success: false, error: 'Request payload is too large.' });
   }
   const status = err?.status || 500;
-  if (status >= 500) console.error('Unhandled server error:', err.message);
+  if (status >= 500) logger.error('unhandled_server_error', {
+    request_id: req.requestId,
+    error_name: err?.name || 'Error',
+    error_code: err?.code || `HTTP_${status}`
+  });
   res.status(status).json({
     success: false,
     error: status < 500 ? err.message : 'Internal server error.'
@@ -193,18 +236,32 @@ assertRequiredEnv();
 
 if (require.main === module) {
   store.hydrateFromSupabase().then((count) => {
-    if (count > 0) console.log(`   Hydrated ${count} persistent record(s) from Supabase app_kv.`);
-  }).catch(() => {});
+    if (count > 0) logger.info('persistent_records_hydrated', { record_count: count });
+  }).catch(error => {
+    logger.warn('persistent_hydration_failed', { error_name: error?.name || 'Error' });
+  }).finally(() => backupManager.start());
   const server = app.listen(PORT, () => {
-    console.log(`✅ MailPilot SMTP Secure Relay running on http://localhost:${PORT}`);
-    console.log(`   Environment: ${NODE_ENV}`);
+    server.requestTimeout = 30000;
+    server.headersTimeout = 60000;
+    server.keepAliveTimeout = 5000;
+    server.setTimeout(API_TIMEOUT_MS + 5000);
+    logger.info('server_started', { port: PORT, environment: NODE_ENV, api_timeout_ms: API_TIMEOUT_MS });
   });
 
+  let shuttingDown = false;
   const shutdown = (signal) => {
-    console.log(`\nReceived ${signal}, shutting down gracefully...`);
-    server.close(() => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    backupManager.stop();
+    logger.info('server_shutdown_started', { signal });
+    server.close(async () => {
       closeTransporters();
+      await closeHttpPool().catch(() => {});
+      await backupManager.waitForIdle().catch(() => {});
+      await closeCache();
+      await shutdownTelemetry().catch(() => {});
       try { store.close(); } catch { /* ignore */ }
+      logger.info('server_shutdown_completed', { signal });
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 5000).unref();
@@ -214,4 +271,4 @@ if (require.main === module) {
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-module.exports = { app, store };
+module.exports = { app, store, backupManager };

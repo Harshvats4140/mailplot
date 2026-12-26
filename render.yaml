@@ -3,7 +3,8 @@ services:
     name: mailpilot-studio
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -11,6 +12,27 @@ services:
         value: production
       - key: MAILPILOT_DB
         value: /tmp/mailpilot.sqlite
+      - key: API_TIMEOUT_MS
+        value: "60000"
+      - key: API_P95_WARN_MS
+        value: "1000"
+      - key: BACKUP_ENABLED
+        value: "true"
+      - key: BACKUP_BUCKET
+        value: mailpilot-backups
+      - key: BACKUP_INTERVAL_MS
+        value: "86400000"
+      - key: BACKUP_RETENTION_COUNT
+        value: "30"
+      - key: OTEL_SERVICE_NAME
+        value: mailpilot-api
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+      # Optional managed Redis connection URL (set in the Render dashboard)
+      - key: REDIS_URL
+        sync: false
       # Keep campaigns permanently saved in Supabase on Render's free ephemeral host
       - key: CAMPAIGN_STORAGE
         value: supabase

@@ -4,9 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin panel — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+    <title>Admin Panel | MailPilot Studio</title>
+  <meta name="description" content="Manage MailPilot Studio plans, members, campaigns, support requests, roles, and service health from the administrator workspace.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
     <style>
@@ -813,21 +815,22 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 
 <body class="view-admin">
 
     <!-- ══ TOPBAR ══ -->
     <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Admin panel</span>
     </div>
     <div class="topbar-right">
       <div class="search-box"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#search"/></svg><input type="search" id="global-search" placeholder="Find members…" aria-label="Search members"></div>
-      <button class="icon-btn" id="btn-notifications" title="Notifications"><i class="fa-solid fa-bell"></i><span class="ping" id="notif-ping"></span></button>
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="icon-btn" id="btn-notifications" title="Notifications"><i class="fa-solid fa-bell"></i><span class="ping" id="notif-ping"></span></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -876,7 +879,7 @@
                             <p style="font-size:0.83rem;color:var(--text2);max-width:720px;line-height:1.6;">Review campaign performance and member activity.</p>
                         </div>
                         <div class="page-head-actions">
-                            <button class="btn btn-outline btn-sm" id="btn-refresh-overview"><i
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-overview"><i
                                     class="fa-solid fa-rotate"></i> Refresh</button>
                             <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane"></i> New
                                 Campaign</a>
@@ -956,7 +959,7 @@
                     <div class="a-card">
                         <div class="a-card-head">
                             <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3>
-                            <button class="btn btn-ghost btn-sm" data-nav="logs">View All</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-nav="logs">View All</button>
                         </div>
                         <div id="activity-feed"></div>
                     </div>
@@ -1004,7 +1007,7 @@
                         <p>Every broadcast sent from this device, with full delivery breakdowns.</p>
                     </div>
                     <div class="page-head-actions">
-                        <button class="btn btn-outline btn-sm" id="btn-export-campaigns"><i
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-export-campaigns"><i
                                 class="fa-solid fa-download"></i> Export</button>
                         <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> New
                             Campaign</a>
@@ -1027,15 +1030,10 @@
                                     <th>Actions</th>
                                 </tr>
                             </thead>
-                            <tbody id="campaigns-table-body">
-                                <tr>
-                                    <td colspan="9">
-                                        <div class="empty-state"><i class="fa-solid fa-inbox"></i>
-                                            <p>No campaigns recorded yet. Send your first broadcast from the Composer.
-                                            </p>
-                                        </div>
-                                    </td>
-                                </tr>
+                            <tbody id="campaigns-table-body" aria-busy="true">
+                                <tr class="skeleton-row" aria-hidden="true"><td colspan="9"><span class="skeleton skeleton-line"></span></td></tr>
+                                <tr class="skeleton-row" aria-hidden="true"><td colspan="9"><span class="skeleton skeleton-line skeleton-name"></span></td></tr>
+                                <tr class="skeleton-row" aria-hidden="true"><td colspan="9"><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1072,7 +1070,7 @@
                         <p>Full directory oversight — search, filter, and bulk manage your audience.</p>
                     </div>
                     <div class="page-head-actions">
-                        <button class="btn btn-outline btn-sm" id="btn-export-members-admin"><i
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-export-members-admin"><i
                                 class="fa-solid fa-download"></i> Export CSV</button>
                         <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Manage
                             in Composer</a>
@@ -1083,8 +1081,8 @@
                     <div class="a-card-head">
                         <h3><i class="fa-solid fa-filter"></i> Filters &amp; Sorting</h3>
                         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
-                            <button class="btn btn-red btn-sm" id="btn-admin-delete-selected" style="display:none"><i class="fa-solid fa-trash"></i> Delete Selected (<span id="admin-selected-count">0</span>)</button>
-                            <button class="btn btn-outline btn-sm" id="btn-admin-delete-all" style="display:none;color:var(--red2);border-color:rgba(199,55,67,0.4)"><i class="fa-solid fa-trash-can"></i> <span id="admin-delete-all-label">Delete All Filtered</span> (<span id="admin-delete-all-count">0</span>)</button>
+                            <button type="button" class="btn btn-red btn-sm" id="btn-admin-delete-selected" style="display:none"><i class="fa-solid fa-trash"></i> Delete Selected (<span id="admin-selected-count">0</span>)</button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-delete-all" style="display:none;color:var(--red2);border-color:rgba(199,55,67,0.4)"><i class="fa-solid fa-trash-can"></i> <span id="admin-delete-all-label">Delete All Filtered</span> (<span id="admin-delete-all-count">0</span>)</button>
                         </div>
                     </div>
                     <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center">
@@ -1153,7 +1151,7 @@
                         <p>Organize members into segments for targeted broadcasts.</p>
                     </div>
                     <div class="page-head-actions">
-                        <button class="btn btn-primary btn-sm" id="btn-add-group-admin"><i class="fa-solid fa-plus"></i>
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-add-group-admin"><i class="fa-solid fa-plus"></i>
                             New Group</button>
                     </div>
                 </div>
@@ -1165,12 +1163,12 @@
                 <div class="page-head">
                     <div><h1>Subscription plans</h1><p>Manage prices, sending limits and account access.</p></div>
                     <div class="page-head-actions">
-                        <button class="btn btn-outline" id="refresh-plans">Refresh</button>
-                        <button class="btn btn-primary" id="new-plan">+ New plan</button>
+                        <button type="button" class="btn btn-outline" id="refresh-plans">Refresh</button>
+                        <button type="button" class="btn btn-primary" id="new-plan">+ New plan</button>
                     </div>
                 </div>
                 <div id="plan-status" role="status"></div>
-                <div id="plan-content" data-mode="admin">Loading plans…</div>
+                <div id="plan-content" data-mode="admin" aria-busy="true" class="skeleton-stack"><div class="skeleton-card"><span class="skeleton skeleton-line"></span><p style="margin-top:18px"><span class="skeleton skeleton-line skeleton-name"></span></p></div><div class="skeleton-card"><span class="skeleton skeleton-line skeleton-short"></span><p style="margin-top:18px"><span class="skeleton skeleton-line"></span></p></div></div>
             </section>
 
             <section class="admin-section" id="sec-roles">
@@ -1181,7 +1179,7 @@
                     </div>
                     <div class="page-head-actions">
                         <a href="profile.html#managers" class="btn btn-outline btn-sm"><i class="fa-solid fa-people-arrows"></i> My Managers</a>
-                        <button class="btn btn-outline btn-sm" id="btn-refresh-admins"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-admins"><i class="fa-solid fa-rotate"></i> Refresh</button>
                     </div>
                 </div>
 
@@ -1267,7 +1265,8 @@
                                 </tr>
                             </thead>
                             <tbody id="admins-table-body">
-                                <tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text2)">Loading IAM directory…</td></tr>
+                                <tr class="skeleton-row" aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line"></span></td></tr>
+                                <tr class="skeleton-row" aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line skeleton-name"></span></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1306,9 +1305,9 @@
                         <p>A running audit trail of actions taken across MailPilot.</p>
                     </div>
                     <div class="page-head-actions">
-                        <button class="btn btn-outline btn-sm" id="btn-clear-admin-logs"><i
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-clear-admin-logs"><i
                                 class="fa-solid fa-trash"></i> Clear</button>
-                        <button class="btn btn-outline btn-sm" id="btn-export-admin-logs"><i
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-export-admin-logs"><i
                                 class="fa-solid fa-download"></i> Export</button>
                     </div>
                 </div>
@@ -1331,11 +1330,11 @@
                             <option value="in_progress">In Progress</option>
                             <option value="resolved">Resolved</option>
                         </select>
-                        <button class="btn btn-outline btn-sm" id="btn-refresh-support"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-support"><i class="fa-solid fa-rotate"></i> Refresh</button>
                     </div>
                 </div>
                 <div id="admin-support-list" style="display:grid;gap:0.85rem">
-                    <div class="a-card" style="text-align:center;color:var(--text2)">Loading support tickets…</div>
+                    <div class="skeleton-card"><span class="skeleton skeleton-line"></span><p style="margin-top:18px"><span class="skeleton skeleton-line skeleton-name"></span></p></div>
                 </div>
             </section>
 
@@ -1420,24 +1419,9 @@
             <div class="field"><label>Group Name</label><input type="text" id="new-group-name-admin"
                     placeholder="e.g. VIP Members, Chapter A"></div>
             <div class="modal-actions">
-                <button class="btn btn-ghost" id="cancel-add-group">Cancel</button>
-                <button class="btn btn-primary" id="confirm-add-group"><i class="fa-solid fa-check"></i> Create
+                <button type="button" class="btn btn-ghost" id="cancel-add-group">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirm-add-group"><i class="fa-solid fa-check"></i> Create
                     Group</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ══ INVITE ADMIN MODAL ══ -->
-    <div class="modal-overlay" id="modal-invite-admin">
-        <div class="modal-box">
-            <h3><i class="fa-solid fa-user-plus" style="color:var(--gold2)"></i> Invite Admin</h3>
-            <p class="modal-desc">Add or promote a user to an admin role. Existing users will be elevated automatically.</p>
-            <div class="field"><label>Name</label><input type="text" id="invite-name" placeholder="Full name"></div>
-            <div class="field"><label>Email</label><input type="email" id="invite-email" placeholder="user@domain.com"></div>
-            <div class="field"><label>Role</label><select id="invite-role"><option value="admin">Admin</option><option value="editor">Editor</option><option value="viewer">Viewer</option></select></div>
-            <div class="modal-actions">
-                <button class="btn btn-ghost" id="cancel-invite-admin">Cancel</button>
-                <button class="btn btn-primary" id="confirm-invite-admin"><i class="fa-solid fa-paper-plane"></i> Send Invite</button>
             </div>
         </div>
     </div>
@@ -1447,7 +1431,7 @@
         <div class="modal-box" style="max-width:480px">
             <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
                 <h3 style="margin:0"><i class="fa-solid fa-pen" style="color:var(--accent2);margin-right:0.4rem"></i> Edit Member</h3>
-                <button class="modal-close" id="admin-modal-edit-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="modal-close" id="admin-modal-edit-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem" aria-label="Close edit member dialog"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div style="display:flex;flex-direction:column;gap:0.7rem;margin-top:0.4rem">
                 <div class="field"><label>Full Name *</label><input type="text" id="admin-m-name" placeholder="Full name"></div>
@@ -1458,8 +1442,8 @@
                 <input type="hidden" id="admin-m-id">
             </div>
             <div class="modal-actions" style="margin-top:1.5rem;display:flex;gap:0.5rem;justify-content:flex-end">
-                <button class="btn btn-ghost" id="admin-modal-edit-cancel">Cancel</button>
-                <button class="btn btn-green" id="admin-modal-edit-save"><i class="fa-solid fa-save"></i> Save Changes</button>
+                <button type="button" class="btn btn-ghost" id="admin-modal-edit-cancel">Cancel</button>
+                <button type="button" class="btn btn-green" id="admin-modal-edit-save"><i class="fa-solid fa-save"></i> Save Changes</button>
             </div>
         </div>
     </div>
@@ -1469,7 +1453,7 @@
         <div class="modal-box" style="max-width:700px">
             <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
                 <h3 style="margin:0"><i class="fa-solid fa-paper-plane" style="color:var(--green);margin-right:0.4rem"></i> Campaigns Run by <span id="view-campaigns-user-email"></span></h3>
-                <button class="modal-close" id="modal-admin-view-campaigns-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="modal-close" id="modal-admin-view-campaigns-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem" aria-label="Close campaign details"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="tbl-scroll" style="max-height:350px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);margin-top:0.8rem">
                 <table style="width:100%; border-collapse:collapse;">
@@ -1489,7 +1473,7 @@
                 </table>
             </div>
             <div class="modal-actions" style="margin-top:1.5rem;display:flex;justify-content:flex-end">
-                <button class="btn btn-ghost" id="modal-admin-view-campaigns-cancel">Close</button>
+                <button type="button" class="btn btn-ghost" id="modal-admin-view-campaigns-cancel">Close</button>
             </div>
         </div>
     </div>
@@ -1499,7 +1483,7 @@
         <div class="modal-box" style="max-width:700px">
             <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
                 <h3 style="margin:0"><i class="fa-solid fa-users" style="color:var(--blue);margin-right:0.4rem"></i> Members Added by <span id="view-members-user-email"></span></h3>
-                <button class="modal-close" id="modal-admin-view-members-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="modal-close" id="modal-admin-view-members-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem" aria-label="Close member details"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="tbl-scroll" style="max-height:350px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);margin-top:0.8rem">
                 <table style="width:100%; border-collapse:collapse;">
@@ -1518,7 +1502,7 @@
                 </table>
             </div>
             <div class="modal-actions" style="margin-top:1.5rem;display:flex;justify-content:flex-end">
-                <button class="btn btn-ghost" id="modal-admin-view-members-cancel">Close</button>
+                <button type="button" class="btn btn-ghost" id="modal-admin-view-members-cancel">Close</button>
             </div>
         </div>
     </div>
@@ -1529,8 +1513,8 @@
                 sure?</h3>
             <p class="modal-desc" id="confirm-desc">This action cannot be undone.</p>
             <div class="modal-actions">
-                <button class="btn btn-ghost" id="confirm-cancel">Cancel</button>
-                <button class="btn btn-red" id="confirm-ok">Confirm</button>
+                <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancel</button>
+                <button type="button" class="btn btn-red" id="confirm-ok">Confirm</button>
             </div>
         </div>
     </div>

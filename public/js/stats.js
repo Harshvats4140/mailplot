@@ -16,7 +16,7 @@ async function fetchStats() {
 
   try {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${window.API_BASE_URL}/stats`, { headers });
+    const response = await fetchAllPages(`${window.API_BASE_URL}/stats`, { headers });
     if (!response.ok) throw new Error('Server unavailable');
 
     const data = await response.json();
@@ -31,7 +31,12 @@ async function fetchStats() {
     }
   } catch (error) {
     showToast('Could not load delivery statistics.', 'err');
-    document.getElementById('activity-feed-body').innerHTML = '<tr><td colspan="4">Delivery history unavailable. Try refreshing.</td></tr>';
+    const feed = document.getElementById('activity-feed-body');
+    feed.removeAttribute('aria-busy');
+    renderRetryState(feed, { title: 'Delivery history unavailable', message: error.message, onRetry: fetchStats, colSpan: 4 });
+    const breakdown = document.getElementById('campaign-breakdown-body');
+    breakdown?.removeAttribute('aria-busy');
+    if (breakdown) renderRetryState(breakdown, { title: 'Campaign analytics unavailable', message: error.message, onRetry: fetchStats, colSpan: 7 });
   } finally {
     if (refreshBtn) {
       refreshBtn.disabled = false;
@@ -71,6 +76,7 @@ function updateStatsCards() {
 function renderCampaignBreakdown() {
   const tbody = document.getElementById('campaign-breakdown-body');
   if (!tbody) return;
+  tbody.removeAttribute('aria-busy');
   const map = new Map();
   for (const log of allDeliveryLogs) {
     const subj = (log.subject || '').trim() || '(No subject)';
@@ -101,7 +107,7 @@ function renderCampaignBreakdown() {
   }
   const rows = [...map.values()].sort((a, b) => String(b.latest).localeCompare(String(a.latest)));
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text2);padding:1.5rem">Send a campaign to see open &amp; click analytics here.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><strong>No campaign activity yet</strong><p>Send your first broadcast to see open and click analytics.</p></div></td></tr>';
     return;
   }
   tbody.innerHTML = rows.map(r => {
@@ -124,6 +130,7 @@ function renderCampaignBreakdown() {
 function renderDeliveryFeed() {
   const tbody = document.getElementById('activity-feed-body');
   if (!tbody) return;
+  tbody.removeAttribute('aria-busy');
 
   const searchQuery = (document.getElementById('activity-search')?.value || '').toLowerCase().trim();
 
@@ -137,12 +144,9 @@ function renderDeliveryFeed() {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="4" style="text-align:center;color:var(--text2);padding:2rem">
-          ${allDeliveryLogs.length ? 'No deliveries match your filters.' : 'Delivery attempts will appear here after your first broadcast.'}
-        </td>
-      </tr>`;
+    const title = allDeliveryLogs.length ? 'No deliveries match these filters' : 'No delivery activity yet';
+    const message = allDeliveryLogs.length ? 'Try changing the search or event filter.' : 'Your broadcast attempts will appear here.';
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><i class="fa-solid ${allDeliveryLogs.length ? 'fa-filter' : 'fa-paper-plane'}" aria-hidden="true"></i><strong>${title}</strong><p>${message}</p></div></td></tr>`;
     return;
   }
 
@@ -162,7 +166,7 @@ function renderDeliveryFeed() {
 
     return `
       <tr>
-        <td style="font-weight:600;color:var(--text)">${esc(log.email || '—')}</td>
+        <td style="font-weight:600;color:var(--text)">${window.contactEmailMarkup(log.email || '—')}</td>
         <td>${badge}</td>
         <td style="color:var(--text2);font-size:0.82rem">${detail}</td>
         <td style="color:var(--text2);font-size:0.8rem">${dateStr}</td>
@@ -211,7 +215,7 @@ function initStats() {
     });
   });
 
-  document.getElementById('activity-search')?.addEventListener('input', renderDeliveryFeed);
+  document.getElementById('activity-search')?.addEventListener('input', debounce(renderDeliveryFeed, 180));
 }
 
 document.addEventListener('DOMContentLoaded', initStats);

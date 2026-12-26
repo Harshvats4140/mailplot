@@ -2,14 +2,46 @@
    MAILPILOT — Members Javascript Module
    ══════════════════════════════════════════════════════════ */
 
+let memberViewRows = [];
+let memberViewKey = '';
+let memberRenderFrame = 0;
+const MEMBER_VIRTUAL_THRESHOLD = 100;
+const MEMBER_MAX_VIRTUAL_HEIGHT = 16000000;
+
 document.addEventListener('DOMContentLoaded', () => {
   initMembers();
 });
 
 function initMembers() {
   refreshAll();
+  const membersPanel = document.querySelector('.members-table-panel');
+  membersPanel?.addEventListener('scroll', scheduleMemberVirtualRender, { passive: true });
+  if (membersPanel && window.ResizeObserver) {
+    const observer = new ResizeObserver(scheduleMemberVirtualRender);
+    observer.observe(membersPanel);
+  } else {
+    window.addEventListener('resize', scheduleMemberVirtualRender, { passive: true });
+  }
   
-  // Event listeners
+  for (const header of document.querySelectorAll('[data-sort]')) {
+    header.addEventListener('click', () => sortTable(header.dataset.sort));
+  }
+  document.getElementById('members-table-body').addEventListener('click', event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const id = button.closest('tr').querySelector('.row-cb').dataset.id;
+    switch (button.dataset.action) {
+      case 'toggleMemberSubscription': return toggleMemberSubscription(id);
+      case 'restoreMember': return restoreMember(id);
+      case 'adminDeleteMemberPermanent': return adminDeleteMemberPermanent(id);
+      case 'editMember': return editMember(id);
+      case 'deleteMember': return deleteMember(id);
+    }
+  });
+  document.getElementById('group-list-display').addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-group]');
+    if (button) deleteGroup(button.dataset.removeGroup);
+  });
   document.getElementById('btn-save-member').addEventListener('click', saveMember);
   
   // Add Member Choice Modal Trigger
@@ -63,9 +95,9 @@ function initMembers() {
     });
   });
 
-  document.getElementById('member-table-search').addEventListener('input', function() {
+  document.getElementById('member-table-search').addEventListener('input', debounce(function() {
     renderMemberTable(this.value, document.getElementById('filter-group').value);
-  });
+  }, 180));
   document.getElementById('filter-group').addEventListener('change', function() {
     renderMemberTable(document.getElementById('member-table-search').value, this.value);
   });
@@ -80,6 +112,11 @@ function initMembers() {
   
   // Select all checkbox
   document.getElementById('select-all-cb').addEventListener('change', function() {
+    for (const member of memberViewRows) {
+      const id = String(member.id);
+      if (this.checked) STATE.selectedIds.add(id);
+      else STATE.selectedIds.delete(id);
+    }
     document.querySelectorAll('.row-cb').forEach(cb => cb.checked = this.checked);
     updateSelectedCount();
   });
@@ -172,12 +209,7 @@ function initMembers() {
     ['Rohan Verma', 'rohan.verma@example.com', 'BITS Pilani', '+91 9988776655', 'General', '']
   ];
   document.getElementById('btn-download-sample-csv')?.addEventListener('click', () => {
-    const csv = SAMPLE_ROWS.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-    a.download = 'mailpilot-sample-members.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadCsv(SAMPLE_ROWS, 'mailpilot-sample-members.csv');
     showToast('Sample CSV downloaded');
   });
   let _xlsxPromise = null;
@@ -237,7 +269,6 @@ function initMembers() {
   document.getElementById('modal-csv-confirm').addEventListener('click', () => {
     if (!STATE.pendingCSVData.length) return;
     importMembers(STATE.pendingCSVData);
-    document.getElementById('modal-csv').classList.remove('open');
   });
 }
 
@@ -250,6 +281,15 @@ function refreshAll() {
   updateMemberCounts();
 }
 window.refreshAll = refreshAll;
+window.onMemberDirectoryUnavailable = () => {
+  const body = document.getElementById('members-table-body');
+  renderRetryState(body, {
+    title: 'Members could not load',
+    message: 'Check your connection and retry loading the directory.',
+    onRetry: fetchMembersFromSupabase,
+    colSpan: 8
+  });
+};
 
 function updateMemberCounts() {
   const activeMembers = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
@@ -276,14 +316,16 @@ function updateSelectedCount() {
   }
   const eligibleIds = new Set(
     STATE.members
-      .filter(m => (showDeleted ? !!m.is_deleted : !m.is_deleted))
+      .filter(m => (showDeleted ? !!m.is_deleted : !m.is_deleted && !m.custom?.user_hidden))
       .map(m => String(m.id))
   );
   STATE.selectedIds = new Set([...STATE.selectedIds].map(String).filter(id => eligibleIds.has(id)));
   saveSelectedIds();
   const all = document.getElementById('select-all-cb');
-  all.checked = rows.length > 0 && rows.every(cb => cb.checked);
-  all.indeterminate = !all.checked && rows.some(cb => cb.checked);
+  const viewIds = memberViewRows.map(member => String(member.id));
+  const selectedInView = viewIds.reduce((count, id) => count + Number(STATE.selectedIds.has(id)), 0);
+  all.checked = viewIds.length > 0 && selectedInView === viewIds.length;
+  all.indeterminate = selectedInView > 0 && selectedInView < viewIds.length;
   const count = STATE.selectedIds.size;
   const label = document.getElementById('selected-label');
   if (label) label.textContent = count ? `${count.toLocaleString()} selected` : '';
@@ -313,6 +355,15 @@ async function bulkDeleteSelectedMembers() {
 
   const delBtn = document.getElementById('btn-delete-selected');
   if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting…'; }
+  const previousMembers = STATE.members.map(member => ({
+    ...member, custom: member.custom ? { ...member.custom } : member.custom
+  }));
+  const idSet = new Set(ids);
+  if (hardMode) STATE.members = STATE.members.filter(member => !idSet.has(String(member.id)));
+  else for (const member of STATE.members) if (idSet.has(String(member.id))) {
+    member.custom = { ...(member.custom || {}), user_hidden: true };
+  }
+  refreshAll();
 
   try {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -323,18 +374,10 @@ async function bulkDeleteSelectedMembers() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
+      STATE.members = previousMembers;
+      refreshAll();
       showToast(data.error || 'Failed to delete selected members.', 'err');
       return;
-    }
-    const idSet = new Set(ids);
-    if (hardMode) {
-      STATE.members = STATE.members.filter(m => !idSet.has(String(m.id)));
-    } else {
-      for (const m of STATE.members) {
-        if (idSet.has(String(m.id))) {
-          m.custom = { ...(m.custom || {}), user_hidden: true };
-        }
-      }
     }
     if (STATE.previewMemberId && idSet.has(String(STATE.previewMemberId))) {
       STATE.previewMemberId = null;
@@ -349,6 +392,8 @@ async function bulkDeleteSelectedMembers() {
     refreshAll();
     showToast(`${hardMode ? 'Permanently deleted' : 'Deleted'} ${(data.deleted ?? ids.length).toLocaleString()} member(s)`);
   } catch (err) {
+    STATE.members = previousMembers;
+    refreshAll();
     console.error('Bulk delete failed:', err);
     showToast(err.message || 'Network error while deleting members.', 'err');
   } finally {
@@ -371,24 +416,38 @@ window.sortTable = function(col) {
 
 function renderMemberTable(filter = '', group = 'all') {
   const body = document.getElementById('members-table-body');
+  const panel = document.querySelector('.members-table-panel');
+  if (!window.memberDirectoryLoaded && !STATE.members.length) {
+    memberViewRows = [];
+    panel?.classList.remove('is-virtualized');
+    body.setAttribute('aria-busy', 'true');
+    body.innerHTML = Array.from({ length: 6 }, () => `<tr class="skeleton-row" aria-hidden="true">
+      <td><span class="skeleton skeleton-dot"></span></td>
+      <td><span class="skeleton skeleton-line skeleton-name"></span></td>
+      <td><span class="skeleton skeleton-line"></span></td>
+      <td><span class="skeleton skeleton-line skeleton-short"></span></td>
+      <td><span class="skeleton skeleton-line skeleton-short"></span></td>
+      <td><span class="skeleton skeleton-line skeleton-short"></span></td>
+      <td><span class="skeleton skeleton-pill"></span></td>
+      <td><span class="skeleton skeleton-line skeleton-short"></span></td>
+    </tr>`).join('');
+    return;
+  }
+  body.removeAttribute('aria-busy');
   const showDeleted = document.getElementById('filter-deleted')?.checked || false;
-
-  let list = STATE.members.filter(m => {
+  const q = filter.toLowerCase();
+  const list = STATE.members.filter(m => {
     if (m.is_deleted && !showDeleted) return false;
     if (showDeleted && !m.is_deleted) return false;
     if (!showDeleted && m.custom?.user_hidden) return false;
-
-    const q = filter.toLowerCase();
-    const match = !q || 
-      (m.name || '').toLowerCase().includes(q) || 
-      (m.email || '').toLowerCase().includes(q) || 
-      (m.college || '').toLowerCase().includes(q) || 
-      (m.phone || '').toLowerCase().includes(q) || 
+    const match = !q ||
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.email || '').toLowerCase().includes(q) ||
+      (m.college || '').toLowerCase().includes(q) ||
+      (m.phone || '').toLowerCase().includes(q) ||
       (m.group || '').toLowerCase().includes(q);
-    const grpMatch = group === 'all' || m.group === group;
-    return match && grpMatch;
+    return match && (group === 'all' || m.group === group);
   });
-
   const col = STATE.sortCol || 'name';
   const dir = STATE.sortDir || 1;
   list.sort((a, b) => {
@@ -396,70 +455,106 @@ function renderMemberTable(filter = '', group = 'all') {
     const bv = (b[col] || '').toLowerCase();
     return av < bv ? -dir : av > bv ? dir : 0;
   });
-
   ['name', 'email', 'college', 'group'].forEach(c => {
     const el = document.getElementById('sort-' + c);
     if (!el) return;
-    el.textContent = c === col ? (dir === 1 ? '↑' : '↓') : '↕';
+    el.textContent = c === col ? String.fromCharCode(dir === 1 ? 8593 : 8595) : String.fromCharCode(8597);
     el.style.opacity = c === col ? '1' : '0.4';
   });
 
   updateMemberCounts();
+  const viewKey = JSON.stringify([q, group, showDeleted, col, dir]);
+  if (viewKey !== memberViewKey && panel) panel.scrollTop = 0;
+  memberViewKey = viewKey;
+  memberViewRows = list;
   if (!list.length) {
-    const activeTotal = STATE.members.filter(m => !m.is_deleted).length;
+    panel?.classList.remove('is-virtualized');
+    const activeTotal = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden).length;
     if (activeTotal === 0 && !showDeleted) {
-      body.innerHTML = `<tr>
-        <td colspan="8" style="text-align:center;color:var(--text2);padding:4rem 2rem">
-          <div style="font-size:2rem;margin-bottom:1rem;color:var(--text3);opacity:0.6"><i class="fa-solid fa-users-slash"></i></div>
-          <h4 style="margin:0 0 0.4rem 0;color:var(--text);font-weight:600">No members in directory yet</h4>
-          <p style="margin:0;font-size:0.8rem;color:var(--text2);opacity:0.8">Get started by clicking the "Add Member" button to add manually or upload a CSV file.</p>
-        </td>
-      </tr>`;
+      body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text2);padding:4rem 2rem">
+        <div style="font-size:2rem;margin-bottom:1rem;color:var(--text3);opacity:0.6"><i class="fa-solid fa-users-slash"></i></div>
+        <h4 style="margin:0 0 0.4rem 0;color:var(--text);font-weight:600">No members in directory yet</h4>
+        <p style="margin:0;font-size:0.8rem;color:var(--text2);opacity:0.8">Get started by clicking the "Add Member" button to add manually or upload a CSV file.</p>
+      </td></tr>`;
     } else {
-      body.innerHTML = `<tr>
-        <td colspan="8" style="text-align:center;color:var(--text2);padding:4rem 2rem">
-          <div style="font-size:2rem;margin-bottom:1rem;color:var(--text3);opacity:0.6"><i class="fa-solid fa-magnifying-glass"></i></div>
-          <h4 style="margin:0;color:var(--text);font-weight:600">No matching members found</h4>
-          <p style="margin:0;font-size:0.8rem;color:var(--text2);opacity:0.8;margin-top:0.3rem">Try adjusting your search query or group filter selection.</p>
-        </td>
-      </tr>`;
+      body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text2);padding:4rem 2rem">
+        <div style="font-size:2rem;margin-bottom:1rem;color:var(--text3);opacity:0.6"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <h4 style="margin:0;color:var(--text);font-weight:600">No matching members found</h4>
+        <p style="margin:0;font-size:0.8rem;color:var(--text2);opacity:0.8;margin-top:0.3rem">Try adjusting your search query or group filter selection.</p>
+      </td></tr>`;
     }
-    document.getElementById("select-all-cb").checked = false;
     updateSelectedCount();
     return;
   }
-  body.innerHTML = list.map(m => {
+  const virtualized = list.length > MEMBER_VIRTUAL_THRESHOLD;
+  panel?.classList.toggle('is-virtualized', virtualized);
+  if (panel && !virtualized) panel.style.removeProperty('--member-row-step');
+  renderMemberRows(virtualized ? getMemberWindow(panel) : list);
+  updateSelectedCount();
+}
+
+function scheduleMemberVirtualRender() {
+  if (memberRenderFrame || memberViewRows.length <= MEMBER_VIRTUAL_THRESHOLD) return;
+  memberRenderFrame = requestAnimationFrame(() => {
+    memberRenderFrame = 0;
+    const panel = document.querySelector('.members-table-panel');
+    if (panel?.classList.contains('is-virtualized')) renderMemberRows(getMemberWindow(panel));
+  });
+}
+
+function getMemberWindow(panel) {
+  if (!panel || memberViewRows.length <= MEMBER_VIRTUAL_THRESHOLD) return memberViewRows;
+  const width = panel.clientWidth;
+  const baseStep = width >= 900 ? 64 : width >= 540 ? 128 : 180;
+  const step = Math.max(1, Math.min(baseStep, MEMBER_MAX_VIRTUAL_HEIGHT / memberViewRows.length));
+  panel.style.setProperty('--member-row-step', `${step}px`);
+  const headerHeight = panel.querySelector('thead')?.getBoundingClientRect().height || 0;
+  const overscan = 6;
+  const firstVisible = Math.floor(Math.max(0, panel.scrollTop - headerHeight) / step);
+  const start = Math.max(0, firstVisible - overscan);
+  const visibleCount = Math.ceil(Math.max(panel.clientHeight, step) / step) + overscan * 2;
+  const end = Math.min(memberViewRows.length, start + visibleCount);
+  return [
+    ...(start ? [{ virtualSpacer: Math.ceil(start * step) }] : []),
+    ...memberViewRows.slice(start, end),
+    ...(end < memberViewRows.length ? [{ virtualSpacer: Math.ceil((memberViewRows.length - end) * step) }] : [])
+  ];
+}
+
+function renderMemberRows(rows) {
+  const body = document.getElementById('members-table-body');
+  body.innerHTML = rows.map(member => {
+    if (member.virtualSpacer !== undefined) {
+      return `<tr class="member-virtual-spacer" aria-hidden="true"><td colspan="8" style="height:${member.virtualSpacer}px"></td></tr>`;
+    }
+    const m = member;
     const isUnsubscribed = m.custom && m.custom.unsubscribed === true;
-    return `
-    <tr>
+    return `<tr class="member-virtual-row">
       <td><input type="checkbox" aria-label="Select member" class="row-cb" data-id="${esc(String(m.id))}"></td>
       <td><div class="td-avatar">
-        <div class="member-avatar" style="background:${avatarColor(m.name)};width:28px;height:28px;font-size:0.68rem">${initials(m.name)}</div>
+        <div class="member-avatar" style="background:${avatarColor(m.name)};width:28px;height:28px;font-size:0.68rem">${esc(initials(m.name))}</div>
         <span>${esc(m.name)}</span>
       </div></td>
-      <td style="color:var(--text2)">${esc(m.email)}</td>
-      <td style="color:var(--text2)">${esc(m.college || '—')}</td>
-      <td style="color:var(--text2)">${esc(m.phone || '—')}</td>
+      <td style="color:var(--text2)">${window.contactEmailMarkup(m.email)}</td>
+      <td style="color:var(--text2)">${esc(m.college || String.fromCharCode(8212))}</td>
+      <td style="color:var(--text2)">${window.contactPhoneMarkup(m.phone)}</td>
       <td>${m.group ? `<span class="group-pill" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
-      <td>
-        <span onclick="toggleMemberSubscription('${m.id}')" style="cursor:pointer;user-select:none" class="status-pill ${isUnsubscribed ? 'unsubscribed' : 'subscribed'}">
-          <i class="fa-solid ${isUnsubscribed ? 'fa-user-slash' : 'fa-check-circle'}"></i>
-          ${isUnsubscribed ? 'Unsubscribed' : 'Subscribed'}
-        </span>
-      </td>
+      <td><span data-action="toggleMemberSubscription" style="cursor:pointer;user-select:none" class="status-pill ${isUnsubscribed ? 'unsubscribed' : 'subscribed'}">
+        <i class="fa-solid ${isUnsubscribed ? 'fa-user-slash' : 'fa-check-circle'}"></i>
+        ${isUnsubscribed ? 'Unsubscribed' : 'Subscribed'}
+      </span></td>
       <td><div class="td-actions">
         ${m.is_deleted ? `
-          <button class="tbl-btn edit" onclick="restoreMember('${m.id}')" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
-          <button class="tbl-btn del" onclick="adminDeleteMemberPermanent('${m.id}')" title="Delete Permanently"><i class="fa-solid fa-trash-can" style="color:var(--red)"></i></button>
+          <button type="button" class="tbl-btn edit" data-action="restoreMember" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+          <button type="button" class="tbl-btn del" data-action="adminDeleteMemberPermanent" title="Delete Permanently"><i class="fa-solid fa-trash-can" style="color:var(--red)"></i></button>
         ` : `
-          <button class="tbl-btn edit" onclick="editMember('${m.id}')" title="Edit"><i class="fa-solid fa-pen"></i></button>
-          <button class="tbl-btn del" onclick="deleteMember('${m.id}')" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" class="tbl-btn edit" data-action="editMember" title="Edit"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="tbl-btn del" data-action="deleteMember" title="Delete"><i class="fa-solid fa-trash"></i></button>
         `}
       </div></td>
     </tr>`;
   }).join('');
   for (const cb of body.querySelectorAll('.row-cb')) cb.checked = STATE.selectedIds.has(String(cb.dataset.id));
-  updateSelectedCount();
 }
 
 window.editMember = function(id) {
@@ -483,21 +578,37 @@ window.editMember = function(id) {
   document.getElementById('modal-member').classList.add('open');
 };
 
-window.deleteMember = function(id) {
+window.deleteMember = async function(id) {
   if (!confirm('Remove this member from your list?')) return;
-  const m = STATE.members.find(x => String(x.id) === String(id));
-  if (m) {
-    m.custom = { ...(m.custom || {}), user_hidden: true };
-  }
+  const before = STATE.members;
+  const previousIndex = before.findIndex(member => String(member.id) === String(id));
+  const removed = before.find(member => String(member.id) === String(id));
+  if (!removed) return;
+  STATE.members = before.filter(m => String(m.id) !== String(id));
+  refreshAll();
+  if (!await deleteMemberFromDatabase(id, false, 'user')) { STATE.members = before; refreshAll(); return; }
   if (STATE.previewMemberId === id) STATE.previewMemberId = null;
-  deleteMemberFromDatabase(id, false, 'user');
-  save(); refreshAll(); showToast('Member removed from your list');
+  save(); refreshAll();
+  showToast('Member removed from your list', 'ok', {
+    label: 'Undo',
+    onClick: async () => {
+      const restoredCopy = { ...removed, custom: { ...(removed.custom || {}), user_hidden: false } };
+      const result = await workspaceRequest('/api/members?table=users', [restoredCopy]);
+      const restored = result.data?.[0] || restoredCopy;
+      const existingIndex = STATE.members.findIndex(member => String(member.id) === String(id));
+      if (existingIndex >= 0) STATE.members[existingIndex] = restored;
+      else STATE.members.splice(Math.min(previousIndex, STATE.members.length), 0, restored);
+      if (typeof window.safeSaveMembersCache === 'function') window.safeSaveMembersCache(STATE.members);
+      else save();
+      refreshAll();
+      showToast('Member restored');
+    }
+  });
 };
 
 window.restoreMember = async function(id) {
   const m = STATE.members.find(x => x.id === id);
   if (!m) return;
-  m.is_deleted = false;
   try {
     const table = getSupabaseTableName();
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -508,6 +619,7 @@ window.restoreMember = async function(id) {
     });
     const result = await response.json();
     if (result.success) {
+      m.is_deleted = false;
       showToast('Member restored');
       save(); refreshAll();
     } else {
@@ -573,11 +685,13 @@ window.toggleMemberSubscription = async function(id) {
   }
 };
 
-window.adminDeleteMemberPermanent = function(id) {
+window.adminDeleteMemberPermanent = async function(id) {
   if (!confirm('Permanently delete this member? This action cannot be undone.')) return;
-  STATE.members = STATE.members.filter(m => m.id !== id);
+  const before = STATE.members;
+  STATE.members = before.filter(m => String(m.id) !== String(id));
+  refreshAll();
+  if (!await deleteMemberFromDatabase(id, true)) { STATE.members = before; refreshAll(); return; }
   if (STATE.previewMemberId === id) STATE.previewMemberId = null;
-  deleteMemberFromDatabase(id, true);
   save(); refreshAll(); showToast('Member permanently deleted');
 };
 
@@ -587,6 +701,7 @@ function cancelEdit() {
 }
 
 function clearMemberForm() {
+  clearFormErrors(document.querySelector('#modal-member .modal-box'));
   ['m-name', 'm-email', 'm-college', 'm-phone', 'm-birthday', 'm-group', 'm-custom-key', 'm-custom-val'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -594,8 +709,12 @@ function clearMemberForm() {
 }
 
 async function saveMember() {
-  const name    = document.getElementById('m-name').value.trim();
-  const email   = document.getElementById('m-email').value.trim();
+  const nameField = document.getElementById('m-name');
+  const emailField = document.getElementById('m-email');
+  const formBox = document.querySelector('#modal-member .modal-box');
+  clearFormErrors(formBox);
+  const name    = nameField.value.trim();
+  const email   = emailField.value.trim();
   const college = document.getElementById('m-college').value.trim();
   const phone   = document.getElementById('m-phone').value.trim();
   const group   = document.getElementById('m-group').value.trim() || 'General';
@@ -603,8 +722,24 @@ async function saveMember() {
   const cVal    = document.getElementById('m-custom-val').value.trim();
   const editId  = document.getElementById('m-edit-id').value;
 
-  if (!name || !email) { showToast('Name and Email are required', 'warn'); return; }
-  if (!isValidEmail(email)) { showToast('Invalid email address format', 'warn'); return; }
+  if (!name) {
+    setFieldError(nameField, 'Enter the member’s name.');
+    showFormError(formBox, 'A member name is required.');
+    nameField.focus();
+    return;
+  }
+  if (name.length > 120) {
+    setFieldError(nameField, 'Use 120 characters or fewer.');
+    showFormError(formBox, 'The member name is too long.');
+    nameField.focus();
+    return;
+  }
+  if (!email || email.length > 254 || !isValidEmail(email)) {
+    setFieldError(emailField, email.length > 254 ? 'Use 254 characters or fewer.' : 'Enter a valid email address.');
+    showFormError(formBox, 'Check the email address and try again.');
+    emailField.focus();
+    return;
+  }
 
   const existingMember = editId ? STATE.members.find(m => String(m.id) === String(editId)) : null;
   const createdBy = (existingMember && existingMember.custom && existingMember.custom.created_by && existingMember.custom.created_by.toLowerCase() !== 'unknown')
@@ -624,7 +759,10 @@ async function saveMember() {
     custom[cKey] = cVal;
   }
 
-  if (!editId && STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase() && !m.is_deleted)) {
+  if (!editId && STATE.members.find(m => m.email.toLowerCase() === email.toLowerCase() && !m.is_deleted && !m.custom?.user_hidden)) {
+    setFieldError(emailField, 'This address is already in the active directory.');
+    showFormError(formBox, 'Use a different email address for this member.');
+    emailField.focus();
     showToast('A member with this email already exists', 'warn');
     return;
   }
@@ -634,6 +772,17 @@ async function saveMember() {
     ? { id: editId, name, email, college, phone, group, custom }
     : { name, email, college, phone, group, custom };
 
+  const previousMembers = STATE.members.slice();
+  const optimisticId = editId || `pending_${Date.now()}`;
+  const optimisticMember = { ...existingMember, ...member, id: optimisticId, custom, is_deleted: false };
+  const existingIndex = STATE.members.findIndex(m => String(m.id) === String(editId) || m.email?.toLowerCase() === email.toLowerCase());
+  if (existingIndex >= 0) STATE.members[existingIndex] = optimisticMember;
+  else STATE.members.push(optimisticMember);
+  refreshAll();
+  const saveButton = document.getElementById('btn-save-member');
+  const saveButtonLabel = saveButton.innerHTML;
+  saveButton.disabled = true;
+  saveButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
   try {
     const table = getSupabaseTableName();
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -644,26 +793,37 @@ async function saveMember() {
     });
     const result = await response.json();
     if (!response.ok || !result.success || !Array.isArray(result.data) || !result.data[0]) {
+      STATE.members = previousMembers;
+      refreshAll();
+      showFormError(formBox, result.error || 'Could not save the member. Review the details and retry.');
       showToast(result.error || 'Could not save member.', 'err');
       return;
     }
     const saved = result.data[0];
+    const idx = STATE.members.findIndex(m => String(m.id) === String(optimisticId));
+    if (idx > -1) STATE.members[idx] = saved;
+    else {
+      const match = STATE.members.findIndex(m => m.email?.toLowerCase() === saved.email?.toLowerCase());
+      if (match > -1) STATE.members[match] = saved;
+      else STATE.members.push(saved);
+    }
     if (editId) {
-      const idx = STATE.members.findIndex(m => m.id === editId);
-      if (idx > -1) STATE.members[idx] = saved;
       showToast('Member updated!');
       cancelEdit();
     } else {
-      const idx = STATE.members.findIndex(m => m.id === saved.id || m.email.toLowerCase() === saved.email.toLowerCase());
-      if (idx > -1) STATE.members[idx] = saved;
-      else STATE.members.push(saved);
       showToast('Member added!');
       if (typeof window.completeSetupStep === 'function') window.completeSetupStep('members');
     }
   } catch (e) {
+    STATE.members = previousMembers;
+    refreshAll();
+    showFormError(formBox, e.message || 'Network error saving this member. Retry when the connection returns.');
     console.error('Error saving member:', e);
     showToast('Network error saving member.', 'err');
     return;
+  } finally {
+    saveButton.disabled = false;
+    saveButton.innerHTML = saveButtonLabel;
   }
 
   if (group && !STATE.groups.includes(group)) {
@@ -682,27 +842,17 @@ async function saveMember() {
 }
 
 function exportCSV() {
-  const activeMembers = STATE.members.filter(m => !m.is_deleted);
+  const activeMembers = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
   if (!activeMembers.length) { showToast('No active members to export', 'warn'); return; }
   const rows = [['name', 'email', 'college', 'phone', 'group', 'custom_key', 'custom_val'],
     ...activeMembers.map(m => {
-      const keys = m.custom ? Object.keys(m.custom) : [];
+      const keys = Object.keys(m.custom || {}).filter(key => !['created_by', 'created_by_name', 'user_hidden', 'unsubscribed', 'consent', 'settings'].includes(key));
       const cKey = keys[0] || '';
       const cVal = m.custom && keys[0] ? m.custom[keys[0]] : '';
       return [m.name, m.email, m.college || '', m.phone || '', m.group || '', cKey, cVal];
     })
   ];
-  let csvContent = "data:text/csv;charset=utf-8,";
-  rows.forEach(r => {
-    csvContent += r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",") + "\r\n";
-  });
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
-  link.setAttribute("download", `mailpilot_members_${Date.now()}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadCsv(rows, `mailpilot_members_${Date.now()}.csv`);
 }
 
 function renderGroups() {
@@ -713,11 +863,13 @@ function renderGroups() {
   wrap.innerHTML = STATE.groups.map((g, i) => `
     <div class="group-tag-item" style="background:${colors[i % colors.length]}22;color:${colors[i % colors.length]};border-color:${colors[i % colors.length]}44">
       ${esc(g)}
-      ${g !== 'General' ? `<span class="del-g" onclick="deleteGroup('${esc(g)}')">✕</span>` : ''}
+      ${g !== 'General' ? `<button type="button" class="del-g" data-remove-group="${esc(g)}" aria-label="Remove ${esc(g)}">✕</button>` : ''}
     </div>`).join('');
 
   const gOpts = `<option value="all">All Groups</option>${STATE.groups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}`;
+  const current = sel.value;
   sel.innerHTML = gOpts;
+  if (STATE.groups.includes(current)) sel.value = current;
 }
 
 window.deleteGroup = function(g) {
@@ -785,7 +937,7 @@ function parseCSV(text) {
 }
 
 function renderParsedPreview(data, label, confirmBtn, infoEl, tableEl, previewWrap) {
-  const existing = new Set(STATE.members.filter(m => !m.is_deleted).map(m => String(m.email || '').trim().toLowerCase()));
+  const existing = new Set(STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden).map(m => String(m.email || '').trim().toLowerCase()));
   const seen = new Set();
   const valid = [];
   let dupCount = 0;
@@ -809,9 +961,9 @@ function renderParsedPreview(data, label, confirmBtn, infoEl, tableEl, previewWr
     tableEl.querySelector('tbody').innerHTML = valid.slice(0, 5).map(m => `
       <tr>
         <td style="padding:0.3rem 0.6rem">${esc(m.name)}</td>
-        <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.email)}</td>
+        <td style="padding:0.3rem 0.6rem;color:var(--text2)">${window.contactEmailMarkup(m.email)}</td>
         <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.college)}</td>
-        <td style="padding:0.3rem 0.6rem;color:var(--text2)">${esc(m.phone)}</td>
+        <td style="padding:0.3rem 0.6rem;color:var(--text2)">${window.contactPhoneMarkup(m.phone)}</td>
         <td style="padding:0.3rem 0.6rem">${esc(m.group)}</td>
       </tr>`).join('') + (valid.length > 5 ? `<tr><td colspan="5" style="padding:0.3rem 0.6rem;color:var(--text2);font-size:0.72rem">...and ${valid.length - 5} more</td></tr>` : '');
   } else if (tableEl) {
@@ -851,15 +1003,28 @@ function handleCSVFile(file, previewEl, confirmBtn, infoEl, tableEl, previewWrap
   else reader.readAsText(file);
 }
 
-function importMembers(data) {
-  let added = 0, skipped = 0;
-  data.forEach(m => {
-    if (STATE.members.find(x => x.email.toLowerCase() === m.email.toLowerCase())) { skipped++; return; }
-    STATE.members.push(m);
-    if (m.group && !STATE.groups.includes(m.group)) STATE.groups.push(m.group);
-    added++;
-  });
-  save(); refreshAll();
-  showToast(`Imported ${added} members${skipped ? `, skipped ${skipped} duplicates` : ''}`);
-  if (added > 0 && typeof window.completeSetupStep === 'function') window.completeSetupStep('members');
+async function importMembers(data) {
+  const button = document.getElementById('modal-csv-confirm');
+  button.disabled = true;
+  try {
+    const { data: saved } = await workspaceRequest('/api/members', data);
+    const byEmail = new Map(STATE.members.map(m => [m.email.toLowerCase(), m]));
+    const groups = new Set(STATE.groups);
+    for (const member of saved) {
+      byEmail.set(member.email.toLowerCase(), member);
+      groups.add(member.group);
+    }
+    STATE.members = [...byEmail.values()];
+    STATE.groups = [...groups];
+    STATE.pendingCSVData = [];
+    save();
+    refreshAll();
+    document.getElementById('modal-csv').classList.remove('open');
+    showToast(`Imported ${saved.length} members`);
+    window.completeSetupStep?.('members');
+  } catch (error) {
+    showToast(error.message || 'Could not import members.', 'err');
+  } finally {
+    button.disabled = !STATE.pendingCSVData.length;
+  }
 }

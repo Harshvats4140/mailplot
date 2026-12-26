@@ -8,7 +8,7 @@
     const empty = document.getElementById('support-faq-empty');
     if (!input) return;
 
-    input.addEventListener('input', () => {
+    input.addEventListener('input', debounce(() => {
       const q = input.value.trim().toLowerCase();
       let shown = 0;
       for (const item of items) {
@@ -18,7 +18,7 @@
         if (match) shown++;
       }
       if (empty) empty.style.display = shown === 0 ? '' : 'none';
-    });
+    }, 180));
   }
 
   function statusBadge(status) {
@@ -31,17 +31,21 @@
     const listEl = document.getElementById('support-tickets-list');
     const heading = document.getElementById('sup-tickets-heading');
     if (!listEl) return;
+    listEl.setAttribute('aria-busy', 'true');
 
     try {
       const isAdmin = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
       if (heading) heading.textContent = isAdmin ? 'All support requests' : 'Your requests';
       const headers = await getAuthHeaders();
-      const res = await fetch(`${window.API_BASE_URL}/api/support/tickets${isAdmin ? '?all=true' : ''}`, { headers });
+      const res = await fetchAllPages(`${window.API_BASE_URL}/api/support/tickets${isAdmin ? '?all=true' : ''}`, { headers });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || 'Support requests are unavailable.');
       const list = Array.isArray(data?.data) ? data.data : [];
+      listEl.removeAttribute('aria-busy');
+      listEl.classList.remove('skeleton-stack');
 
       if (!list.length) {
-        listEl.innerHTML = '<span>No support requests yet.</span>';
+        listEl.innerHTML = '<div class="empty-state"><i class="fa-solid fa-life-ring" aria-hidden="true"></i><strong>No support requests yet</strong><p>If you need a hand, send a message and your requests will appear here.</p></div>';
         return;
       }
 
@@ -67,21 +71,33 @@
           const reply = prompt('Optional reply to the user (leave blank to just mark resolved):', '');
           if (reply === null) return;
           const h = await getAuthHeaders({ 'Content-Type': 'application/json' });
-          const r = await fetch(`${window.API_BASE_URL}/api/support/tickets/${encodeURIComponent(btn.dataset.resolveTicket)}`, {
-            method: 'PATCH',
-            headers: h,
-            body: JSON.stringify({ status: 'resolved', adminReply: reply })
-          });
-          if (r.ok) {
+          const ticket = btn.closest('.ticket-row');
+          btn.disabled = true;
+          ticket?.classList.add('is-pending');
+          try {
+            const r = await fetch(`${window.API_BASE_URL}/api/support/tickets/${encodeURIComponent(btn.dataset.resolveTicket)}`, {
+              method: 'PATCH',
+              headers: h,
+              body: JSON.stringify({ status: 'resolved', adminReply: reply })
+            });
+            if (!r.ok) throw new Error('Could not update ticket.');
             showToast('Ticket marked resolved.');
             loadTickets();
-          } else {
+          } catch {
+            btn.disabled = false;
+            ticket?.classList.remove('is-pending');
             showToast('Could not update ticket.', 'err');
           }
         });
       });
-    } catch {
-      listEl.innerHTML = '<span>Unable to load requests right now.</span>';
+    } catch (error) {
+      listEl.removeAttribute('aria-busy');
+      listEl.classList.remove('skeleton-stack');
+      renderRetryState(listEl, {
+        title: 'Requests could not load',
+        message: error.message || 'Check your connection and retry.',
+        onRetry: loadTickets
+      });
     }
   }
 
@@ -94,8 +110,22 @@
       const subject = document.getElementById('sup-subject').value.trim();
       const category = document.getElementById('sup-category').value;
       const message = document.getElementById('sup-message').value.trim();
+      clearFormErrors(form);
       if (!subject || !message) return;
 
+      const listEl = document.getElementById('support-tickets-list');
+      const oldMarkup = listEl?.innerHTML;
+      const pending = document.createElement('article');
+      pending.className = 'ticket-row is-pending';
+      const pendingTitle = document.createElement('strong');
+      pendingTitle.textContent = subject;
+      const pendingStatus = document.createElement('span');
+      pendingStatus.className = 'badge badge-blue';
+      pendingStatus.textContent = 'Sending…';
+      const pendingMessage = document.createElement('p');
+      pendingMessage.textContent = message;
+      pending.append(pendingTitle, pendingStatus, pendingMessage);
+      listEl?.prepend(pending);
       btn.disabled = true;
       try {
         const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -106,13 +136,18 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
+          if (listEl && oldMarkup !== undefined) listEl.innerHTML = oldMarkup;
+          showFormError(form, data.error || 'Check the form and try again.');
           showToast(data.error || 'Could not submit request.', 'err');
           return;
         }
         form.reset();
         showToast('Support request sent! We will respond soon.');
+        pending.remove();
         loadTickets();
-      } catch {
+      } catch (error) {
+        if (listEl && oldMarkup !== undefined) listEl.innerHTML = oldMarkup;
+        showFormError(form, error.message || 'Network error submitting the request. Try again.');
         showToast('Network error submitting request.', 'err');
       } finally {
         btn.disabled = false;

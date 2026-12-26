@@ -28,27 +28,33 @@
             sbAutoPull: false, sbPushAfterBroadcast: false,
         };
 
+        // Only user-editable, non-secret fields belong in browser caches and backups.
+        function portableSettings(source) {
+            return Object.fromEntries(Object.keys(DEFAULTS)
+                .filter(key => key !== 'smtpPass' && key !== 'supabaseKey' && Object.hasOwn(source, key))
+                .map(key => [key, source[key]]));
+        }
+
         let settings = { ...DEFAULTS };
         let dirty = false;
 
         async function loadSettings() {
             try {
                 const raw = localStorage.getItem(SETTINGS_KEY);
-                if (raw) settings = { ...DEFAULTS, ...JSON.parse(raw) };
+                if (raw) settings = { ...DEFAULTS, ...portableSettings(JSON.parse(raw)) };
 
                 // Hardened: purge any legacy client-side credentials
                 localStorage.removeItem('mf_smtp_pass');
                 localStorage.removeItem('mf_smtp_user');
 
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/settings`, { headers });
+                const res = await apiFetch(`${window.API_BASE_URL}/api/settings`, { headers });
                 if (res.ok) {
                     const data = await res.json();
                     if (data.success && data.settings) {
                         settings = { ...settings, ...data.settings };
                         // Save a sanitized version to local storage (no passwords)
-                        const sanitized = { ...settings };
-                        delete sanitized.smtpPass;
+                        const sanitized = portableSettings(settings);
                         localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
                     }
                 }
@@ -64,8 +70,7 @@
         }
         async function persistSettings() {
             // Save sanitized local fallback (without password)
-            const sanitized = { ...settings };
-            delete sanitized.smtpPass;
+            const sanitized = portableSettings(settings);
             localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
             localStorage.setItem('mf_theme', settings.darkMode ? 'dark' : 'light');
 
@@ -241,6 +246,8 @@
                 const img = document.createElement('img');
                 img.src = String(settings.logo);
                 img.alt = 'Logo';
+                img.loading = 'lazy';
+                img.decoding = 'async';
                 preview.replaceChildren(img);
             } else {
                 preview.innerHTML = `<i class="fa-solid fa-image"></i>`;
@@ -252,8 +259,8 @@
                 reader.onerror = () => reject(new Error('Could not read image file.'));
                 reader.onload = (e) => {
                     const dataUrl = e.target.result;
-                    // Keep small SVGs or already-small images untouched
-                    if (file.type === 'image/svg+xml' || file.size <= 180000) {
+                    // Keep vector logos as SVG; convert all raster uploads to compact WebP.
+                    if (file.type === 'image/svg+xml') {
                         if (file.size > 300000) return reject(new Error('SVG file is too large (max 300KB).'));
                         return resolve({ dataUrl, compressed: false });
                     }
@@ -270,10 +277,9 @@
                         canvas.height = height;
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, width, height);
-                        // Preserve transparency with PNG first; fall back to WebP if still large
-                        let out = canvas.toDataURL('image/png');
-                        if (out.length > 260000) out = canvas.toDataURL('image/webp', 0.85);
-                        if (out.length > 260000) out = canvas.toDataURL('image/jpeg', 0.82);
+                        let out = canvas.toDataURL('image/webp', 0.82);
+                        if (!out.startsWith('data:image/webp;')) out = canvas.toDataURL('image/png');
+                        if (out.length > 260000) return reject(new Error('Logo image is too large after conversion. Try a smaller image.'));
                         resolve({ dataUrl: out, compressed: true });
                     };
                     img.src = dataUrl;
@@ -293,7 +299,7 @@
                 renderLogoPreview();
                 renderOrgSignaturePreview();
                 markDirty();
-                showToast(compressed ? 'Logo resized & uploaded automatically!' : 'Logo uploaded');
+                showToast(compressed ? 'Logo converted to WebP' : 'Logo uploaded');
             } catch (err) {
                 showToast(err.message || 'Could not process logo.', 'err');
             }
@@ -334,6 +340,7 @@
             const inp = document.getElementById('set-smtp-pass');
             const isPw = inp.type === 'password';
             inp.type = isPw ? 'text' : 'password';
+            this.setAttribute('aria-label', isPw ? 'Hide SMTP password' : 'Show SMTP password');
             this.querySelector('i').className = `fa-solid fa-eye${isPw ? '-slash' : ''}`;
         });
 
@@ -385,6 +392,7 @@
                 item.classList.add('active');
                 document.getElementById('sec-' + item.dataset.target).classList.add('active');
                 document.querySelector('.settings-main').scrollTop = 0;
+                history.replaceState(null, '', '#' + item.dataset.target);
             });
         });
 
@@ -452,7 +460,7 @@
         document.getElementById('btn-export-backup').addEventListener('click', () => {
             const backup = {
                 version: '2.0', exportedAt: new Date().toISOString(),
-                members: getMembers(), groups: getGroups(), settings: settings,
+                members: getMembers(), groups: getGroups(), settings: portableSettings(settings),
             };
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
@@ -471,7 +479,7 @@
                     const data = JSON.parse(e.target.result);
                     if (data.members) localStorage.setItem('mf_members', JSON.stringify(data.members));
                     if (data.groups) localStorage.setItem('mf_groups', JSON.stringify(data.groups));
-                    if (data.settings) { settings = { ...DEFAULTS, ...data.settings }; persistSettings(); populateForm(); }
+                    if (data.settings) { settings = { ...settings, ...portableSettings(data.settings) }; persistSettings(); populateForm(); }
                     refreshDataStats();
                     showToast('Backup imported successfully');
                 } catch (err) {
@@ -487,7 +495,7 @@
             if (!members.length) { showToast('No members to export', 'warn'); return; }
             const rows = [['name', 'email', 'college', 'phone', 'group'],
             ...members.map(m => [m.name, m.email, m.college || '', m.phone || '', m.group || ''])];
-            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const csv = encodeCsv(rows);
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
             a.download = 'members.csv'; a.click();
@@ -585,7 +593,7 @@
             try {
                 const table = document.getElementById('set-supabase-table').value.trim() || 'users';
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
                 if (!res.ok) throw new Error(res.statusText);
                 const data = await res.json();
                 if (!data.success) throw new Error(data.error);
@@ -606,6 +614,7 @@
             const inp = document.getElementById('set-supabase-key');
             const isPw = inp.type === 'password';
             inp.type = isPw ? 'text' : 'password';
+            this.setAttribute('aria-label', isPw ? 'Hide service key' : 'Show service key');
             this.querySelector('i').className = `fa-solid fa-eye${isPw ? '-slash' : ''}`;
         });
 
@@ -620,7 +629,7 @@
             try {
                 const table = settings.supabaseTable || 'users';
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
                 if (!res.ok) throw new Error(res.statusText);
                 const result = await res.json();
                 if (!result.success) throw new Error(result.error);
@@ -643,7 +652,7 @@
             try {
                 const table = settings.supabaseTable || 'users';
                 const headers = await getAuthHeaders();
-                const res = await fetch(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/members?table=${encodeURIComponent(table)}`, { headers });
                 if (!res.ok) throw new Error(res.statusText);
                 const result = await res.json();
                 if (!result.success) throw new Error(result.error);
@@ -808,9 +817,12 @@
                         showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
                     }
                     history.replaceState({}, '', location.pathname + '#smtp');
-                } else if (location.hash === '#smtp') {
-                    document.querySelector('[data-target="smtp"]')?.click();
+                } else if (location.hash) {
+                    const tab = [...document.querySelectorAll('.nav-item[data-target]')]
+                        .find(item => item.dataset.target === location.hash.slice(1) && item.style.display !== 'none');
+                    tab?.click();
                 }
+                renderAppPasswords();
                 renderGmailOAuthUI(settings);
                 renderOutlookOAuthUI(settings);
                 renderZohoOAuthUI(settings);
@@ -839,6 +851,7 @@
             if (!inp) return;
             const isHidden = inp.type === 'password';
             inp.type = isHidden ? 'text' : 'password';
+            btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
             btn.querySelector('i').className = `fa-solid fa-eye${isHidden ? '-slash' : ''}`;
         }
         window.secTogglePw = secTogglePw;
@@ -976,86 +989,53 @@
         });
 
         // ── GOOGLE APP PASSWORDS MANAGEMENT ───────────────────────────
-        const APP_PW_KEY = 'mf_app_passwords';
-
-        function getAppPasswords() {
-            try { return JSON.parse(localStorage.getItem(APP_PW_KEY) || '[]'); }
-            catch (e) { return []; }
-        }
-
-        function saveAppPasswords(list) {
-            localStorage.setItem(APP_PW_KEY, JSON.stringify(list));
-        }
-
         function renderAppPasswords() {
-            const list = getAppPasswords();
+            const list = settings.googleAppPasswords || [];
             const container = document.getElementById('app-passwords-list');
-            const applyBtn = document.getElementById('btn-apply-app-pw-to-smtp');
-            if (!container) return;
-
+            document.getElementById('btn-apply-app-pw-to-smtp').style.display = list.length ? 'inline-flex' : 'none';
+            container.replaceChildren();
             if (!list.length) {
-                container.innerHTML = '<div style="font-size:0.8rem;color:var(--text2);padding:0.5rem 0">No app passwords saved yet. Add one below.</div>';
-                if (applyBtn) applyBtn.style.display = 'none';
+                container.textContent = 'No app passwords saved yet. Add one below.';
                 return;
             }
-
-            if (applyBtn) applyBtn.style.display = 'inline-flex';
-
-            container.innerHTML = list.map((ap, idx) => `
-                <div class="switch-row" style="gap:0.75rem" id="app-pw-row-${idx}">
-                    <div class="switch-info" style="flex:1;min-width:0">
-                        <strong>${esc(ap.label)}</strong>
-                        <span>${esc(ap.email)} &nbsp;·&nbsp; <span style="font-family:var(--font-m);letter-spacing:0.08em">••••&nbsp;••••&nbsp;••••&nbsp;${esc(ap.value.slice(-4))}</span></span>
-                    </div>
-                    <div style="display:flex;gap:0.4rem;flex-shrink:0">
-                        <button class="btn btn-ghost btn-sm" title="Apply to SMTP" onclick="applyAppPwToSmtp(${idx})">
-                            <i class="fa-solid fa-plug"></i>
-                        </button>
-                        <button class="btn btn-danger-outline btn-sm" title="Delete" onclick="deleteAppPw(${idx})">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </div>
-                </div>
-            `).join('');
+            for (const entry of list) {
+                const row = document.createElement('div');
+                row.className = 'switch-row';
+                row.innerHTML = `<div class="switch-info"><strong>${esc(entry.label)}</strong>
+                    <span>${esc(entry.email)} · ${entry.active ? 'Applied to SMTP' : 'Saved'}</span></div>
+                    <button type="button" class="btn btn-ghost btn-sm">Apply to SMTP</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm">Remove</button>`;
+                const [apply, remove] = row.querySelectorAll('button');
+                apply.onclick = () => updateAppPasswords({ action: 'apply', id: entry.id });
+                remove.onclick = () => {
+                    if (entry.active && !confirm('Removing this app password also clears the current SMTP password. Continue?')) return;
+                    updateAppPasswords({ action: 'remove', id: entry.id });
+                };
+                container.append(row);
+            }
         }
 
-        function applyAppPwToSmtp(idx) {
-            const list = getAppPasswords();
-            const ap = list[idx];
-            if (!ap) return;
-            // Apply to SMTP settings
-            const hostEl = document.getElementById('set-smtp-host');
-            const userEl = document.getElementById('set-smtp-user');
-            const passEl = document.getElementById('set-smtp-pass');
-            const portEl = document.getElementById('set-smtp-port');
-            if (hostEl) hostEl.value = 'smtp.gmail.com';
-            if (portEl) portEl.value = '587';
-            if (userEl) userEl.value = ap.email;
-            if (passEl) passEl.value = ap.value;
-            // Update settings object and persist
-            settings.smtpHost     = 'smtp.gmail.com';
-            settings.smtpPort     = 587;
-            settings.smtpUser     = ap.email;
-            settings.smtpPass = ap.value;
-            persistSettings();
-            showToast(`App Password "${ap.label}" applied to SMTP settings`, 'ok');
-            // Navigate to SMTP section
-            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-            document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
-            const smtpNav = document.querySelector('[data-target="smtp"]');
-            if (smtpNav) smtpNav.classList.add('active');
-            document.getElementById('sec-smtp')?.classList.add('active');
+        let updatingPasswords = false;
+        async function updateAppPasswords(payload) {
+            if (updatingPasswords) return;
+            updatingPasswords = true;
+            try {
+                clearTimeout(autosaveTimer);
+                if (dirty && !await persistSettings()) return;
+                const data = await workspaceRequest('/api/settings/app-passwords', payload);
+                settings = { ...settings, ...data.settings };
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(portableSettings(settings)));
+                populateForm();
+                renderAppPasswords();
+                if (payload.action === 'apply') document.querySelector('[data-target="smtp"]').click();
+                if (payload.action === 'add') document.getElementById('btn-cancel-app-pw').click();
+                showToast({ add: 'App password saved', remove: 'App password removed', apply: 'App password applied to SMTP' }[payload.action]);
+            } catch (error) {
+                showToast(error.message, 'err');
+            } finally {
+                updatingPasswords = false;
+            }
         }
-        window.applyAppPwToSmtp = applyAppPwToSmtp;
-
-        function deleteAppPw(idx) {
-            const list = getAppPasswords();
-            list.splice(idx, 1);
-            saveAppPasswords(list);
-            renderAppPasswords();
-            showToast('App password removed', 'warn');
-        }
-        window.deleteAppPw = deleteAppPw;
 
         document.getElementById('btn-add-app-pw')?.addEventListener('click', () => {
             document.getElementById('app-pw-add-form').style.display = 'block';
@@ -1078,42 +1058,17 @@
 
             if (!label) { showToast('Enter a label', 'warn'); return; }
             if (!email || !email.includes('@')) { showToast('Enter a valid Gmail address', 'warn'); return; }
-            if (value.length < 16) { showToast('App password must be 16 characters', 'warn'); return; }
-
-            const list = getAppPasswords();
-            list.push({ label, email, value, createdAt: new Date().toISOString() });
-            saveAppPasswords(list);
-            renderAppPasswords();
-
-            // Hide form, reset
-            document.getElementById('app-pw-add-form').style.display = 'none';
-            document.getElementById('btn-add-app-pw').style.display = 'inline-flex';
-            document.getElementById('app-pw-label').value = '';
-            document.getElementById('app-pw-email').value = '';
-            document.getElementById('app-pw-value').value = '';
-
-            showToast(`App password "${label}" saved`, 'ok');
+            if (value.length !== 16) { showToast('App password must be 16 characters', 'warn'); return; }
+            updateAppPasswords({ action: 'add', label, email, value });
         });
 
-        /* Apply all (pick first) from the top-level button */
-        document.getElementById('btn-apply-app-pw-to-smtp')?.addEventListener('click', () => {
-            const list = getAppPasswords();
-            if (list.length === 0) { showToast('No app passwords saved', 'warn'); return; }
-            applyAppPwToSmtp(0);
+        document.getElementById('btn-apply-app-pw-to-smtp').addEventListener('click', () => {
+            const first = settings.googleAppPasswords?.[0];
+            if (first) updateAppPasswords({ action: 'apply', id: first.id });
         });
 
         /* Sign out of all sessions */
-        document.getElementById('btn-sign-out-all')?.addEventListener('click', async () => {
-            const client = typeof initSupabaseClient === 'function' ? initSupabaseClient() : null;
-            if (!client) { showToast('Supabase not ready', 'warn'); return; }
-            try {
-                await client.auth.signOut({ scope: 'global' });
-                showToast('Signed out of all sessions. Redirecting...', 'ok');
-                setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
-            } catch (err) {
-                showToast('Sign out failed: ' + (err.message || 'Unknown error'), 'err');
-            }
-        });
+        document.getElementById('btn-sign-out-all')?.addEventListener('click', () => signOutWorkspace('global'));
 
         function renderGmailOAuthUI(s = {}) {
             const statusText = document.getElementById('gmail-oauth-status-text');
@@ -1294,8 +1249,7 @@
                 }
                 settings.outlookConnected = false;
                 settings.outlookEmail = '';
-                const sanitized = { ...settings };
-                delete sanitized.smtpPass;
+                const sanitized = portableSettings(settings);
                 localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
                 renderOutlookOAuthUI(settings);
                 showToast('Outlook disconnected.');
@@ -1339,8 +1293,7 @@
                 }
                 settings.gmailConnected = false;
                 settings.gmailEmail = '';
-                const sanitized = { ...settings };
-                delete sanitized.smtpPass;
+                const sanitized = portableSettings(settings);
                 localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitized));
                 renderGmailOAuthUI(settings);
                 showToast('Gmail disconnected.');
@@ -1358,3 +1311,7 @@
                 renderAppPasswords();
             }
         });
+
+for (const button of document.querySelectorAll('[data-toggle-password]')) {
+  button.addEventListener('click', () => secTogglePw(button.dataset.togglePassword, button));
+}

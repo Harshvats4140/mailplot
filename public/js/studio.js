@@ -241,7 +241,7 @@
         break;
       }
       case 'export': {
-        const csv = reportRows.map(r=>r.map(cell=>'"'+String(cell??'').replace(/^[\s]*[+=@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+        const csv = encodeCsv(reportRows);
         const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='mailpilot-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);break;
       }
     }
@@ -252,6 +252,6 @@
   });
   window.addEventListener('hashchange',()=>{view();host.closest('main').scrollTop=0;});
   window.addEventListener('pilot:ready',()=>refresh().catch(error=>{
-    host.innerHTML=panel('Workspace unavailable',button('Retry','refresh'),`<p>${h(error.message)}</p>`);
+    renderRetryState(host, { title: 'Workspace unavailable', message: error.message, onRetry: refresh });
   }));
 })();

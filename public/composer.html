@@ -5,8 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Composer — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Design responsive email campaigns with MailPilot Studio. Edit HTML, use templates, personalize messages, and preview before sending.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   
@@ -18,34 +20,35 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 
 <body class="view-composer">
 
   <!-- ══ PAGE TOPBAR ══ -->
   <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Composer</span>
     </div>
     <div class="topbar-right">
-      <button class="btn btn-outline" id="btn-ai-agent" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Pilot AI Writer</span></button>
-      <button class="btn btn-outline" id="pilot-publish" title="Publish this design for automations, A/B tests &amp; team sharing"><i class="fa-solid fa-cloud-arrow-up"></i><span>Publish design</span></button>
+      <button type="button" class="btn btn-outline" id="btn-ai-agent" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Pilot AI Writer</span></button>
+      <button type="button" class="btn btn-outline" id="pilot-publish" title="Publish this design for automations, A/B tests &amp; team sharing"><i class="fa-solid fa-cloud-arrow-up"></i><span>Publish design</span></button>
       <details class="list-tools composer-tools">
         <summary class="btn btn-outline" aria-label="More composer actions" title="More actions">
           <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#ellipsis"/></svg>
         </summary>
         <div>
-          <button id="pilot-subject"><i class="fa-solid fa-wand-magic-sparkles"></i>Subject ideas</button>
-          <button id="pilot-history"><i class="fa-solid fa-clock"></i>Version history</button>
-          <button id="pilot-dark"><i class="fa-solid fa-moon"></i>Dark preview</button>
-          <button id="btn-composer-test-send"><i class="fa-solid fa-flask"></i>Send test email</button>
-          <button id="btn-export-csv"><i class="fa-solid fa-download"></i>Export members</button>
+          <button type="button" id="pilot-subject"><i class="fa-solid fa-wand-magic-sparkles"></i>Subject ideas</button>
+          <button type="button" id="pilot-history"><i class="fa-solid fa-clock"></i>Version history</button>
+          <button type="button" id="pilot-dark"><i class="fa-solid fa-moon"></i>Dark preview</button>
+          <button type="button" id="btn-composer-test-send"><i class="fa-solid fa-flask"></i>Send test email</button>
+          <button type="button" id="btn-export-csv"><i class="fa-solid fa-download"></i>Export members</button>
         </div>
       </details>
-      <button class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -55,36 +58,36 @@
 
     <!-- ══ TAB 1: COMPOSER ══ -->
     <div class="composer-panes" aria-label="Composer panels">
-      <button data-pane="editor" aria-pressed="true">Editor</button>
-      <button data-pane="preview" aria-pressed="false">Preview</button>
-      <button data-pane="members" aria-pressed="false">Members</button>
+      <button type="button" data-pane="editor" aria-pressed="true">Editor</button>
+      <button type="button" data-pane="preview" aria-pressed="false">Preview</button>
+      <button type="button" data-pane="members" aria-pressed="false">Members</button>
     </div>
     <div class="tab-panel active" id="panel-composer" data-current="editor">
 
       <!-- LEFT SIDEBAR -->
       <aside class="composer-sidebar">
         <div class="sidebar-tabs">
-          <button class="stab active" data-stab="content">Write</button>
-          <button class="stab" data-stab="design">Design</button>
-          <button class="stab" data-stab="style">Style</button>
+          <button type="button" class="stab active" data-stab="content">Write</button>
+          <button type="button" class="stab" data-stab="design">Design</button>
+          <button type="button" class="stab" data-stab="style">Style</button>
         </div>
 
         <!-- DESIGN TAB -->
         <div class="stab-panel" id="stab-design">
-          <button id="open-builder" class="btn btn-outline"><i class="fa-solid fa-cubes"></i> Block builder</button>
+          <button type="button" id="open-builder" class="btn btn-outline"><i class="fa-solid fa-cubes"></i> Block builder</button>
           <div class="sec-head">Template</div>
           <div class="tpl-grid">
-            <button class="tpl-card active" data-template="event"><i class="fa-solid fa-calendar-days"
+            <button type="button" class="tpl-card active" data-template="event"><i class="fa-solid fa-calendar-days"
                 style="color:#4f8ef7"></i><span>Event Invite</span></button>
-            <button class="tpl-card" data-template="newsletter"><i class="fa-solid fa-newspaper"
+            <button type="button" class="tpl-card" data-template="newsletter"><i class="fa-solid fa-newspaper"
                 style="color:#22d3a3"></i><span>Newsletter</span></button>
-            <button class="tpl-card" data-template="announcement"><i class="fa-solid fa-bullhorn"
+            <button type="button" class="tpl-card" data-template="announcement"><i class="fa-solid fa-bullhorn"
                 style="color:#f5a623"></i><span>Announcement</span></button>
-            <button class="tpl-card" data-template="welcome"><i class="fa-solid fa-face-smile"
+            <button type="button" class="tpl-card" data-template="welcome"><i class="fa-solid fa-face-smile"
                 style="color:#a78bfa"></i><span>Welcome</span></button>
-            <button class="tpl-card" data-template="promotion"><i class="fa-solid fa-tag"
+            <button type="button" class="tpl-card" data-template="promotion"><i class="fa-solid fa-tag"
                 style="color:#22d3ee"></i><span>Promotion</span></button>
-            <button class="tpl-card" data-template="reminder"><i class="fa-solid fa-bell"
+            <button type="button" class="tpl-card" data-template="reminder"><i class="fa-solid fa-bell"
                 style="color:#f25c6e"></i><span>Reminder</span></button>
           </div>
 
@@ -276,9 +279,9 @@ This is a unique opportunity to connect with like-minded individuals and grow to
       <section class="composer-workspace">
         <div class="workspace-bar">
           <div class="vp-group">
-            <button class="vp-btn active" id="vp-desktop"><i class="fa-solid fa-desktop"></i> Desktop</button>
-            <button class="vp-btn" id="vp-mobile"><i class="fa-solid fa-mobile-screen-button"></i> Mobile</button>
-            <button class="vp-btn" id="vp-code"><i class="fa-solid fa-code"></i> HTML</button>
+            <button type="button" class="vp-btn active" id="vp-desktop"><i class="fa-solid fa-desktop"></i> Desktop</button>
+            <button type="button" class="vp-btn" id="vp-mobile"><i class="fa-solid fa-mobile-screen-button"></i> Mobile</button>
+            <button type="button" class="vp-btn" id="vp-code"><i class="fa-solid fa-code"></i> HTML</button>
           </div>
 
           <div class="ws-status">
@@ -290,8 +293,8 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           <div style="display:flex;gap:0.35rem;margin-left:auto;flex-wrap:wrap;align-items:center">
             <button class="btn btn-sm btn-outline" id="btn-open-sig-editor" type="button" title="Add or customize your email signature"><i class="fa-solid fa-signature"></i> Signature</button>
             <button class="btn btn-sm btn-outline" id="btn-toggle-rsidebar" type="button" title="Show or hide member preview list"><i class="fa-solid fa-users"></i></button>
-            <button class="btn btn-sm btn-outline" id="btn-copy-html" title="Copy HTML"><i class="fa-solid fa-copy"></i> Copy</button>
-            <button class="btn btn-sm btn-outline" id="btn-download-html" title="Download HTML"><i class="fa-solid fa-download"></i></button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-copy-html" title="Copy HTML"><i class="fa-solid fa-copy"></i> Copy</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-download-html" title="Download HTML"><i class="fa-solid fa-download"></i></button>
           </div>
         </div>
 
@@ -326,13 +329,13 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           <div class="code-topbar">
             <div class="code-lang"><i class="fa-brands fa-html5"></i> Compiled Inline HTML — Ready to send</div>
             <div style="margin-left:auto;display:flex;gap:0.4rem;flex-wrap:wrap">
-              <button class="btn btn-sm btn-primary" id="btn-ai-agent-code"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Write</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-ai-agent-code"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Write</button>
               <button class="btn btn-sm btn-outline" id="btn-insert-sig-code" type="button" title="Insert or update your saved signature card inside this HTML email"><i class="fa-solid fa-signature"></i> + Signature</button>
               <a class="btn btn-sm btn-outline" href="sample-email.html" download="sample-email.html" title="Download sample HTML email template"><i class="fa-solid fa-file-code"></i> Sample HTML</a>
-              <button class="btn btn-sm btn-gold" id="btn-copy-code"><i class="fa-solid fa-copy"></i> Copy</button>
-              <button class="btn btn-sm btn-outline" id="btn-dl-code"><i class="fa-solid fa-download"></i>
+              <button type="button" class="btn btn-sm btn-gold" id="btn-copy-code"><i class="fa-solid fa-copy"></i> Copy</button>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-dl-code"><i class="fa-solid fa-download"></i>
                 Download</button>
-              <button class="btn btn-sm btn-outline" id="btn-apply-code"><i class="fa-solid fa-check"></i>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-apply-code"><i class="fa-solid fa-check"></i>
                 Apply</button>
             </div>
           </div>
@@ -360,7 +363,7 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           </div>
         </div>
         <div class="rsidebar-footer">
-          <button class="btn btn-gradient btn-block" id="btn-open-broadcast-from-composer">
+          <button type="button" class="btn btn-gradient btn-block" id="btn-open-broadcast-from-composer">
             <i class="fa-solid fa-satellite-dish"></i> Go to Broadcast
           </button>
         </div>

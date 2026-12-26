@@ -40,9 +40,12 @@ async function reviewCampaign(mode) {
   if(schedule && audience.length>5000)problems.push(['stop','Select at most 5,000 recipients for a scheduled broadcast.']);
   const el=modal(schedule?'Schedule broadcast':'Review before sending','<p>Checking your audience and quota…</p>');
   try{
-    const usage=await workspaceRequest('/api/subscription');
+    const [usage, studio]=await Promise.all([
+      workspaceRequest('/api/subscription'),
+      schedule ? workspaceRequest('/api/studio') : Promise.resolve({design:[]})
+    ]);
     const left=usage.plans.find(p=>p.id===usage.current.plan).quota-usage.used;
-    const designs=schedule?(await workspaceRequest('/api/studio')).design:[];
+    const designs=Array.isArray(studio.design)?studio.design:[];
     if(audience.length>left)problems.push(['warn',`Only ${Math.max(0,left)} sends left this month. Delivery stops when your quota runs out.`]);
     const checks=entries=>entries.map(([level,msg])=>`<li data-${level}>${level==='ok'?'✓':'!'} ${h(msg)}</li>`).join('');
     const blocked=problems.some(([level])=>level==='stop');

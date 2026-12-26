@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Members — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Manage and organize your MailPilot Studio audience. Add contacts, import lists, search members, and group subscribers.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
@@ -14,19 +16,20 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 <body class="view-members">
 
   <!-- ══ PAGE TOPBAR ══ -->
   <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Members</span>
     </div>
     <div class="topbar-right">
       
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -54,13 +57,13 @@
             <details class="list-tools">
               <summary class="btn btn-outline" title="More actions" aria-label="More actions"><svg class="mp-icon"><use href="assets/icons.svg#ellipsis"/></svg></summary>
               <div>
-                <button id="btn-export-members"><i class="fa-solid fa-download"></i>Export CSV</button>
-                <button id="btn-clean-members"><i class="fa-solid fa-broom"></i>Clean list</button>
-                <button id="btn-clear-all-members" style="color:var(--red2)"><i class="fa-solid fa-trash"></i>Clear all</button>
+                <button type="button" id="btn-export-members"><i class="fa-solid fa-download"></i>Export CSV</button>
+                <button type="button" id="btn-clean-members"><i class="fa-solid fa-broom"></i>Clean list</button>
+                <button type="button" id="btn-clear-all-members" style="color:var(--red2)"><i class="fa-solid fa-trash"></i>Clear all</button>
               </div>
             </details>
-            <button class="btn btn-outline" id="btn-manage-groups-open"><svg class="mp-icon"><use href="assets/icons.svg#tags"/></svg>Groups</button>
-            <button class="btn btn-primary" id="btn-add-member-open"><svg class="mp-icon"><use href="assets/icons.svg#plus"/></svg>Add member</button>
+            <button type="button" class="btn btn-outline" id="btn-manage-groups-open"><svg class="mp-icon"><use href="assets/icons.svg#tags"/></svg>Groups</button>
+            <button type="button" class="btn btn-primary" id="btn-add-member-open"><svg class="mp-icon"><use href="assets/icons.svg#plus"/></svg>Add member</button>
           </div>
         </header>
         <div class="members-body">
@@ -84,27 +87,28 @@
                 <tr>
                   <th><input type="checkbox" id="select-all-cb" aria-label="Select all members"></th>
                   <th class="sortable" data-col="name" style="cursor:pointer;user-select:none"
-                    onclick="sortTable('name')">Name <span id="sort-name" style="font-size:0.7rem;opacity:0.5">↕</span>
+                    data-sort="name">Name <span id="sort-name" style="font-size:0.7rem;opacity:0.5">↕</span>
                   </th>
                   <th class="sortable" data-col="email" style="cursor:pointer;user-select:none"
-                    onclick="sortTable('email')">Email <span id="sort-email"
+                    data-sort="email">Email <span id="sort-email"
                       style="font-size:0.7rem;opacity:0.5">↕</span></th>
                   <th class="sortable" data-col="college" style="cursor:pointer;user-select:none"
-                    onclick="sortTable('college')">College / Org <span id="sort-college"
+                    data-sort="college">College / Org <span id="sort-college"
                       style="font-size:0.7rem;opacity:0.5">↕</span></th>
                   <th>Phone</th>
                   <th class="sortable" data-col="group" style="cursor:pointer;user-select:none"
-                    onclick="sortTable('group')">Group <span id="sort-group"
+                    data-sort="group">Group <span id="sort-group"
                       style="font-size:0.7rem;opacity:0.5">↕</span></th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
-              <tbody id="members-table-body">
-                <tr>
-                  <td colspan="8" style="text-align:center;color:var(--text2);padding:2rem">No members yet. Add some
-                    above or import a CSV.</td>
-                </tr>
+              <tbody id="members-table-body" aria-busy="true">
+                <tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-dot"></span></td><td><span class="skeleton skeleton-line skeleton-name"></span></td><td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-pill"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-dot"></span></td><td><span class="skeleton skeleton-line skeleton-name"></span></td><td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-pill"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-dot"></span></td><td><span class="skeleton skeleton-line skeleton-name"></span></td><td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-pill"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-dot"></span></td><td><span class="skeleton skeleton-line skeleton-name"></span></td><td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-pill"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-dot"></span></td><td><span class="skeleton skeleton-line skeleton-name"></span></td><td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td><td><span class="skeleton skeleton-pill"></span></td><td><span class="skeleton skeleton-line skeleton-short"></span></td></tr>
               </tbody>
             </table>
           </div>
@@ -122,7 +126,7 @@
     <div class="modal-box" style="max-width:480px">
       <div class="modal-head">
         <h3><i class="fa-solid fa-user-plus" style="color:var(--green);margin-right:0.4rem"></i> Add Member</h3>
-        <button class="modal-close" id="modal-add-choice-close"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="modal-close" id="modal-add-choice-close" aria-label="Close add member dialog"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p style="font-size:0.82rem;color:var(--text2);margin-bottom:1.25rem">Select how you want to add members to your directory.</p>
       
@@ -145,7 +149,7 @@
       </div>
       
       <div style="display:flex;justify-content:flex-end">
-        <button class="btn btn-ghost" id="modal-add-choice-cancel">Cancel</button>
+        <button type="button" class="btn btn-ghost" id="modal-add-choice-cancel">Cancel</button>
       </div>
     </div>
   </div>
@@ -155,22 +159,22 @@
     <div class="modal-box" style="max-width:480px">
       <div class="modal-head">
         <h3 id="modal-member-title"><i class="fa-solid fa-user-plus" style="color:var(--green);margin-right:0.4rem"></i> Add New Member</h3>
-        <button class="modal-close" id="modal-member-close"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="modal-close" id="modal-member-close" aria-label="Close member form"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div style="display:flex;flex-direction:column;gap:0.7rem;margin-top:0.4rem">
-        <div class="field"><label>Full Name *</label><input type="text" id="m-name" placeholder="Full name"></div>
-        <div class="field"><label>Email Address *</label><input type="text" id="m-email" placeholder="email@example.com"></div>
-        <div class="field"><label>College / Organization</label><input type="text" id="m-college" placeholder="e.g. IIT Delhi"></div>
-        <div class="field"><label>Phone Number</label><input type="text" id="m-phone" placeholder="+91 98765 43210"></div>
-        <div class="field"><label>Group / Tag</label><input type="text" id="m-group" placeholder="General"></div>
+        <div class="field"><label for="m-name">Full Name *</label><input type="text" id="m-name" maxlength="120" required autocomplete="name" placeholder="Full name"></div>
+        <div class="field"><label for="m-email">Email Address *</label><input type="email" id="m-email" maxlength="254" required autocomplete="email" placeholder="email@example.com"></div>
+        <div class="field"><label for="m-college">College / Organization</label><input type="text" id="m-college" maxlength="200" placeholder="e.g. IIT Delhi"></div>
+        <div class="field"><label for="m-phone">Phone Number</label><input type="tel" id="m-phone" maxlength="40" autocomplete="tel" placeholder="+91 98765 43210"></div>
+        <div class="field"><label for="m-group">Group / Tag</label><input type="text" id="m-group" maxlength="100" placeholder="General"></div>
         <div class="field"><label for="m-birthday">Birthday (optional)</label><input type="date" id="m-birthday"></div>
         <div class="field"><label>Custom Field Key</label><input type="text" id="m-custom-key" placeholder="e.g. Course"></div>
         <div class="field"><label>Custom Field Value</label><input type="text" id="m-custom-val" placeholder="e.g. B.Tech CSE"></div>
         <input type="hidden" id="m-edit-id">
       </div>
       <div style="display:flex;gap:0.5rem;margin-top:1.2rem;justify-content:flex-end">
-        <button class="btn btn-ghost" id="modal-member-cancel">Cancel</button>
-        <button class="btn btn-green" id="btn-save-member"><i class="fa-solid fa-plus"></i> Add Member</button>
+        <button type="button" class="btn btn-ghost" id="modal-member-cancel">Cancel</button>
+        <button type="button" class="btn btn-green" id="btn-save-member"><i class="fa-solid fa-plus"></i> Add Member</button>
       </div>
     </div>
   </div>
@@ -180,7 +184,7 @@
     <div class="modal-box" style="max-width:400px">
       <div class="modal-head">
         <h3><i class="fa-solid fa-tags" style="color:var(--accent);margin-right:0.4rem"></i> Manage Groups</h3>
-        <button class="modal-close" id="modal-groups-close"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="modal-close" id="modal-groups-close" aria-label="Close groups dialog"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p style="font-size:0.82rem;color:var(--text2);margin-bottom:1rem">Create and delete custom audience groups.</p>
       
@@ -189,10 +193,10 @@
       <div style="display:flex;gap:0.4rem;align-items:center">
         <input type="text" id="new-group-input" placeholder="New group name"
           style="flex:1;padding:0.45rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-family:var(--font);font-size:0.82rem;outline:none">
-        <button class="btn btn-primary btn-sm" id="btn-add-group" style="padding:0.5rem 0.8rem"><i class="fa-solid fa-plus"></i> Add</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-group" style="padding:0.5rem 0.8rem"><i class="fa-solid fa-plus"></i> Add</button>
       </div>
       <div style="display:flex;gap:0.5rem;margin-top:1.5rem;justify-content:flex-end">
-        <button class="btn btn-ghost" id="modal-groups-cancel">Close</button>
+        <button type="button" class="btn btn-ghost" id="modal-groups-cancel">Close</button>
       </div>
     </div>
   </div>
@@ -202,7 +206,7 @@
     <div class="modal-box">
       <div class="modal-head">
         <h3><i class="fa-solid fa-file-import" style="color:var(--green);margin-right:0.4rem"></i> Import Members (CSV / Excel)</h3>
-        <button class="modal-close" id="modal-csv-close"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="modal-close" id="modal-csv-close" aria-label="Close import dialog"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p style="font-size:0.82rem;color:var(--text2);margin-bottom:0.75rem">Upload a <code>.csv</code> or <code>.xlsx</code> file with columns: <code>name</code>,
         <code>email</code>, <code>college</code>, <code>phone</code>, <code>group</code> (any order, header row required).
@@ -230,8 +234,8 @@
         </div>
       </div>
       <div style="display:flex;gap:0.5rem;margin-top:1rem;justify-content:flex-end">
-        <button class="btn btn-ghost" id="modal-csv-cancel">Cancel</button>
-        <button class="btn btn-green" id="modal-csv-confirm" disabled><i class="fa-solid fa-check"></i> Import
+        <button type="button" class="btn btn-ghost" id="modal-csv-cancel">Cancel</button>
+        <button type="button" class="btn btn-green" id="modal-csv-confirm" disabled><i class="fa-solid fa-check"></i> Import
           Members</button>
       </div>
     </div>

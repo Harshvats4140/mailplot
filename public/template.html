@@ -5,8 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Templates — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Browse, search, preview, and manage responsive email templates in MailPilot Studio.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
     <style>
@@ -746,21 +748,22 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 
 <body class="view-template">
 
     <!-- ══ TOPBAR ══ -->
     <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Templates</span>
     </div>
     <div class="topbar-right">
-      <button hidden style="display:none" class="btn btn-outline" id="btn-export-csv" title="Export members as CSV"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#download"/></svg><span>Export CSV</span></button>
-      <button class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" hidden style="display:none" class="btn btn-outline" id="btn-export-csv" title="Export members as CSV"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#download"/></svg><span>Export CSV</span></button>
+      <button type="button" class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -778,10 +781,10 @@
                         <p>Preview a design or import your own HTML to start a new draft.</p>
                     </div>
                     <div class="tpl-page-actions">
-                        <button class="btn btn-outline btn-sm" id="btn-import-tpl">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-import-tpl">
                             <i class="fa-solid fa-file-import"></i> Import HTML
                         </button>
-                        <button class="btn btn-gradient btn-sm" id="btn-create-tpl">
+                        <button type="button" class="btn btn-gradient btn-sm" id="btn-create-tpl">
                             <i class="fa-solid fa-plus"></i> Create Template
                         </button>
                     </div>
@@ -799,18 +802,18 @@
 
                     <!-- Category filters -->
                     <div class="cat-filters">
-                        <button class="cat-btn active" data-cat="all"><i class="fa-solid fa-grip"></i> All</button>
-                        <button class="cat-btn" data-cat="event"><i class="fa-solid fa-calendar-days"></i>
+                        <button type="button" class="cat-btn active" data-cat="all"><i class="fa-solid fa-grip"></i> All</button>
+                        <button type="button" class="cat-btn" data-cat="event"><i class="fa-solid fa-calendar-days"></i>
                             Events</button>
-                        <button class="cat-btn" data-cat="newsletter"><i class="fa-solid fa-newspaper"></i>
+                        <button type="button" class="cat-btn" data-cat="newsletter"><i class="fa-solid fa-newspaper"></i>
                             Newsletter</button>
-                        <button class="cat-btn" data-cat="announcement"><i class="fa-solid fa-bullhorn"></i>
+                        <button type="button" class="cat-btn" data-cat="announcement"><i class="fa-solid fa-bullhorn"></i>
                             Announcement</button>
-                        <button class="cat-btn" data-cat="welcome"><i class="fa-solid fa-hand"></i>
+                        <button type="button" class="cat-btn" data-cat="welcome"><i class="fa-solid fa-hand"></i>
                             Welcome</button>
-                        <button class="cat-btn" data-cat="promotion"><i class="fa-solid fa-tag"></i> Promotion</button>
-                        <button class="cat-btn" data-cat="reminder"><i class="fa-solid fa-bell"></i> Reminder</button>
-                        <button class="cat-btn" data-cat="custom"><i class="fa-solid fa-user-pen"></i> My
+                        <button type="button" class="cat-btn" data-cat="promotion"><i class="fa-solid fa-tag"></i> Promotion</button>
+                        <button type="button" class="cat-btn" data-cat="reminder"><i class="fa-solid fa-bell"></i> Reminder</button>
+                        <button type="button" class="cat-btn" data-cat="custom"><i class="fa-solid fa-user-pen"></i> My
                             Templates</button>
                     </div>
 
@@ -822,9 +825,9 @@
                             <option value="name">Name A–Z</option>
                         </select>
                         <div class="view-toggle">
-                            <button class="view-btn active" id="view-grid" aria-label="Grid view" data-tip="Grid view"><i
+                            <button type="button" class="view-btn active" id="view-grid" aria-label="Grid view" data-tip="Grid view"><i
                                     class="fa-solid fa-grip"></i></button>
-                            <button class="view-btn" id="view-list" aria-label="List view" data-tip="List view"><i
+                            <button type="button" class="view-btn" id="view-list" aria-label="List view" data-tip="List view"><i
                                     class="fa-solid fa-list"></i></button>
                         </div>
                     </div>
@@ -840,11 +843,11 @@
                             Composer</div>
                     </div>
 
-                    <section id="my-templates-section" style="display:none;margin-bottom:1.75rem">
+                    <section id="my-templates-section" style="margin-bottom:1.75rem">
                         <h3 style="margin:0 0 0.75rem;font-size:1rem;display:flex;align-items:center;gap:0.45rem">
                             <i class="fa-solid fa-bookmark" style="color:var(--accent)"></i> My Saved Templates
                         </h3>
-                        <div class="templates-grid" id="my-templates-grid"></div>
+                        <div class="templates-grid" id="my-templates-grid" aria-busy="true"><div class="skeleton-card"><span class="skeleton skeleton-line"></span><p style="margin-top:18px"><span class="skeleton skeleton-line skeleton-name"></span></p></div><div class="skeleton-card"><span class="skeleton skeleton-line skeleton-short"></span><p style="margin-top:18px"><span class="skeleton skeleton-line"></span></p></div></div>
                     </section>
                     <div class="templates-grid" id="templates-grid">
                         <!-- Injected by JS -->
@@ -862,22 +865,22 @@
     <div class="modal-overlay preview-modal" id="modal-preview">
         <div class="modal-box">
             <div class="preview-modal-head">
-                <button class="modal-close" id="modal-close"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="modal-close" id="modal-close" aria-label="Close template preview"><i class="fa-solid fa-xmark"></i></button>
                 <h3 id="modal-title">Template Preview</h3>
                 <div class="preview-modal-meta">
                     <span class="badge badge-blue" id="modal-cat-badge"></span>
                 </div>
                 <div style="margin-left:auto;display:flex;gap:0.4rem">
-                    <button class="btn btn-sm btn-outline" id="modal-copy-html"><i class="fa-solid fa-copy"></i> Copy
+                    <button type="button" class="btn btn-sm btn-outline" id="modal-copy-html"><i class="fa-solid fa-copy"></i> Copy
                         HTML</button>
-                    <button class="btn btn-sm btn-gradient" id="modal-use-tpl"><i
+                    <button type="button" class="btn btn-sm btn-gradient" id="modal-use-tpl"><i
                             class="fa-solid fa-wand-magic-sparkles"></i> Use Template</button>
                 </div>
             </div>
 
             <div class="preview-modal-body">
                 <div class="preview-modal-frame-wrap">
-                    <iframe id="modal-preview-iframe" title="Template Preview"></iframe>
+                    <iframe sandbox id="modal-preview-iframe" title="Template Preview"></iframe>
                 </div>
                 <div class="preview-modal-sidebar">
                     <div>
@@ -896,9 +899,9 @@
                     <div>
                         <h4>Viewport</h4>
                         <div style="display:flex;gap:0.35rem">
-                            <button class="btn btn-sm btn-outline modal-vp-btn active" aria-label="Desktop preview" data-vp="desktop"><i
+                            <button type="button" class="btn btn-sm btn-outline modal-vp-btn active" aria-label="Desktop preview" data-vp="desktop"><i
                                     class="fa-solid fa-desktop"></i></button>
-                            <button class="btn btn-sm btn-outline modal-vp-btn" aria-label="Mobile preview" data-vp="mobile"><i
+                            <button type="button" class="btn btn-sm btn-outline modal-vp-btn" aria-label="Mobile preview" data-vp="mobile"><i
                                     class="fa-solid fa-mobile-screen-button"></i></button>
                         </div>
                     </div>
@@ -920,15 +923,14 @@
             <div class="modal-head">
                 <h3><i class="fa-solid fa-file-import" style="color:var(--accent);margin-right:0.4rem"></i>Import HTML
                     Template</h3>
-                <button class="modal-close" id="import-modal-close"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="modal-close" id="import-modal-close" aria-label="Close template import dialog"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="field" style="margin-bottom:0.8rem">
                 <label>Template Name</label>
                 <input type="text" id="import-tpl-name" placeholder="My Custom Template">
             </div>
             <div style="margin-bottom:0.8rem">
-                <div class="csv-drop-zone" id="html-drop-zone"
-                    onclick="document.getElementById('html-file-input').click()">
+                <div class="csv-drop-zone" id="html-drop-zone">
                     <i class="fa-solid fa-file-code"></i>
                     <p>Drop your <strong>.html</strong> file here or click to browse</p>
                     <p style="margin-top:0.3rem;font-size:0.7rem">Inline-styled HTML email files only</p>
@@ -943,8 +945,8 @@
                     style="font-family:var(--font-m);font-size:0.74rem;resize:vertical"></textarea>
             </div>
             <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-                <button class="btn btn-ghost btn-sm" id="import-modal-cancel">Cancel</button>
-                <button class="btn btn-gradient btn-sm" id="btn-confirm-import">
+                <button type="button" class="btn btn-ghost btn-sm" id="import-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-gradient btn-sm" id="btn-confirm-import">
                     <i class="fa-solid fa-upload"></i> Save Template
                 </button>
             </div>

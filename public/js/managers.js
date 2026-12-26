@@ -36,7 +36,7 @@
     if (!sel) return;
     try {
       const headers = await apiHeaders();
-      const res = await fetch(`${window.API_BASE_URL}/api/campaigns`, { headers });
+      const res = await fetchAllPages(`${window.API_BASE_URL}/api/campaigns`, { headers });
       const data = await res.json().catch(() => ({}));
       ownCampaigns = (data?.data || []).filter(c => c.accessRole !== 'manager');
     } catch {
@@ -94,7 +94,7 @@
   async function refreshManagers() {
     try {
       const headers = await apiHeaders();
-      const res = await fetch(`${window.API_BASE_URL}/api/managers`, { headers });
+      const res = await fetchAllPages(`${window.API_BASE_URL}/api/managers`, { headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || 'Could not load managers.');
       renderMyGrants(data.myGrants || []);

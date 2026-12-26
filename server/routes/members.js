@@ -1,5 +1,9 @@
 const express = require('express');
 const { SUPABASE_URL } = require('../lib/config');
+const { getJSON, setJSON, memberKey, invalidateMemberCache } = require('../lib/cache');
+const { getPage, pageArray } = require('../lib/pagination');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
+const { logger } = require('../lib/logger');
 const {
   serviceHeaders,
   isAdminUser,
@@ -65,8 +69,8 @@ async function changeLegacy(id, method, payload) {
     body: payload ? JSON.stringify(payload) : undefined
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    console.error(`Supabase ${method} /users failed (${response.status}):`, detail.slice(0, 300));
+    await response.text().catch(() => '');
+    logger.error('supabase_user_directory_request_failed', { method, http_status: response.status });
     throw new Error(`Database ${method} failed (HTTP ${response.status}).`);
   }
   if (response.status === 204) return { id };
@@ -78,7 +82,7 @@ async function changeLegacy(id, method, payload) {
 }
 
 function directoryError(res, error) {
-  if (!error.status) console.error('Directory error:', error.message);
+  if (!error.status) logger.error('directory_request_failed', { error_name: error?.name || 'Error', error_code: error?.code });
   return res.status(error.status || 503).json({
     success: false,
     error: error.status ? error.message : 'Unable to reach the member database.'
@@ -87,6 +91,7 @@ function directoryError(res, error) {
 
 function createMembersRouter(store, requireAuth) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware();
   // Allow larger payloads specifically for bulk CSV/XLSX member imports
   const bulkParser = express.json({ limit: '15mb' });
 
@@ -95,10 +100,17 @@ function createMembersRouter(store, requireAuth) {
       return res.status(400).json({ success: false, error: 'Invalid table.' });
     }
     try {
+      const page = getPage(req);
       const admin = isAdminUser(req);
       // Strict user isolation: User Portal pages ALWAYS receive only the signed-in user's own members.
       // Only the Admin Panel explicitly passes ?all=true.
       const getAll = req.query.all === 'true' && admin;
+      const cacheKey = memberKey(req.user.id, getAll ? 'all' : 'self');
+      const cached = await getJSON(cacheKey);
+      if (cached) {
+        const paged = pageArray(cached.data, page);
+        return res.json({ ...cached, ...paged });
+      }
       const ownerNames = getAll ? (await fetchAuthOwnerDirectory()).byEmail : {};
       const contacts = store.contacts(req.user, getAll).map(row => publicMember(row, ownerNames));
       let legacy = [];
@@ -109,18 +121,22 @@ function createMembersRouter(store, requireAuth) {
       } catch {
         warning = 'Supabase contacts are unavailable. Showing server contacts only.';
       }
-      res.json({ success: true, data: [...contacts, ...legacy], warning, ownerNames });
+      const result = { success: true, data: [...contacts, ...legacy], warning, ownerNames };
+      await setJSON(cacheKey, result, 20);
+      res.json({ ...result, ...pageArray(result.data, page) });
     } catch (error) {
       directoryError(res, error);
     }
   });
 
-  router.post('/api/members', bulkParser, requireAuth, async (req, res) => {
+  router.post('/api/members', bulkParser, requireAuth, idempotency, async (req, res) => {
     try {
       const members = Array.isArray(req.body) ? req.body : [req.body];
       if ((req.query.table && req.query.table !== 'users') || !members.length || members.length > 10000 || members.some(m =>
         !m || typeof m.email !== 'string' || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(m.email) ||
         ['id', 'name', 'phone', 'college', 'group'].some(key => m[key] != null && typeof m[key] !== 'string') ||
+        (m.email.length > 254 || (m.id && m.id.length > 120) || (m.name && m.name.length > 120) ||
+          (m.phone && m.phone.length > 40) || (m.college && m.college.length > 200) || (m.group && m.group.length > 100)) ||
         (m.custom && (typeof m.custom !== 'object' || Array.isArray(m.custom))))) {
         return res.status(400).json({ success: false, error: 'Check member details and email addresses.' });
       }
@@ -153,6 +169,7 @@ function createMembersRouter(store, requireAuth) {
       } else {
         data = store.saveContacts(req.user, admin, members, preference);
       }
+      await invalidateMemberCache(req.user.id);
       await insertAuditLog(req, 'member_upsert', `Saved ${data.length} member(s).`);
       res.json({ success: true, data, count: data.length });
     } catch (error) {
@@ -160,7 +177,7 @@ function createMembersRouter(store, requireAuth) {
     }
   });
 
-  router.post('/api/members/bulk-delete', bulkParser, requireAuth, async (req, res) => {
+  router.post('/api/members/bulk-delete', bulkParser, requireAuth, idempotency, async (req, res) => {
     try {
       const admin = isAdminUser(req);
       const hard = req.body?.hard === true;
@@ -181,12 +198,10 @@ function createMembersRouter(store, requireAuth) {
       const legacyIds = ids.filter(id => !id.startsWith('mp_'));
       let deleted = 0;
 
-      for (const id of localIds) {
-        try {
-          if (userScope) store.hideContactForUser(req.user, admin, id);
-          else store.removeContact(req.user, admin, id, hard);
-          deleted++;
-        } catch { /* skip missing/unauthorized */ }
+      if (localIds.length) {
+        deleted += userScope
+          ? store.hideContactsForUser(req.user, localIds)
+          : store.removeContacts(req.user, admin, localIds, hard);
       }
 
       if (userScope && legacyIds.length) {
@@ -197,21 +212,24 @@ function createMembersRouter(store, requireAuth) {
           const chunk = legacyIds.slice(i, i + CHUNK);
           const safeList = chunk.map(id => `"${id.replace(/"/g, '""')}"`).join(',');
           const filter = `id=in.(${encodeURIComponent(safeList)})` +
-            (admin ? '' : `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`);
+            `&custom->>created_by=eq.${encodeURIComponent(req.user.email)}`;
           const fetchRes = await fetch(`${SUPABASE_URL}/rest/v1/users?select=id,custom&${filter}`, {
             headers: serviceHeaders()
           });
           if (!fetchRes.ok) throw new Error(`Failed reading members batch (HTTP ${fetchRes.status}).`);
           rows.push(...await fetchRes.json());
         }
-        for (const r of rows) {
-          const nextCustom = { ...(r.custom || {}), user_hidden: true };
-          await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(r.id)}`, {
-            method: 'PATCH',
-            headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
-            body: JSON.stringify({ custom: nextCustom })
-          });
-          deleted++;
+        for (let i = 0; i < rows.length; i += 20) {
+          const results = await Promise.all(rows.slice(i, i + 20).map(r => {
+            const nextCustom = { ...(r.custom || {}), user_hidden: true };
+            return fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(r.id)}`, {
+              method: 'PATCH',
+              headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+              body: JSON.stringify({ custom: nextCustom })
+            });
+          }));
+          if (results.some(result => !result.ok)) throw new Error('Member update failed.');
+          deleted += results.length;
         }
       } else {
         const CHUNK = 150;
@@ -229,14 +247,15 @@ function createMembersRouter(store, requireAuth) {
             body: hard ? undefined : JSON.stringify({ is_deleted: true })
           });
           if (!response.ok) {
-            const detail = await response.text().catch(() => '');
-            console.error(`Bulk ${hard ? 'DELETE' : 'PATCH'} failed (${response.status}):`, detail.slice(0, 300));
+            await response.text().catch(() => '');
+            logger.error('bulk_directory_update_failed', { method: hard ? 'DELETE' : 'PATCH', http_status: response.status });
             throw new Error(`Bulk delete failed at batch ${Math.floor(i / CHUNK) + 1} (HTTP ${response.status}).`);
           }
           deleted += chunk.length;
         }
       }
 
+      await invalidateMemberCache(req.user.id);
       await insertAuditLog(req, hard ? 'member_bulk_hard_delete' : (userScope ? 'member_bulk_user_hide' : 'member_bulk_soft_delete'), `${hard ? 'Deleted' : (userScope ? 'Removed from user list:' : 'Moved to Trash:')} ${deleted} member(s).`);
       res.json({ success: true, deleted });
     } catch (error) {
@@ -254,7 +273,7 @@ function createMembersRouter(store, requireAuth) {
         return res.status(403).json({ success: false, error: 'Only admins can permanently delete members.' });
       }
       if (id.startsWith('mp_')) {
-        if (userScope) store.hideContactForUser(req.user, admin, id);
+        if (userScope) store.hideContactForUser(req.user, false, id);
         else store.removeContact(req.user, admin, id, hard);
       } else {
         const [row] = await legacyMembers(req, { id: 'eq.' + id }, true);
@@ -265,6 +284,7 @@ function createMembersRouter(store, requireAuth) {
           await changeLegacy(id, hard ? 'DELETE' : 'PATCH', hard ? undefined : { is_deleted: true });
         }
       }
+      await invalidateMemberCache(req.user.id);
       await insertAuditLog(req, hard ? 'member_hard_delete' : (userScope ? 'member_user_hide' : 'member_soft_delete'), (hard ? 'Deleted ' : (userScope ? 'Removed from user list: ' : 'Moved to Trash: ')) + id);
       res.json({ success: true });
     } catch (error) {

@@ -1,6 +1,9 @@
 const express = require('express');
 const { SUPABASE_URL, LOCAL_CAMPAIGNS } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
+const { getPage, pageArray } = require('../lib/pagination');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
+const { logger } = require('../lib/logger');
 const {
   serviceHeaders,
   isAdminUser,
@@ -54,9 +57,11 @@ function enrichCampaign(c, byId = {}, currentUser = null) {
 
 function createCampaignsRouter(store, requireAuth) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware();
 
   router.get('/api/campaigns', requireAuth, async (req, res) => {
     try {
+      const page = getPage(req);
       const userId = req.user.id;
       const isAdmin = isAdminUser(req);
       const getAll = req.query.all === 'true' && isAdmin;
@@ -82,7 +87,7 @@ function createCampaignsRouter(store, requireAuth) {
           }
           return item;
         });
-        return res.json({ success: true, data });
+        return res.json({ success: true, ...pageArray(data, page) });
       }
 
       const headers = serviceHeaders();
@@ -90,8 +95,8 @@ function createCampaignsRouter(store, requireAuth) {
 
       const ownRes = await fetch(getAll ? baseUrl : `${baseUrl}&user_id=eq.${encodeURIComponent(userId)}`, { headers });
       if (!ownRes.ok) {
-        const errorText = await ownRes.text();
-        console.error(`Supabase REST campaigns error response: ${errorText}`);
+        await ownRes.text().catch(() => '');
+        logger.error('supabase_campaign_read_failed', { http_status: ownRes.status });
         throw new Error(`Supabase REST error: ${ownRes.status} ${ownRes.statusText}`);
       }
       const ownRaw = await ownRes.json();
@@ -127,14 +132,14 @@ function createCampaignsRouter(store, requireAuth) {
       }
 
       const data = [...merged.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-      res.json({ success: true, data });
+      res.json({ success: true, ...pageArray(data, page) });
     } catch (err) {
-      console.error('Error fetching campaigns:', err.message);
+      logger.error('campaign_fetch_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Unable to load campaigns.' });
     }
   });
 
-  router.post('/api/campaigns', requireAuth, async (req, res) => {
+  router.post('/api/campaigns', requireAuth, idempotency, async (req, res) => {
     try {
       const userId = req.user.id;
       const campaigns = Array.isArray(req.body) ? req.body : [req.body];
@@ -263,8 +268,8 @@ function createCampaignsRouter(store, requireAuth) {
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        console.error('Supabase campaigns upsert error:', response.status, errText);
+        await response.text().catch(() => '');
+        logger.error('supabase_campaign_upsert_failed', { http_status: response.status });
         return res.status(502).json({
           success: false,
           error: `Campaign save failed (HTTP ${response.status}).`
@@ -273,7 +278,7 @@ function createCampaignsRouter(store, requireAuth) {
 
       res.json({ success: true, count: dedupedPayload.length, ids: dedupedPayload.map(c => c.id), names: dedupedPayload.map(c => c.name) });
     } catch (err) {
-      console.error('Error saving campaign:', err.message);
+      logger.error('campaign_save_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Unable to save campaign.' });
     }
   });
@@ -294,14 +299,14 @@ function createCampaignsRouter(store, requireAuth) {
       );
 
       if (!response.ok) {
-        const errText = await response.text();
-        console.error('Supabase campaign delete error:', errText);
+        await response.text().catch(() => '');
+        logger.error('supabase_campaign_delete_failed', { http_status: response.status });
         throw new Error('Supabase campaign delete failed');
       }
 
       res.json({ success: true, message: `Campaign ${id} deleted.` });
     } catch (err) {
-      console.error('Error deleting campaign:', err.message);
+      logger.error('campaign_delete_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Unable to delete campaign.' });
     }
   });

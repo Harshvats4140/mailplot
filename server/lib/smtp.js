@@ -5,7 +5,14 @@ const net = require('node:net');
 const nodemailer = require('nodemailer');
 const { DEFAULT_SMTP_HOSTS } = require('./config');
 
-const MAX_POOLED_TRANSPORTERS = 20;
+function boundedInteger(name, fallback, min, max) {
+  const value = Number(process.env[name]);
+  return Number.isSafeInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+const MAX_POOLED_TRANSPORTERS = boundedInteger('SMTP_POOL_MAX_TRANSPORTERS', 20, 1, 100);
+const SMTP_POOL_MAX_CONNECTIONS = boundedInteger('SMTP_POOL_MAX_CONNECTIONS', 3, 1, 10);
+const SMTP_POOL_MAX_MESSAGES = boundedInteger('SMTP_POOL_MAX_MESSAGES', 100, 1, 1000);
 const transporterPool = new Map();
 
 function isPrivateAddress(address) {
@@ -79,8 +86,8 @@ function getPooledTransporter({ host, port, secure, user, pass }) {
     port: parsedPort,
     secure: isSecure,
     pool: true,
-    maxConnections: 3,
-    maxMessages: 100,
+    maxConnections: SMTP_POOL_MAX_CONNECTIONS,
+    maxMessages: SMTP_POOL_MAX_MESSAGES,
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 20000,

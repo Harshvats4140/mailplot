@@ -1,6 +1,7 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { ADMIN_EMAILS, SUPABASE_URL } = require('../lib/config');
+const { getPage, pageArray } = require('../lib/pagination');
 const {
   serviceHeaders,
   getIamRoleMap,
@@ -176,6 +177,9 @@ function createAdminsRouter(store, requireAuth) {
       return res.status(403).json({ success: false, error: 'Admin access required.' });
     }
     const { members, managerGrants } = await buildIamDirectory();
+    const page = getPage(req);
+    const pagedMembers = pageArray(members, page);
+    const pagedGrants = pageArray(managerGrants, page);
     const currentEmail = req.user.email.toLowerCase();
     res.json({
       success: true,
@@ -184,8 +188,9 @@ function createAdminsRouter(store, requireAuth) {
       canEditRoles: isOwnerUser(req),
       roles: ROLE_DEFS,
       admins: buildRoleList(),
-      members,
-      managerGrants
+      members: pagedMembers.data,
+      managerGrants: pagedGrants.data,
+      pagination: { members: pagedMembers.pagination, managerGrants: pagedGrants.pagination }
     });
   });
 
@@ -256,11 +261,13 @@ function createAdminsRouter(store, requireAuth) {
 
   // ── PER-USER / PER-CAMPAIGN MANAGER DELEGATIONS ────────────────────────
   router.get('/api/managers', requireAuth, (req, res) => {
-    const myGrants = store.items(req.user.id, CAMPAIGN_MANAGER_KIND)
+    const page = getPage(req);
+    const mine = store.itemsPage(req.user.id, CAMPAIGN_MANAGER_KIND, page.limit, page.offset, 'createdAt', true);
+    const managed = getCampaignManagerGrantsForUser(req.user.email)
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    const managedByMe = getCampaignManagerGrantsForUser(req.user.email)
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    res.json({ success: true, myGrants, managedByMe });
+    const managedByMe = pageArray(managed, page);
+    res.json({ success: true, myGrants: mine.data, managedByMe: managedByMe.data,
+      pagination: { myGrants: { total: mine.total, limit: page.limit, offset: page.offset, hasMore: page.offset + mine.data.length < mine.total, nextOffset: page.offset + mine.data.length < mine.total ? page.offset + page.limit : null }, managedByMe: managedByMe.pagination } });
   });
 
   router.post('/api/managers', requireAuth, async (req, res) => {

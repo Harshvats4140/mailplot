@@ -1,4 +1,5 @@
 const express = require('express');
+const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
 const { createOAuthState, verifyOAuthState } = require('../lib/gmailApi');
@@ -125,7 +126,7 @@ function createOutlookRouter(store, requireAuth) {
 
       return res.redirect(`${targetOrigin}/${targetPage}?outlook=connected`);
     } catch (err) {
-      console.error('Outlook OAuth callback error:', err.message);
+      logger.error('outlook_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Outlook.');
     }
   });
@@ -146,7 +147,7 @@ function createOutlookRouter(store, requireAuth) {
       store.write(req.user.id, 'settings', updated);
       res.json({ success: true });
     } catch (err) {
-      console.error('Outlook disconnect error:', err.message);
+      logger.error('outlook_disconnect_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Could not disconnect Outlook.' });
     }
   });

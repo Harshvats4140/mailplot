@@ -152,7 +152,7 @@ details p { padding-bottom: 22px; }
   .lp-grid { gap: 14px; }
   .lp-steps { gap: 20px; }
   .lp-cta-box, .lp-footer { flex-direction: column; text-align: center; }
-  .lp-footer nav { gap: 18px; }
+  .lp-footer nav { gap: 12px 18px; flex-wrap: wrap; justify-content: center; }
 }
 @media(max-width:540px) {
   .lp-grid, .lp-steps { grid-template-columns: 1fr; margin-top: 28px; }

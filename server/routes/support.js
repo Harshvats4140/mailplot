@@ -1,22 +1,25 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { isAdminUser } = require('../middleware/auth');
+const { getPage, pageMeta } = require('../lib/pagination');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
 
 function createSupportRouter(store, requireAuth, writeLimiter = (_req, _res, next) => next()) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware();
 
   router.get('/api/support/tickets', requireAuth, (req, res) => {
     try {
       const getAll = req.query.all === 'true' && isAdminUser(req);
-      const data = store.items(getAll ? null : req.user.id, 'support_ticket')
-        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-      res.json({ success: true, data });
+      const page = getPage(req);
+      const result = store.itemsPage(getAll ? null : req.user.id, 'support_ticket', page.limit, page.offset, 'createdAt', true);
+      res.json({ success: true, data: result.data, pagination: pageMeta(result.total, page) });
     } catch {
       res.status(500).json({ success: false, error: 'Unable to load support tickets.' });
     }
   });
 
-  router.post('/api/support/tickets', requireAuth, writeLimiter, (req, res) => {
+  router.post('/api/support/tickets', requireAuth, writeLimiter, idempotency, (req, res) => {
     try {
       const existingCount = store.items(req.user.id, 'support_ticket').length;
       if (existingCount >= 50) {

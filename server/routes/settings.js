@@ -1,4 +1,6 @@
 const express = require('express');
+const { logger } = require('../lib/logger');
+const { randomUUID } = require('node:crypto');
 const { SUPABASE_URL } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { isAdminUser } = require('../middleware/auth');
@@ -11,7 +13,7 @@ const { isZohoOAuthConfigured } = require('../lib/zohoApi');
 
 function publicSettings(settings) {
   const {
-    aiApiKey, aiProvider, aiModel, aiBaseUrl,
+    googleAppPasswords, supabaseKey, aiApiKey, aiProvider, aiModel, aiBaseUrl,
     gmailAccessToken, gmailRefreshToken, gmailTokenExpiry,
     outlookAccessToken, outlookRefreshToken, outlookTokenExpiry,
     zohoAccessToken, zohoRefreshToken, zohoTokenExpiry, zohoAccountId,
@@ -22,6 +24,9 @@ function publicSettings(settings) {
   const zohoConnected = Boolean(zohoRefreshToken);
   return {
     ...rest,
+    googleAppPasswords: Array.isArray(googleAppPasswords)
+      ? googleAppPasswords.map(({ id, label, email, secret }) => ({ id, label, email, active: Boolean(secret && secret === settings.smtpPass) }))
+      : [],
     smtpPass: settings.smtpPass ? '••••••••' : '',
     gmailConnected,
     gmailConfigured: isGmailOAuthConfigured(),
@@ -76,7 +81,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
         return res.status(413).json({ success: false, error: 'Settings payload is too large.' });
       }
       const FORBIDDEN_KEYS = new Set([
-        '__proto__', 'constructor', 'prototype',
+        '__proto__', 'constructor', 'prototype', 'googleAppPasswords', 'supabaseKey',
         'aiApiKey', 'aiProvider', 'aiModel', 'aiBaseUrl',
         'gmailAccessToken', 'gmailRefreshToken', 'gmailTokenExpiry', 'gmailEmail', 'gmailConnectedAt',
         'outlookAccessToken', 'outlookRefreshToken', 'outlookTokenExpiry', 'outlookEmail', 'outlookConnectedAt',
@@ -115,6 +120,47 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       res.json({ success: true, settings: publicSettings(saved) });
     } catch {
       res.status(503).json({ success: false, error: 'Unable to save account settings.' });
+    }
+  });
+
+  // Keep app passwords inside the account's encrypted settings. Clients select
+  // an entry by ID and never need the original password for reuse.
+  router.post('/api/settings/app-passwords', requireAuth, sendLimiter, async (req, res) => {
+    try {
+      const current = await accountSettings(req);
+      const entries = Array.isArray(current.googleAppPasswords) ? [...current.googleAppPasswords] : [];
+      const { action, id, label, email, value } = req.body || {};
+      const saved = { ...current, googleAppPasswords: entries };
+      if (action === 'add') {
+        if (typeof label !== 'string' || !label.trim() || label.length > 80 ||
+            typeof email !== 'string' || email.length > 254 || !/^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/.test(email) ||
+            typeof value !== 'string' || !/^[a-zA-Z0-9]{16}$/.test(value)) {
+          return res.status(400).json({ success: false, error: 'Check the label, email and 16-character app password.' });
+        }
+        if (entries.length >= 50) return res.status(409).json({ success: false, error: 'Remove an unused app password first.' });
+        const secret = encrypt(value);
+        if (!secret) throw new Error('Encryption unavailable');
+        entries.push({ id: randomUUID(), label: label.trim(), email, secret });
+      } else if (action === 'apply' || action === 'remove') {
+        const index = entries.findIndex(entry => entry.id === id);
+        if (index < 0) return res.status(404).json({ success: false, error: 'App password not found.' });
+        const entry = entries[index];
+        if (action === 'remove') {
+          entries.splice(index, 1);
+          if (current.smtpPass === entry.secret) saved.smtpPass = '';
+        } else {
+          Object.assign(saved, {
+            smtpHost: 'smtp.gmail.com', smtpPort: '587', smtpEncryption: 'tls',
+            smtpUser: entry.email, smtpPass: entry.secret
+          });
+        }
+      } else {
+        return res.status(400).json({ success: false, error: 'Choose an app password action.' });
+      }
+      store.write(req.user.id, 'settings', saved);
+      res.json({ success: true, settings: publicSettings(saved) });
+    } catch {
+      res.status(503).json({ success: false, error: 'Unable to update app passwords.' });
     }
   });
 
@@ -166,7 +212,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       await transporter.verify();
       res.json({ success: true });
     } catch (err) {
-      console.error('SMTP test failed:', err.message);
+      logger.error('smtp_connection_test_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       const isValidation = /SMTP host|Missing SMTP/.test(err.message);
       res.status(isValidation ? 400 : 500).json({ success: false, error: isValidation ? err.message : formatSmtpError(err, isAdminUser(req)) });
     } finally {

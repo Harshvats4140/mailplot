@@ -2,8 +2,48 @@ const {
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY,
-  ADMIN_EMAILS
+  ADMIN_EMAILS,
+  ALLOWED_ORIGINS,
+  NODE_ENV
 } = require('../lib/config');
+const { upstreamCircuits } = require('../lib/circuitBreaker');
+const { logger } = require('../lib/logger');
+
+const SESSION_COOKIE_NAME = NODE_ENV === 'production' ? '__Host-mp-session' : 'mp-session';
+
+function cookieValue(req, name = SESSION_COOKIE_NAME) {
+  const header = req.headers?.cookie;
+  if (typeof header !== 'string') return '';
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0 || part.slice(0, index).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(index + 1).trim()); }
+    catch { return ''; }
+  }
+  return '';
+}
+
+function accessToken(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+  const match = typeof authHeader === 'string' && authHeader.match(/^Bearer\s+([^\s]+)$/i);
+  return match?.[1] || cookieValue(req);
+}
+
+function isCookieSessionRequest(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+  return !authHeader && Boolean(cookieValue(req));
+}
+
+function allowsCookieMutation(req) {
+  const origin = req.headers?.origin;
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  const host = req.get?.('host') || req.headers?.host;
+  if (!host) return false;
+  const forwardedProto = req.headers?.['x-forwarded-proto'];
+  const proto = forwardedProto ? String(forwardedProto).split(',')[0].trim() : (req.protocol || 'https');
+  return origin === `${proto}://${host}` || origin === `${req.protocol || 'https'}://${host}`;
+}
 
 function serviceHeaders(extra = {}) {
   return {
@@ -21,32 +61,57 @@ function getSupabaseHeaders(req) {
       Authorization: authHeader
     };
   }
+  const token = cookieValue(req);
+  if (token) {
+    return {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`
+    };
+  }
   return serviceHeaders();
 }
 
 async function authenticateUser(req) {
-  const authHeader = req.headers['authorization'] || req.headers['Authorization'];
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
+  const token = accessToken(req);
+  if (!token) return null;
   try {
-    const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: authHeader
+    const response = await upstreamCircuits.execute('supabase-auth', async () => {
+      const result = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`
+        },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (result.status === 429 || result.status >= 500) {
+        throw Object.assign(new Error('Identity service is temporarily unavailable.'), { code: 'UPSTREAM_UNAVAILABLE' });
       }
+      return result;
     });
     if (!response.ok) return null;
     return await response.json();
-  } catch (e) {
-    console.error('Error authenticating user:', e.message);
-    return null;
+  } catch (error) {
+    if (error?.code === 'CIRCUIT_OPEN' || error?.code === 'UPSTREAM_UNAVAILABLE' || error?.name === 'TimeoutError' || error?.name === 'TypeError') {
+      throw Object.assign(new Error('Identity service is temporarily unavailable.'), { status: 503, code: 'UPSTREAM_UNAVAILABLE' });
+    }
+    throw error;
   }
 }
 
 function createRequireAuth(store) {
   return async function requireAuth(req, res, next) {
-    const user = await authenticateUser(req);
+    if (isCookieSessionRequest(req) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !allowsCookieMutation(req)) {
+      return res.status(403).json({ success: false, error: 'This request origin is not allowed.' });
+    }
+    let user;
+    try {
+      user = await authenticateUser(req);
+    } catch (error) {
+      if (error?.status === 503 || error?.code === 'UPSTREAM_UNAVAILABLE') {
+        return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable.' });
+      }
+      return next(error);
+    }
     if (!user?.id || !user?.email) {
       return res.status(401).json({
         success: false,
@@ -217,7 +282,7 @@ async function fetchAuthOwnerDirectory() {
       page++;
     }
   } catch (err) {
-    console.warn('Could not load Supabase auth owner directory:', err.message);
+    logger.warn('supabase_auth_owner_directory_load_failed', { error_name: err?.name || 'Error', error_code: err?.code });
   }
   _authDirCache = { byEmail, byId, expiresAt: Date.now() + OWNER_CACHE_TTL_MS };
   return { byEmail, byId };
@@ -242,12 +307,16 @@ async function insertAuditLog(req, actionType, details) {
       body: JSON.stringify(payload)
     });
   } catch (e) {
-    console.error('Error inserting audit log:', e.message);
+    logger.error('audit_log_insert_failed', { error_name: e?.name || 'Error', error_code: e?.code });
   }
 }
 
 module.exports = {
   serviceHeaders,
+  SESSION_COOKIE_NAME,
+  cookieValue,
+  accessToken,
+  isCookieSessionRequest,
   getSupabaseHeaders,
   authenticateUser,
   createRequireAuth,

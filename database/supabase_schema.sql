@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.users (
 );
 
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS users_email_lower_idx ON public.users (lower(email));
 
 -- Note: If you already have the users table and need to add group/custom columns, run:
 -- ALTER TABLE public.users ADD COLUMN IF NOT EXISTS "group" TEXT DEFAULT 'General';
@@ -49,12 +50,15 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
 -- Restrict public.users to service_role only (Express enforces per-owner isolation).
 -- Dropping broad authenticated policies prevents direct anon-key cross-tenant access.
-DROP POLICY IF EXISTS "Allow read access for authenticated users" ON public.users;
-DROP POLICY IF EXISTS "Allow insert access for authenticated users" ON public.users;
-DROP POLICY IF EXISTS "Allow update access for authenticated users" ON public.users;
-DROP POLICY IF EXISTS "Allow delete access for authenticated users" ON public.users;
-
-DROP POLICY IF EXISTS "Allow service_role full access users" ON public.users;
+DO $$
+DECLARE policy_record RECORD;
+BEGIN
+  FOR policy_record IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'users' LOOP
+    EXECUTE format('DROP POLICY %I ON public.users', policy_record.policyname);
+  END LOOP;
+END $$;
+REVOKE ALL ON TABLE public.users FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.users TO service_role;
 CREATE POLICY "Allow service_role full access users" ON public.users 
   TO service_role USING (true) WITH CHECK (true);
 
@@ -71,8 +75,17 @@ CREATE TABLE IF NOT EXISTS public.auditLogs (
 
 -- Enable Row Level Security (RLS) on auditLogs
 ALTER TABLE public.auditLogs ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS auditlogs_user_timestamp_idx ON public.auditLogs ("userId", timestamp DESC);
 
-DROP POLICY IF EXISTS "Allow service_role full access auditLogs" ON public.auditLogs;
+DO $$
+DECLARE policy_record RECORD;
+BEGIN
+  FOR policy_record IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'auditlogs' LOOP
+    EXECUTE format('DROP POLICY %I ON public.auditLogs', policy_record.policyname);
+  END LOOP;
+END $$;
+REVOKE ALL ON TABLE public.auditLogs FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.auditLogs TO service_role;
 CREATE POLICY "Allow service_role full access auditLogs" ON public.auditLogs 
   TO service_role USING (true) WITH CHECK (true);
 
@@ -139,25 +152,32 @@ CREATE TABLE IF NOT EXISTS public.campaigns (
 
 -- Enable Row Level Security (RLS) on campaigns
 ALTER TABLE public.campaigns ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS campaigns_owner_updated_idx ON public.campaigns (user_id, updated_at DESC, id);
 
--- Create policies for owner-only access (user_id matching auth.uid()::text)
-DROP POLICY IF EXISTS "Allow read access for owners" ON public.campaigns;
+-- Rebuild policies so stale permissive policies cannot widen tenant access.
+DO $$
+DECLARE policy_record RECORD;
+BEGIN
+  FOR policy_record IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'campaigns' LOOP
+    EXECUTE format('DROP POLICY %I ON public.campaigns', policy_record.policyname);
+  END LOOP;
+END $$;
+REVOKE ALL ON TABLE public.campaigns FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.campaigns TO authenticated, service_role;
+
+-- Owner-only access (user_id matching auth.uid()::text)
 CREATE POLICY "Allow read access for owners" ON public.campaigns 
   FOR SELECT TO authenticated USING (user_id = auth.uid()::text);
 
-DROP POLICY IF EXISTS "Allow insert access for owners" ON public.campaigns;
 CREATE POLICY "Allow insert access for owners" ON public.campaigns 
   FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid()::text);
 
-DROP POLICY IF EXISTS "Allow update access for owners" ON public.campaigns;
 CREATE POLICY "Allow update access for owners" ON public.campaigns 
   FOR UPDATE TO authenticated USING (user_id = auth.uid()::text) WITH CHECK (user_id = auth.uid()::text);
 
-DROP POLICY IF EXISTS "Allow delete access for owners" ON public.campaigns;
 CREATE POLICY "Allow delete access for owners" ON public.campaigns 
   FOR DELETE TO authenticated USING (user_id = auth.uid()::text);
 
-DROP POLICY IF EXISTS "Allow service_role full access campaigns" ON public.campaigns;
 CREATE POLICY "Allow service_role full access campaigns" ON public.campaigns
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
@@ -173,6 +193,14 @@ CREATE TABLE IF NOT EXISTS public.app_kv (
 
 ALTER TABLE public.app_kv ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Allow service_role full access app_kv" ON public.app_kv;
+DO $$
+DECLARE policy_record RECORD;
+BEGIN
+  FOR policy_record IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'app_kv' LOOP
+    EXECUTE format('DROP POLICY %I ON public.app_kv', policy_record.policyname);
+  END LOOP;
+END $$;
+REVOKE ALL ON TABLE public.app_kv FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.app_kv TO service_role;
 CREATE POLICY "Allow service_role full access app_kv" ON public.app_kv
   FOR ALL TO service_role USING (true) WITH CHECK (true);

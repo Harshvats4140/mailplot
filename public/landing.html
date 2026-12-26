@@ -6,14 +6,16 @@
   <meta name="google-site-verification" content="pDazrNzmk4dCAjCQeG-XPza6ePty1_LzkR9tW6pEjtU">
   <title>MailPilot Studio — Email Campaigns Made Effortless</title>
   <meta name="description" content="Connect Gmail, Outlook, or Zoho in 1 click, design responsive HTML emails with the built-in AI Agent, and track opens & clicks — free to start.">
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/foundation.css">
   <link rel="stylesheet" href="css/landing.css">
   <link rel="manifest" href="assets/manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <meta name="theme-color" content="#2453dd">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 <body>
   <header>
@@ -33,7 +35,7 @@
       <div class="lp-actions">
         <a id="lp-login-btn" href="login.html">Sign in</a>
         <a id="lp-cta-btn" href="register.html" class="btn btn-primary">Get started free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
-        <button id="nav-toggle" aria-label="Toggle navigation" aria-controls="site-links" aria-expanded="false"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#menu"/></svg><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
+        <button type="button" id="nav-toggle" aria-expanded="false" aria-label="Toggle navigation" aria-controls="site-links"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#menu"/></svg><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
       </div>
     </div>
   </header>
@@ -56,7 +58,7 @@
     <div class="providers">
       <div class="lp-wrap">
         <p>Send from your existing account</p>
-        <span><img src="assets/google.svg" width="26" height="26" alt="">Gmail</span>
+        <span><img src="assets/google.svg" width="26" height="26" loading="lazy" decoding="async" alt="">Gmail</span>
         <span><i class="microsoft" aria-hidden="true"></i>Outlook</span>
         <span class="zoho"><b aria-label="Zoho"><i>Z</i><i>O</i><i>H</i><i>O</i></b> Mail</span>
         <span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg> Custom SMTP</span>
@@ -101,47 +103,16 @@
   </main>
 
   <footer class="lp-wrap lp-footer">
-    <span>© 2026 MailPilot Studio · Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
+    <span>© <span class="copyright-year">2026</span> MailPilot Studio · Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
     <nav aria-label="Legal">
+      <a href="landing.html">Home</a>
       <a href="terms.html">Terms of Service</a>
       <a href="privacy.html">Privacy Policy</a>
       <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
       <a href="upi://pay?pa=harshvats4140@oksbi&amp;pn=Harsh%20Vats&amp;cu=INR&amp;tn=Coffee%20for%20MailPilot%20Studio">☕ Send me a coffee</a>
     </nav>
   </footer>
-  <script>
-    const menu = document.getElementById('site-links');
-    const toggle = document.getElementById('nav-toggle');
-    function setNavigation(open) {
-      menu.classList.toggle('expanded', open);
-      toggle.setAttribute('aria-expanded', String(open));
-    }
-    toggle.addEventListener('click', () => setNavigation(!menu.classList.contains('expanded')));
-    document.addEventListener('click', event => {
-      if (!toggle.contains(event.target)) setNavigation(false);
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && menu.classList.contains('expanded')) {
-        setNavigation(false);
-        toggle.focus();
-      }
-    });
-  </script>
-  <script>
-    // If already signed in, swap header CTAs to Dashboard
-    try {
-      const s = JSON.parse(localStorage.getItem('mf_session') || '{}');
-      if (s?.user?.email) {
-        const login = document.getElementById('lp-login-btn');
-        const cta = document.getElementById('lp-cta-btn');
-        if (login) { login.href = 'dashboard.html'; login.textContent = 'Dashboard'; }
-        for (const link of [cta, ...document.querySelectorAll('.start-link,#mobile-start')]) {
-          link.href = 'composer.html';
-          link.firstChild.textContent = 'Open composer ';
-        }
-      }
-    } catch {}
-  </script>
+  <script src="js/landing.js"></script>
   <script src="js/install.js"></script>
 </body>
 </html>

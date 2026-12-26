@@ -1,4 +1,5 @@
 const express = require('express');
+const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { isAdminUser } = require('../middleware/auth');
@@ -127,7 +128,7 @@ function createGmailRouter(store, requireAuth) {
 
       return res.redirect(`${targetOrigin}/${targetPage}?gmail=connected`);
     } catch (err) {
-      console.error('Gmail OAuth callback error:', err.message);
+      logger.error('gmail_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Gmail.');
     }
   });
@@ -149,7 +150,7 @@ function createGmailRouter(store, requireAuth) {
       store.write(req.user.id, 'settings', updated);
       res.json({ success: true });
     } catch (err) {
-      console.error('Gmail disconnect error:', err.message);
+      logger.error('gmail_disconnect_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Could not disconnect Gmail.' });
     }
   });

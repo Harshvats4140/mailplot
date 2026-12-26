@@ -1,7 +1,16 @@
-const { DatabaseSync } = require('node:sqlite');
+const { DatabaseSync, backup } = require('node:sqlite');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
+const { getPage, pageMeta } = require('./lib/pagination');
+const { logger } = require('./lib/logger');
+
+const ITEM_SORT_COLUMNS = Object.freeze({
+  rowid: 'rowid',
+  createdAt: "json_extract(payload, '$.createdAt')",
+  updatedAt: "json_extract(payload, '$.updatedAt')",
+  sendAt: "json_extract(payload, '$.sendAt')"
+});
 
 function problem(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -27,24 +36,32 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       id TEXT PRIMARY KEY, email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'free' REFERENCES plans(id),
       expires INTEGER, requested TEXT REFERENCES plans(id), requestedAt INTEGER, decision TEXT
     );
+    CREATE INDEX IF NOT EXISTS accounts_requested_timestamp_email ON accounts(requestedAt DESC,email);
     CREATE TABLE IF NOT EXISTS plan_changes (
       id INTEGER PRIMARY KEY, actor TEXT NOT NULL, account TEXT, action TEXT, changed INTEGER
     );
+    CREATE INDEX IF NOT EXISTS plan_changes_actor_changed ON plan_changes(actor,changed DESC);
     CREATE TABLE IF NOT EXISTS directory (
       id TEXT PRIMARY KEY, owner TEXT NOT NULL, creator TEXT NOT NULL,
       email TEXT COLLATE NOCASE NOT NULL, data TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0,
       added TEXT NOT NULL, UNIQUE(owner,email)
     );
     CREATE INDEX IF NOT EXISTS directory_email ON directory(email);
+    CREATE INDEX IF NOT EXISTS directory_owner_email_lower ON directory(owner,lower(email));
+    CREATE INDEX IF NOT EXISTS directory_owner_visible_added ON directory(owner,hidden,added DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS directory_added ON directory(added DESC,id DESC);
     CREATE TABLE IF NOT EXISTS workspace (
       owner TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
       PRIMARY KEY(owner,kind,id)
     );
+    CREATE INDEX IF NOT EXISTS workspace_kind_owner ON workspace(kind,owner);
     CREATE TABLE IF NOT EXISTS mail_events (
       id TEXT PRIMARY KEY, owner TEXT NOT NULL, kind TEXT NOT NULL, email TEXT NOT NULL,
       subject TEXT, timestamp TEXT NOT NULL, hidden INTEGER DEFAULT 0, url TEXT
     );
     CREATE INDEX IF NOT EXISTS mail_period ON mail_events(owner,timestamp);
+    CREATE INDEX IF NOT EXISTS mail_owner_hidden_period ON mail_events(owner,hidden,timestamp DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS mail_timestamp_owner_kind ON mail_events(timestamp,owner,kind);
   `);
   // Migration for existing SQLite files missing the click URL column
   try { db.exec('ALTER TABLE mail_events ADD COLUMN url TEXT'); } catch { /* already exists */ }
@@ -80,6 +97,25 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       if (r.status === 404) kvEnabled = false;
     }).catch(() => { /* best-effort background sync */ });
   }
+  function syncKvUpsertBatch(records) {
+    if (!kvEnabled || !records.length) return;
+    const rows = records.filter(r => kvSyncedKinds.has(r.kind)).map(r => ({
+      owner: r.owner,
+      kind: r.kind,
+      id: r.id || '',
+      payload: r.payload,
+      updated_at: new Date().toISOString()
+    }));
+    for (let i = 0; i < rows.length; i += 200) {
+      fetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
+        method: 'POST',
+        headers: kvHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify(rows.slice(i, i + 200))
+      }).then(r => {
+        if (r.status === 404) kvEnabled = false;
+      }).catch(() => { /* best-effort background batch sync */ });
+    }
+  }
   function syncKvDelete(owner, kind, id) {
     if (!kvEnabled || !kvSyncedKinds.has(kind)) return;
     fetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=eq.${encodeURIComponent(id || '')}`, {
@@ -88,6 +124,19 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     }).then(r => {
       if (r.status === 404) kvEnabled = false;
     }).catch(() => { /* best-effort */ });
+  }
+  function syncKvDeleteBatch(owner, kind, ids) {
+    if (!kvEnabled || !kvSyncedKinds.has(kind) || !ids.length) return;
+    for (let i = 0; i < ids.length; i += 200) {
+      const group = ids.slice(i, i + 200);
+      const quoted = group.map(id => `"${String(id).replace(/"/g, '""')}"`).join(',');
+      fetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=in.(${encodeURIComponent(quoted)})`, {
+        method: 'DELETE',
+        headers: kvHeaders()
+      }).then(r => {
+        if (r.status === 404) kvEnabled = false;
+      }).catch(() => { /* best-effort batch delete */ });
+    }
   }
   const run = (sql,...args) => db.prepare(sql).run(...args);
   const get = (sql,...args) => db.prepare(sql).get(...args);
@@ -152,6 +201,29 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     const row = get('SELECT * FROM directory WHERE id=?', id);
     if (row) syncKvUpsert(row.owner, 'contact', row.id, row);
   }
+  function syncContacts(ids) {
+    const unique = [...new Set(ids)];
+    if (!kvEnabled || !unique.length) return;
+    const rows = [];
+    for (let i = 0; i < unique.length; i += 500) {
+      const chunk = unique.slice(i, i + 500);
+      rows.push(...all(`SELECT * FROM directory WHERE id IN (${chunk.map(() => '?').join(',')})`, ...chunk));
+    }
+    syncKvUpsertBatch(rows.map(row => ({
+      owner: row.owner, kind: 'contact', id: row.id,
+      payload: row
+    })));
+  }
+  function syncEvents(ids) {
+    const unique = [...new Set(ids)];
+    if (!kvEnabled || !unique.length) return;
+    const rows = [];
+    for (let i = 0; i < unique.length; i += 500) {
+      const chunk = unique.slice(i, i + 500);
+      rows.push(...all(`SELECT * FROM mail_events WHERE id IN (${chunk.map(() => '?').join(',')})`, ...chunk));
+    }
+    syncKvUpsertBatch(rows.map(row => ({ owner: row.owner, kind: 'mail_event', id: row.id, payload: row })));
+  }
   function syncEvent(id) {
     const row = get('SELECT * FROM mail_events WHERE id=?', id);
     if (row) syncKvUpsert(row.owner, 'mail_event', row.id, row);
@@ -178,7 +250,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     },
     saveContacts(user,admin,members,preference=false) {
       // One address per owner. Editing the address hides the original instead of overwriting it.
-      return atomic(()=>members.map(m=>{
+      const saved = atomic(()=>members.map(m=>{
         const email = m.email.trim().toLowerCase();
         const old = m.id && editable(user,admin,m.id);
         if (!old && m.id?.startsWith('mp_')) problem('Member no longer exists. Refresh your list.',409);
@@ -195,9 +267,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           group:m.group || 'General',custom});
         run('INSERT INTO directory VALUES(?,?,?,?,?,0,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,hidden=0',
           id,owner,old?.creator || user.email,email,data,new Date().toISOString());
-        syncContact(id);
         return contact(get('SELECT * FROM directory WHERE id=?',id));
       }));
+      syncContacts(saved.map(row => row.id));
+      return saved;
     },
     removeContact(user,admin,id,hard) {
       if (hard && !admin) problem('Admin access required.',403);
@@ -206,6 +279,47 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       run(hard?'DELETE FROM directory WHERE id=?':'UPDATE directory SET hidden=1 WHERE id=?',id);
       if (hard) syncKvDelete(row.owner, 'contact', id);
       else syncContact(id);
+    },
+    removeContacts(user,admin,ids,hard) {
+      if (hard && !admin) problem('Admin access required.',403);
+      const unique = [...new Set(ids)];
+      if (!unique.length) return 0;
+      const rows = [];
+      for (let i = 0; i < unique.length; i += 500) {
+        const group = unique.slice(i, i + 500);
+        rows.push(...all(`SELECT id,owner FROM directory WHERE id IN (${group.map(() => '?').join(',')})`, ...group));
+      }
+      const allowed = rows.filter(row => admin || row.owner === user.id);
+      if (!allowed.length) return 0;
+      const allowedIds = allowed.map(row => row.id);
+      for (let i = 0; i < allowedIds.length; i += 500) {
+        const group = allowedIds.slice(i, i + 500);
+        const marks = group.map(() => '?').join(',');
+        if (hard) run(`DELETE FROM directory WHERE id IN (${marks})`, ...group);
+        else run(`UPDATE directory SET hidden=1 WHERE id IN (${marks})`, ...group);
+      }
+      if (hard) {
+        const byOwner = new Map();
+        for (const row of allowed) byOwner.set(row.owner, [...(byOwner.get(row.owner) || []), row.id]);
+        for (const [owner, group] of byOwner) syncKvDeleteBatch(owner, 'contact', group);
+      } else syncContacts(allowedIds);
+      return allowed.length;
+    },
+    hideContactsForUser(user,ids) {
+      const unique = [...new Set(ids)];
+      if (!unique.length) return 0;
+      const rows = [];
+      for (let i = 0; i < unique.length; i += 500) {
+        const group = unique.slice(i, i + 500);
+        rows.push(...all(`SELECT id,data FROM directory WHERE owner=? AND id IN (${group.map(() => '?').join(',')})`, user.id, ...group));
+      }
+      for (const row of rows) {
+        const data = JSON.parse(row.data);
+        data.custom = { ...(data.custom || {}), user_hidden: true };
+        run('UPDATE directory SET data=? WHERE id=?', JSON.stringify(data), row.id);
+      }
+      syncContacts(rows.map(row => row.id));
+      return rows.length;
     },
     hideContactForUser(user,admin,id) {
       const row = editable(user,admin,id);
@@ -216,7 +330,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       syncContact(id);
     },
     setPreference(email,unsubscribe,id,ownerId) {
-      return atomic(()=>{
+      const updated = atomic(()=>{
         const normEmail = String(email || '').trim().toLowerCase();
         const rows = id && ownerId
           ? all('SELECT * FROM directory WHERE LOWER(email)=? AND id=? AND owner=?',normEmail,id,ownerId)
@@ -230,12 +344,14 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           if (unsubscribe) data.custom.unsubscribed=true;
           else delete data.custom.unsubscribed;
           run('UPDATE directory SET data=? WHERE id=?',JSON.stringify(data),row.id);
-          syncContact(row.id);
         }
-        return rows.length;
+        return rows.map(row => row.id);
       });
+      syncContacts(updated);
+      return updated.length;
     },
     kvStatus: () => (kvEnabled ? 'ok' : 'disabled'),
+    backupTo: destination => backup(db, destination),
     close: () => db.close(),
     identify({id,email}) {
       const res = run(`INSERT INTO accounts(id,email) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email
@@ -243,10 +359,21 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       if (res.changes) syncAccount(id);
     },
     subscription,
-    overview() {
+    overview(page = { limit: 100, offset: 0 }) {
+      const start = new Date().toISOString().slice(0,7) + '-01';
+      const pendingCutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const total = get('SELECT COUNT(*) AS total FROM accounts').total;
+      const accounts = all(`SELECT a.*, COALESCE(u.used,0) AS used FROM accounts a
+        LEFT JOIN (
+          SELECT owner, COUNT(*) AS used FROM mail_events
+          WHERE timestamp>=? AND (kind='sent' OR (kind='pending' AND timestamp>=?)) GROUP BY owner
+        ) u ON u.owner=a.id
+        ORDER BY a.requestedAt DESC,a.email LIMIT ? OFFSET ?`,start,pendingCutoff,page.limit,page.offset)
+        .map(row => row.expires && row.expires <= Date.now() ? {...row,plan:'free',expires:null} : row);
       return {
         plans: all('SELECT * FROM plans ORDER BY price,quota'),
-        accounts: all('SELECT id FROM accounts ORDER BY requestedAt DESC,email').map(({id})=>({...account(id),used:usage(id)}))
+        accounts,
+        pagination: pageMeta(total,page)
       };
     },
     updatePlan(actor,input) {
@@ -328,10 +455,25 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     logs(owner) {
       return all("SELECT id,kind AS type,email,subject,timestamp,url,campaign,variant FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp",owner);
     },
+    logsPage(owner,limit,offset) {
+      const total = get("SELECT COUNT(*) AS total FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending'",owner).total;
+      const data = all("SELECT id,kind AS type,email,subject,timestamp,url,campaign,variant FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending' ORDER BY timestamp DESC,id DESC LIMIT ? OFFSET ?",owner,limit,offset);
+      return { data, total };
+    },
+    logSummary(owner) {
+      return get(`SELECT
+        SUM(CASE WHEN kind='sent' THEN 1 ELSE 0 END) AS totalSent,
+        COUNT(DISTINCT CASE WHEN kind='sent' THEN NULLIF(LOWER(email),'') END) AS uniqueSent,
+        SUM(CASE WHEN kind='open' THEN 1 ELSE 0 END) AS totalOpens,
+        COUNT(DISTINCT CASE WHEN kind='open' THEN NULLIF(LOWER(email),'') END) AS uniqueOpens,
+        SUM(CASE WHEN kind='click' THEN 1 ELSE 0 END) AS totalClicks,
+        COUNT(DISTINCT CASE WHEN kind='click' THEN NULLIF(LOWER(email),'') END) AS uniqueClicks
+        FROM mail_events WHERE owner=? AND hidden=0`,owner);
+    },
     clear(owner) {
       const rows = all("SELECT id FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending'", owner);
       run("UPDATE mail_events SET hidden=1,email='',subject='',url='' WHERE owner=? AND kind<>'pending'",owner);
-      for (const r of rows) syncEvent(r.id);
+      syncEvents(rows.map(r => r.id));
     },
     lookup(kind,id) {
       const row = get('SELECT owner,payload FROM workspace WHERE kind=? AND id=?',kind,id);
@@ -354,6 +496,28 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       const query = 'SELECT id,payload FROM workspace WHERE kind=?';
       return (owner ? all(query+' AND owner=?',kind,owner) : all(query,kind))
         .map(r => ({ ...JSON.parse(r.payload), id: r.id }));
+    },
+    itemsPage(owner,kind,limit,offset,sortField = 'rowid',descending = true) {
+      const sortColumn = Object.hasOwn(ITEM_SORT_COLUMNS, sortField) ? ITEM_SORT_COLUMNS[sortField] : ITEM_SORT_COLUMNS.rowid;
+      const order = descending ? 'DESC' : 'ASC';
+      const where = owner ? 'WHERE owner=? AND kind=?' : 'WHERE kind=?';
+      const args = owner ? [owner,kind] : [kind];
+      const total = get(`SELECT COUNT(*) AS total FROM workspace ${where}`,...args).total;
+      const rows = all(`SELECT id,payload FROM workspace ${where} ORDER BY ${sortColumn} ${order},id ${order} LIMIT ? OFFSET ?`,
+        ...args,limit,offset);
+      return { data: rows.map(r => ({ ...JSON.parse(r.payload), id: r.id })), total };
+    },
+    itemsByOwners(owners,kind) {
+      const ids = [...new Set((owners || []).filter(id => typeof id === 'string' && id))];
+      const result = new Map(ids.map(id => [id, []]));
+      if (!ids.length) return result;
+      for (let i = 0; i < ids.length; i += 500) {
+        const chunk = ids.slice(i, i + 500);
+        const placeholders = chunk.map(() => '?').join(',');
+        const rows = all(`SELECT owner,id,payload FROM workspace WHERE kind=? AND owner IN (${placeholders})`,kind,...chunk);
+        for (const row of rows) result.get(row.owner)?.push({ ...JSON.parse(row.payload), id: row.id });
+      }
+      return result;
     },
     async hydrateFromSupabase() {
       if (!kvEnabled) return 0;
@@ -424,7 +588,7 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
         const result = operation(req);
         res.json({success:true,admin:adminAccess,...result});
       } catch (error) {
-        if (!error.status) console.error('Subscription storage failed:',error.message);
+        if (!error.status) logger.error('subscription_storage_failed', { error_name: error?.name || 'Error', error_code: error?.code });
         res.status(error.status || 500).json({success:false,error:error.status?error.message:'Unable to update subscriptions.'});
       }
     });
@@ -434,7 +598,7 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
     store.request(req.user.id,req.body.plan);
     return store.subscription(req.user.id);
   });
-  route('get','/api/admin/plans',true,()=>store.overview());
+  route('get','/api/admin/plans',true,req=>store.overview(getPage(req)));
   route('post','/api/admin/plans',true,req=>({id:store.updatePlan(req.user.id,req.body)}));
   route('post','/api/admin/subscriptions',true,req=>store.assign(req.user.id,req.body.userId,req.body));
 }

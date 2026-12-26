@@ -1,23 +1,27 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { getDesignLimit } = require('./studio');
+const { getPage, pageMeta } = require('../lib/pagination');
+const { createIdempotencyMiddleware } = require('../middleware/idempotency');
 
 function createTemplatesRouter(store, requireAuth) {
   const router = express.Router();
+  const idempotency = createIdempotencyMiddleware();
 
   router.get('/api/templates', requireAuth, (req, res) => {
     try {
-      const data = store.items(req.user.id, 'template')
-        .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+      const page = getPage(req);
+      const result = store.itemsPage(req.user.id, 'template', page.limit, page.offset, 'updatedAt', true);
+      const data = result.data;
       const { limit, planName } = getDesignLimit(store, req.user.id);
       const count = data.length + store.items(req.user.id, 'design').length;
-      res.json({ success: true, data, designCount: count, designLimit: limit, planName });
+      res.json({ success: true, data, pagination: pageMeta(result.total, page), designCount: count, designLimit: limit, planName });
     } catch {
       res.status(500).json({ success: false, error: 'Unable to load templates.' });
     }
   });
 
-  router.post('/api/templates', requireAuth, (req, res) => {
+  router.post('/api/templates', requireAuth, idempotency, (req, res) => {
     try {
       const name = String(req.body?.name || '').trim().slice(0, 80);
       const subject = String(req.body?.subject || '').trim().slice(0, 180);

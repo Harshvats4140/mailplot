@@ -4,13 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MailPilot Studio — Sign In</title>
-  <link rel="icon" href="assets/mark.svg">
+  <meta name="description" content="Sign in to MailPilot Studio to manage your audience, create email campaigns, and review delivery analytics.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/auth.css">
   <link rel="manifest" href="assets/manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <meta name="theme-color" content="#2453dd">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 <body class="account login">
   <main class="form-panel">
@@ -28,7 +31,7 @@
       </div>
 
       <!-- Google -->
-      <button class="oauth-btn" id="btn-google-login" onclick="handleGoogleLogin()">
+      <button type="button" class="oauth-btn" id="btn-google-login">
         <img src="assets/google.svg" alt="">
         Continue with Google
       </button>
@@ -36,7 +39,7 @@
       <div class="divider" id="login-divider">or sign in with email</div>
 
       <!-- Recovery Form -->
-      <form class="login-form" id="recovery-form" style="display: none;" onsubmit="event.preventDefault(); handleRecoverySubmit();">
+      <form class="login-form" id="recovery-form" style="display: none;">
         <div class="field">
           <label for="recovery-password">New Password</label>
           <div class="field-wrap">
@@ -59,7 +62,7 @@
         </button>
       </form>
 
-      <form class="login-form" id="login-form" onsubmit="event.preventDefault(); handleLoginSubmit();">
+      <form class="login-form" id="login-form">
         <div class="field">
           <label for="login-email">Email address</label>
           <div class="field-wrap">
@@ -71,7 +74,7 @@
         <div class="field">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
             <label for="login-password" style="margin: 0;">Password</label>
-            <a class="forgot-link" href="#" onclick="handleForgotPassword(event)">Forgot password?</a>
+            <button type="button" class="forgot-link">Forgot password?</button>
           </div>
           <div class="field-wrap">
             <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg>
@@ -90,8 +93,8 @@
 
     </div>
     <footer>
-      <span>© 2026 MailPilot Studio</span>
-      <nav aria-label="Legal"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav>
+      <span>© <span class="copyright-year">2026</span> MailPilot Studio</span>
+      <nav aria-label="Legal"><a href="landing.html">Home</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="mailto:ascentcircle.official@gmail.com">Contact</a></nav>
       <span>Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
     </footer>
   </main>
@@ -117,176 +120,7 @@
   <script src="assets/supabase.js"></script>
   <script src="js/common.js"></script>
   <script src="js/auth.js"></script>
-  <script>
-    /* ── TOAST ─────────────────────────────── */
-    function showToastLocal(msg, type = 'ok') {
-      const t = document.getElementById('toast');
-      t.querySelector('#toast-msg').textContent = msg;
-      t.querySelector('i').className = `fa-solid fa-${type === 'ok' ? 'circle-check' : type === 'err' ? 'circle-xmark' : 'triangle-exclamation'}`;
-      t.className = `toast show ${type}`;
-      clearTimeout(t._t);
-      t._t = setTimeout(() => { t.className = 'toast'; }, 3500);
-    }
-
-    /* ── LOGIN SUBMIT ───────────────────────── */
-    async function handleLoginSubmit() {
-      const email  = document.getElementById('login-email').value.trim();
-      const pw     = document.getElementById('login-password').value;
-      const btn    = document.getElementById('btn-login-submit');
-
-      if (!email || !pw) { showToastLocal('Please fill in all fields', 'err'); return; }
-
-      // Ensure Supabase config is loaded
-      await loadSupabaseConfig();
-
-      btn.disabled = true;
-      const orig = btn.innerHTML;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in...';
-
-      try {
-        await loadSupabaseConfig();
-        const client = initSupabaseClient();
-        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
-        const { data, error } = await client.auth.signInWithPassword({
-          email,
-          password: pw
-        });
-        if (error) throw error;
-
-        showToastLocal('Welcome back! Redirecting...', 'ok');
-        setTimeout(() => { window.location.href = 'dashboard.html'; }, 1000);
-      } catch (err) {
-        showToastLocal(err.message || 'Sign in failed', 'err');
-        btn.disabled = false;
-        btn.innerHTML = orig;
-      }
-    }
-
-    /* ── GOOGLE LOGIN ───────────────────────── */
-    async function handleGoogleLogin() {
-      const btn = document.getElementById('btn-google-login');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting...';
-      try {
-        await loadSupabaseConfig();
-        const client = initSupabaseClient();
-        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
-        const { error } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: { redirectTo: window.location.origin + '/dashboard.html' }
-        });
-        if (error) throw error;
-      } catch (err) {
-        showToastLocal(err.message || 'Google sign-in failed', 'err');
-        btn.disabled = false;
-        btn.innerHTML = '<img src="assets/google.svg" alt=""> Continue with Google';
-      }
-    }
-
-    /* ── FORGOT PASSWORD ────────────────────── */
-    async function handleForgotPassword(e) {
-      e.preventDefault();
-      const email = document.getElementById('login-email').value.trim();
-      if (!email) { showToastLocal('Enter your email above first', 'warn'); return; }
-      try {
-        await loadSupabaseConfig();
-        const client = initSupabaseClient();
-        if (!client) throw new Error('Sign-in server unavailable. Start MailPilot with npm start and try again.');
-        const { error } = await client.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + '/login.html'
-        });
-        if (error) throw error;
-        showToastLocal('Password reset link sent to your email', 'ok');
-      } catch (err) {
-        const raw = String(err?.message || '');
-        if (/error sending recovery email/i.test(raw)) {
-          showToastLocal('Could not send reset email right now. If you signed up with Google, click "Continue with Google" instead.', 'err');
-        } else {
-          showToastLocal(raw || 'Reset failed', 'err');
-        }
-      }
-    }
-
-    /* ── RECOVERY HANDLING ──────────────────── */
-    function showRecoveryUI() {
-      // Hide standard login fields
-      const stdHeader = document.getElementById('standard-header');
-      if (stdHeader) stdHeader.style.display = 'none';
-      
-      const gLogin = document.getElementById('btn-google-login');
-      if (gLogin) gLogin.style.display = 'none';
-      
-      const divider = document.getElementById('login-divider');
-      if (divider) divider.style.display = 'none';
-      
-      const lForm = document.getElementById('login-form');
-      if (lForm) lForm.style.display = 'none';
-      
-      const regLink = document.querySelector('.register-link');
-      if (regLink) regLink.style.display = 'none';
-
-      // Show recovery fields
-      const recHeader = document.getElementById('recovery-header');
-      if (recHeader) recHeader.style.display = 'block';
-      
-      const recForm = document.getElementById('recovery-form');
-      if (recForm) recForm.style.display = 'flex';
-    }
-
-    document.addEventListener('DOMContentLoaded', async () => {
-      const isRecovery = window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery');
-      if (isRecovery) {
-        showRecoveryUI();
-      }
-
-      await loadSupabaseConfig();
-      const client = initSupabaseClient();
-      if (client) {
-        client.auth.onAuthStateChange(async (event, session) => {
-          if (event === 'PASSWORD_RECOVERY') {
-            showRecoveryUI();
-          }
-        });
-      }
-    });
-
-    async function handleRecoverySubmit() {
-      const password = document.getElementById('recovery-password').value;
-      const confirmPassword = document.getElementById('recovery-confirm-password').value;
-      const btn = document.getElementById('btn-recovery-submit');
-
-      if (!password || !confirmPassword) {
-        showToastLocal('Please enter all fields', 'err');
-        return;
-      }
-      if (password !== confirmPassword) {
-        showToastLocal('Passwords do not match', 'err');
-        return;
-      }
-
-      btn.disabled = true;
-      const orig = btn.innerHTML;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating...';
-
-      try {
-        await loadSupabaseConfig();
-        const client = initSupabaseClient();
-        if (!client) throw new Error('Supabase client not initialized');
-
-        const { data, error } = await client.auth.updateUser({ password: password });
-        if (error) throw error;
-
-        showToastLocal('Password updated successfully! Redirecting...', 'ok');
-        setTimeout(() => {
-          window.location.href = 'dashboard.html';
-        }, 1500);
-      } catch (err) {
-        showToastLocal(err.message || 'Failed to update password', 'err');
-        btn.disabled = false;
-        btn.innerHTML = orig;
-      }
-    }
-  </script>
+  <script src="js/login.js"></script>
 
 </body>
 </html>

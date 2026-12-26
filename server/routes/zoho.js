@@ -1,4 +1,5 @@
 const express = require('express');
+const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
 const { createOAuthState, verifyOAuthState } = require('../lib/gmailApi');
@@ -99,7 +100,7 @@ function createZohoRouter(store, requireAuth) {
 
       return res.redirect(`${targetOrigin}/${targetPage}?zoho=connected`);
     } catch (err) {
-      console.error('Zoho OAuth callback error:', err.message);
+      logger.error('zoho_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Zoho Mail.');
     }
   });

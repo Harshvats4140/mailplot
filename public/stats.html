@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Analytics — MailPilot Studio</title>
-  <link rel="icon" href="assets/mark.svg">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('mf_theme') || 'light'</script>
+  <meta name="description" content="Explore MailPilot Studio email analytics, delivery activity, opens, clicks, failures, and campaign performance.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="assets/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
@@ -14,19 +16,20 @@
   <meta name="theme-color" content="#2453dd">
   <link rel="stylesheet" href="css/pilot.css">
   <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
 </head>
 <body class="view-stats">
 
   <!-- ══ PAGE TOPBAR ══ -->
   <header class="page-topbar">
-    <button class="icon-btn" id="mp-mobile-menu" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
     <div class="page-breadcrumb">
       <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
       <span aria-current="page">Analytics</span>
     </div>
     <div class="topbar-right">
       
-      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
 
@@ -42,8 +45,8 @@
           <p><a href="studio.html#reports">Compare campaigns, explore clicks and export CSV ↗</a></p>
         </div>
         <div style="display:flex;gap:0.5rem">
-          <button class="btn btn-outline" id="btn-refresh-stats"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
-          <button class="btn btn-outline" id="btn-clear-stats"><i class="fa-solid fa-trash-can"></i> Clear stats</button>
+          <button type="button" class="btn btn-outline" id="btn-refresh-stats"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+          <button type="button" class="btn btn-outline" id="btn-clear-stats"><i class="fa-solid fa-trash-can"></i> Clear stats</button>
         </div>
       </div>
 
@@ -159,11 +162,7 @@
                 <th>Failed</th>
               </tr>
             </thead>
-            <tbody id="campaign-breakdown-body">
-              <tr>
-                <td colspan="7" style="text-align:center;color:var(--text2);padding:1.5rem">Send a campaign to see open &amp; click analytics here.</td>
-              </tr>
-            </tbody>
+            <tbody id="campaign-breakdown-body" aria-busy="true"><tr class="skeleton-row" aria-hidden="true"><td colspan="7"><span class="skeleton skeleton-line"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="7"><span class="skeleton skeleton-line skeleton-name"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="7"><span class="skeleton skeleton-line skeleton-short"></span></td></tr></tbody>
           </table>
         </div>
       </div>
@@ -178,11 +177,11 @@
               <input type="text" id="activity-search" aria-label="Search delivery log" placeholder="Search recipient or subject…">
             </div>
             <div style="display:flex;gap:2px">
-              <button class="btn btn-sm btn-outline feed-filter active" data-filter="all">All</button>
-              <button class="btn btn-sm btn-outline feed-filter" data-filter="sent">Sent</button>
-              <button class="btn btn-sm btn-outline feed-filter" data-filter="open">Opens</button>
-              <button class="btn btn-sm btn-outline feed-filter" data-filter="click">Clicks</button>
-              <button class="btn btn-sm btn-outline feed-filter" data-filter="failed">Failed</button>
+              <button type="button" class="btn btn-sm btn-outline feed-filter active" data-filter="all">All</button>
+              <button type="button" class="btn btn-sm btn-outline feed-filter" data-filter="sent">Sent</button>
+              <button type="button" class="btn btn-sm btn-outline feed-filter" data-filter="open">Opens</button>
+              <button type="button" class="btn btn-sm btn-outline feed-filter" data-filter="click">Clicks</button>
+              <button type="button" class="btn btn-sm btn-outline feed-filter" data-filter="failed">Failed</button>
             </div>
           </div>
         </div>
@@ -197,11 +196,7 @@
                 <th>Timestamp</th>
               </tr>
             </thead>
-            <tbody id="activity-feed-body">
-              <tr>
-                <td colspan="4" style="text-align:center;color:var(--text2);padding:2rem">No delivery activity yet. Start a campaign to see results.</td>
-              </tr>
-            </tbody>
+            <tbody id="activity-feed-body" aria-busy="true"><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line skeleton-name"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line skeleton-short"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line"></span></td></tr></tbody>
           </table>
         </div>
       </div>

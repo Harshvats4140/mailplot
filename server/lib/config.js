@@ -2,12 +2,21 @@ const path = require('path');
 
 // Load .env relative to repository root regardless of cwd
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+const { logger } = require('./logger');
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 const PORT = Number(process.env.PORT) || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'production';
+const parsedApiTimeout = Number(process.env.API_TIMEOUT_MS);
+const API_TIMEOUT_MS = Number.isSafeInteger(parsedApiTimeout) && parsedApiTimeout >= 5000 && parsedApiTimeout <= 300000
+  ? parsedApiTimeout
+  : 60000;
+const parsedApiP95Warning = Number(process.env.API_P95_WARN_MS);
+const API_P95_WARN_MS = Number.isSafeInteger(parsedApiP95Warning) && parsedApiP95Warning >= 100
+  ? parsedApiP95Warning
+  : 1000;
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
@@ -91,11 +100,20 @@ function resolvePublicBaseUrl(req, clientOverride = '') {
 
 function assertRequiredEnv() {
   const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+  if (NODE_ENV === 'production') required.push('ENCRYPTION_KEY', 'PREFERENCE_SECRET');
   const missing = required.filter(k => !process.env[k]);
   if (missing.length > 0) {
-    console.error(`❌ Missing required environment variables: ${missing.join(', ')}`);
-    console.error('   Copy .env.example to .env and fill in your values.');
+    logger.fatal('required_environment_missing', { variables: missing });
     process.exit(1);
+  }
+  if (NODE_ENV === 'production') {
+    const invalid = ['ENCRYPTION_KEY', 'PREFERENCE_SECRET'].filter(key =>
+      (process.env[key] || '').length < 32 || process.env[key] === process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+    if (invalid.length) {
+      logger.fatal('production_secret_validation_failed', { variables: invalid });
+      process.exit(1);
+    }
   }
 }
 
@@ -117,6 +135,8 @@ module.exports = {
   PUBLIC_DIR,
   PORT,
   NODE_ENV,
+  API_TIMEOUT_MS,
+  API_P95_WARN_MS,
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY,

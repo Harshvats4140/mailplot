@@ -231,12 +231,11 @@
         let viewMode = 'grid';
         let searchQuery = '';
         let sortMode = 'popular';
-        let favorites = new Set(JSON.parse(localStorage.getItem('mf_tpl_favs') || '[]'));
-        let customTemplates = JSON.parse(localStorage.getItem('mf_custom_templates') || '[]');
+        let favorites = new Set(cachedList(templateStorageKey('mf_tpl_favs')));
+        let customTemplates = cachedList(templateStorageKey('mf_custom_templates'));
         let activeTplId = null;
 
         // ── HELPERS ────────────────────────────────────────────────
-        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
         function showToast(msg, type = 'ok') {
             const t = document.getElementById('toast');
@@ -247,7 +246,7 @@
             clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 3000);
         }
 
-        function saveFavs() { localStorage.setItem('mf_tpl_favs', JSON.stringify([...favorites])); }
+        function saveFavs() { localStorage.setItem(templateStorageKey('mf_tpl_favs'), JSON.stringify([...favorites])); }
 
         function buildEmailHTML(tpl, memberName) {
             const name = memberName || 'Friend';
@@ -367,23 +366,23 @@
                 const catC = CAT_COLORS[tpl.category] || { color: '#aaa' };
 
                 return `
-    <div class="tpl-card-item ${isList ? 'list-mode' : ''}" data-id="${tpl.id}">
+    <div class="tpl-card-item ${isList ? 'list-mode' : ''}" data-id="${esc(tpl.id)}">
       <div class="card-preview-wrap">
-        <div class="tpl-cat-badge" style="${catStyle(tpl.category)}">${tpl.category}</div>
+        <div class="tpl-cat-badge" style="${catStyle(tpl.category)}">${esc(tpl.category)}</div>
         <div class="card-preview-overlay">
-          <button class="btn btn-sm btn-outline" onclick="openPreview('${tpl.id}');event.stopPropagation()">
+          <button class="btn btn-sm btn-outline" data-action="openPreview">
             <i class="fa-solid fa-eye"></i> Preview
           </button>
-          <button class="btn btn-sm btn-gradient" onclick="useTemplate('${tpl.id}');event.stopPropagation()">
+          <button class="btn btn-sm btn-gradient" data-action="useTemplate">
             <i class="fa-solid fa-wand-magic-sparkles"></i> Use
           </button>
         </div>
-        <div style="background:#e8ecf0;height:100%;overflow:hidden" id="card-preview-${tpl.id}"></div>
+        <div style="background:#e8ecf0;height:100%;overflow:hidden" id="card-preview-${esc(tpl.id)}"></div>
       </div>
       <div class="card-meta">
         <div class="card-meta-top">
           <div class="card-name">${esc(tpl.name)}</div>
-          <button class="card-fav ${isFav ? 'active' : ''}" data-fav="${tpl.id}" title="Favourite" onclick="toggleFav('${tpl.id}');event.stopPropagation()">
+          <button class="card-fav ${isFav ? 'active' : ''}" data-fav="${esc(tpl.id)}" title="Favourite" data-action="toggleFav">
             <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
           </button>
         </div>
@@ -395,14 +394,14 @@
       </div>
       <div class="card-footer">
         <button class="card-uses">Preview template ↗</button>
-        ${isCustom ? `<button class="tbl-btn del" title="Delete" onclick="deleteCustomTemplate('${tpl.id}');event.stopPropagation()"><i class="fa-solid fa-trash"></i></button>` : ''}
+        ${isCustom ? `<button class="tbl-btn del" title="Delete" data-action="deleteCustomTemplate"><i class="fa-solid fa-trash"></i></button>` : ''}
       </div>
     </div>`;
             }).join('');
 
             // Add "Create New" card at end
             html += `
-  <button class="create-tpl-card" id="create-tpl-card" onclick="openImportModal()">
+  <button class="create-tpl-card" id="create-tpl-card">
     <i class="fa-solid fa-plus"></i>
     <span>Import Custom Template</span>
     <small>Upload .html or paste inline HTML</small>
@@ -448,7 +447,7 @@
             tagsEl.innerHTML = (tpl.tags || []).map(t => `<span class="card-tag">${esc(t)}</span>`).join('');
 
             document.getElementById('modal-details').innerHTML = `
-    <div><i class="fa-solid fa-calendar" style="color:var(--text2);width:14px;text-align:center;margin-right:4px"></i> Added ${tpl.createdAt || '—'}</div>
+    <div><i class="fa-solid fa-calendar" style="color:var(--text2);width:14px;text-align:center;margin-right:4px"></i> Added ${esc(tpl.createdAt || '—')}</div>
     <div><i class="fa-solid fa-font" style="color:var(--text2);width:14px;text-align:center;margin-right:4px"></i> ${esc(tpl.font)}</div>
   `;
 
@@ -501,7 +500,7 @@
             STATE.campaigns.unshift(draft);
             saveCampaignsToLocalStorage();
             localStorage.setItem('mf_active_campaign_id',draft.id);
-            localStorage.setItem('mf_composer_meta', JSON.stringify(updated));
+            saveComposerMeta(updated);
             window.location.href = 'composer.html';
         }
 
@@ -522,7 +521,7 @@
         function deleteCustomTemplate(id) {
             if (!confirm('Delete this custom template?')) return;
             customTemplates = customTemplates.filter(t => t.id !== id);
-            localStorage.setItem('mf_custom_templates', JSON.stringify(customTemplates));
+            localStorage.setItem(templateStorageKey('mf_custom_templates'), JSON.stringify(customTemplates));
             showToast('Template deleted.', 'warn');
             renderGrid();
         }
@@ -557,10 +556,10 @@
             });
 
             // Search
-            document.getElementById('tpl-search-input').addEventListener('input', function () {
+            document.getElementById('tpl-search-input').addEventListener('input', debounce(function () {
                 searchQuery = this.value.trim();
                 renderGrid();
-            });
+            }, 180));
 
             // Sort
             document.getElementById('tpl-sort').addEventListener('change', function () {
@@ -585,7 +584,15 @@
             // Card click → open preview
             document.getElementById('templates-grid').addEventListener('click', e => {
                 const card = e.target.closest('.tpl-card-item');
-                if (card && card.dataset.id) openPreview(card.dataset.id);
+                if (e.target.closest('#create-tpl-card')) return openImportModal();
+                if (!card?.dataset.id) return;
+                const id = card.dataset.id;
+                switch (e.target.closest('[data-action]')?.dataset.action) {
+                    case 'useTemplate': return useTemplate(id);
+                    case 'toggleFav': return toggleFav(id);
+                    case 'deleteCustomTemplate': return deleteCustomTemplate(id);
+                    default: openPreview(id);
+                }
             });
 
             // Modal: close
@@ -646,6 +653,7 @@
 
             // Import: drop zone drag
             const dz = document.getElementById('html-drop-zone');
+            dz.addEventListener('click', () => document.getElementById('html-file-input').click());
             ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
             ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
             dz.addEventListener('drop', e => {
@@ -692,7 +700,7 @@
                 };
 
                 customTemplates.push(newTpl);
-                localStorage.setItem('mf_custom_templates', JSON.stringify(customTemplates));
+                localStorage.setItem(templateStorageKey('mf_custom_templates'), JSON.stringify(customTemplates));
                 document.getElementById('import-html-code').value = '';
                 document.getElementById('import-tpl-name').value = '';
                 document.getElementById('modal-import').classList.remove('open');
@@ -714,13 +722,21 @@ async function loadServerSavedTemplates() {
     const section = document.getElementById('my-templates-section');
     const grid = document.getElementById('my-templates-grid');
     if (!section || !grid) return;
+    section.style.display = '';
+    grid.setAttribute('aria-busy', 'true');
+    grid.innerHTML = '<div class="skeleton-card"><span class="skeleton skeleton-line"></span><p style="margin-top:18px"><span class="skeleton skeleton-line skeleton-name"></span></p></div><div class="skeleton-card"><span class="skeleton skeleton-line skeleton-short"></span><p style="margin-top:18px"><span class="skeleton skeleton-line"></span></p></div>';
     try {
         const headers = await getAuthHeaders();
-        const res = await fetch(`${window.API_BASE_URL}/api/templates`, { headers });
+        const res = await fetchAllPages(`${window.API_BASE_URL}/api/templates`, { headers });
+      if (!res.ok) throw new Error('Saved templates are unavailable.');
         const data = await res.json().catch(() => ({}));
+        if (!data.success) throw new Error(data.error || 'Saved templates are unavailable.');
         const list = Array.isArray(data?.data) ? data.data : [];
-        if (!list.length) { section.style.display = 'none'; return; }
-        section.style.display = '';
+      grid.removeAttribute('aria-busy');
+      if (!list.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><strong>No saved templates yet</strong><p>Save a design in the composer to keep a reusable template here.</p><a class="btn btn-outline btn-sm" href="composer.html">Open composer</a></div>';
+        return;
+      }
         grid.innerHTML = list.map(t => `
           <div class="tpl-card-item" style="padding:1rem;display:flex;flex-direction:column;gap:0.6rem;border:1px solid var(--border);border-radius:12px;background:var(--bg2)">
             <div style="display:flex;justify-content:space-between;align-items:start;gap:0.5rem">
@@ -742,19 +758,38 @@ async function loadServerSavedTemplates() {
                 meta.subject = tpl.subject || meta.subject || '';
                 meta.customHtml = tpl.html;
                 meta.codeEdited = true;
-                localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+                saveComposerMeta(meta);
                 location.href = 'composer.html';
             });
         });
         grid.querySelectorAll('[data-del-saved]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 if (!confirm('Delete this saved template?')) return;
+                const card = btn.closest('.tpl-card-item');
+                const next = card?.nextSibling;
+                card?.remove();
+                if (!grid.querySelector('.tpl-card-item')) grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><strong>No saved templates yet</strong><p>Save a design in the composer to keep a reusable template here.</p><a class="btn btn-outline btn-sm" href="composer.html">Open composer</a></div>';
                 const h = await getAuthHeaders();
-                await fetch(`${window.API_BASE_URL}/api/templates/${encodeURIComponent(btn.dataset.delSaved)}`, { method: 'DELETE', headers: h });
-                showToast('Template deleted.');
-                loadServerSavedTemplates();
+                try {
+                  const response = await fetch(`${window.API_BASE_URL}/api/templates/${encodeURIComponent(btn.dataset.delSaved)}`, { method: 'DELETE', headers: h });
+                  if (!response.ok) throw new Error('Could not delete this template.');
+                  showToast('Template deleted.');
+                } catch (error) {
+                  if (card) {
+                    grid.querySelector('.empty-state')?.remove();
+                    grid.insertBefore(card, next?.parentNode === grid ? next : null);
+                  }
+                  showToast(error.message || 'Could not delete this template.', 'err');
+                }
             });
         });
-    } catch { /* ignore */ }
+    } catch (error) {
+        grid.removeAttribute('aria-busy');
+        renderRetryState(grid, {
+            title: 'Templates could not load',
+            message: error.message || 'Check your connection and retry.',
+            onRetry: loadServerSavedTemplates
+        });
+    }
 }
 document.addEventListener('DOMContentLoaded', loadServerSavedTemplates);

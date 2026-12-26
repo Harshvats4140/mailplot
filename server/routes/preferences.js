@@ -1,6 +1,8 @@
 const express = require('express');
+const { logger } = require('../lib/logger');
 const { SUPABASE_URL } = require('../lib/config');
 const { verifyPreferenceToken } = require('../lib/crypto');
+const { invalidateMemberCache } = require('../lib/cache');
 const { serviceHeaders } = require('../middleware/auth');
 
 function createPreferencesRouter(store, authLimiter) {
@@ -71,24 +73,27 @@ function createPreferencesRouter(store, authLimiter) {
         if (fetchResponse.ok) {
           const users = await fetchResponse.json();
           if (Array.isArray(users) && users.length > 0) {
-            for (const user of users) {
-              const custom = { ...(user.custom || {}) };
-              if (unsubscribe) custom.unsubscribed = true;
-              else delete custom.unsubscribed;
-              const updateResponse = await fetch(
-                `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(user.id)}`,
-                {
+            const matching = users.filter(user =>
+              String(user.email || '').trim().toLowerCase() === email &&
+              (!ownerEmail || String(user.custom?.created_by || '').trim().toLowerCase() === ownerEmail)
+            );
+            for (let i = 0; i < matching.length; i += 20) {
+              const results = await Promise.all(matching.slice(i, i + 20).map(user => {
+                const custom = { ...(user.custom || {}) };
+                if (unsubscribe) custom.unsubscribed = true;
+                else delete custom.unsubscribed;
+                return fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(user.id)}`, {
                   method: 'PATCH',
                   headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
                   body: JSON.stringify({ custom })
-                }
-              );
-              if (updateResponse.ok) updatedRemote = true;
+                });
+              }));
+              if (results.some(response => response.ok)) updatedRemote = true;
             }
           }
         }
       } catch (remoteErr) {
-        console.warn('Supabase preference update warning:', remoteErr.message);
+        logger.warn('supabase_preference_update_failed', { error_name: remoteErr?.name || 'Error', error_code: remoteErr?.code });
       }
 
       if (!updatedLocal && !updatedRemote) {
@@ -98,12 +103,14 @@ function createPreferencesRouter(store, authLimiter) {
         });
       }
 
+      await invalidateMemberCache(ownerId);
+
       res.json({
         success: true,
         message: unsubscribe ? 'Successfully unsubscribed from this sender' : 'Successfully resubscribed to this sender'
       });
     } catch (err) {
-      console.error(`Error in ${unsubscribe ? '/api/unsubscribe' : '/api/resubscribe'}:`, err.message);
+      logger.error('email_preference_update_failed', { action: unsubscribe ? 'unsubscribe' : 'resubscribe', error_name: err?.name || 'Error', error_code: err?.code });
       res.status(500).json({ success: false, error: 'Unable to update email preference.' });
     }
   }

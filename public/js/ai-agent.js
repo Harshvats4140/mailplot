@@ -575,7 +575,7 @@
     const iframe = document.getElementById('email-preview-iframe');
     const member = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
     if (iframe && typeof mergeTags === 'function') {
-      iframe.srcdoc = mergeTags(html, member);
+      iframe.srcdoc = mergeTags(html, member, true, true);
     } else if (iframe) {
       iframe.srcdoc = html;
     }

@@ -1,4 +1,5 @@
 @import url('brand.css');
+@import url('ui-polish.css');
 
 :root {
   color-scheme: light;
@@ -91,7 +92,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 ::selection { background: var(--brand); color: white; }
 h1, h2, h3, h4 { line-height: 1.3; font-family: var(--font-d); letter-spacing: -.025em; }
 .workspace-main { min-width: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-.page-scroll { flex: 1; overflow: auto; min-height: 0; }
+.page-scroll { flex: 1; overflow-x: hidden; overflow-y: auto; min-height: 0; }
 .app-sidebar {
   flex: none;
   display: flex;
@@ -135,6 +136,20 @@ h1, h2, h3, h4 { line-height: 1.3; font-family: var(--font-d); letter-spacing: -
 #sb-member-count { margin-left: auto; font-size: 12px; padding: 1px 7px; border-radius: 6px; background: var(--surface); }
 [aria-current] #sb-member-count { background: var(--bg2); }
 .sidebar-footer { position: relative; padding: 13px 12px; border-top: 1px solid var(--border); }
+.sidebar-meta {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 7px 10px 10px;
+  color: var(--text2);
+  font-size: 10px;
+}
+.sidebar-meta nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
+.sidebar-meta a { color: inherit; text-decoration: none; }
+.sidebar-meta a:hover { color: var(--accent); text-decoration: underline; }
+.sidebar-meta .copyright-year { font-variant-numeric: tabular-nums; }
+.contact-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.contact-link:hover { color: var(--accent); }
 #mp-sidebar-user { width: 100%; gap: 10px; border-radius: 10px; padding: 8px; text-align: left; }
 #mp-sb-avatar { display: grid; place-items: center; background: var(--brand); color: #fff; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; font-size: 13px; font-weight: 700; flex: none; }
 #mp-sb-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -160,6 +175,7 @@ h1, h2, h3, h4 { line-height: 1.3; font-family: var(--font-d); letter-spacing: -
 .collapsed :is(.sidebar-brand span,.sidebar-brand small,.workspace-link span,.sidebar-user-info,#mp-sidebar-user svg) { display: none; }
 .collapsed .sidebar-nav h2 { border-top: 1px solid var(--border); font-size: 0; margin: 15px 6px; }
 .collapsed .workspace-link { justify-content: center; }
+.collapsed .sidebar-meta { display: none; }
 #close-navigation { display: none; margin-left: auto; }
 .page-topbar {
   min-height: var(--bar);
