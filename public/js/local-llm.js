@@ -198,90 +198,231 @@
     return out;
   }
 
-  async function chat({ system, user, temperature = 0.45, maxTokens = 2048, onToken }) {
-    if (!engine) throw new Error('Local LLM is not loaded yet.');
+  const COPY_SYSTEM_PROMPT = [
+    'You write email copy for MailPilot Studio. Output ONLY a single compact JSON object — no markdown, no code fences, no explanation.',
+    'Keys: {"subject":"","badge":"","headline":"","body":"","date":"","time":"","venue":"","highlights":[],"cta":""}',
+    'Rules:',
+    '- Keep every field concise and natural. Never repeat sentences.',
+    '- body: 2-3 warm, polished sentences tailored to the user request (do NOT repeat the prompt words robotically).',
+    '- badge: 1-3 uppercase words (e.g. "WEDDING INVITATION", "EVENT INVITE", "NEWSLETTER", "SPECIAL OFFER").',
+    '- highlights: up to 3 short bullet strings (empty array [] if not needed).',
+    '- date/time/venue: only fill if relevant (otherwise "").',
+    '- cta: 2-4 words (e.g. "RSVP Now", "Reserve Spot", "Learn More").'
+  ].join('\n');
+
+  function escHtml(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeHex(raw, fallback = '#2959ed') {
+    const v = String(raw || '').trim();
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : fallback;
+  }
+
+  function isLightColor(hex) {
+    const clean = safeHex(hex).slice(1);
+    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+  }
+
+  function parseJsonCopy(raw) {
+    const text = String(raw || '').trim();
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      const parsed = JSON.parse(match[0]);
+      if (parsed && typeof parsed === 'object' && (parsed.headline || parsed.body || parsed.subject)) {
+        return parsed;
+      }
+    } catch { /* fallback below */ }
+    return null;
+  }
+
+  function renderEmailFromCopy(copy, options = {}) {
+    const {
+      prompt = '',
+      tone = 'modern clean',
+      orgName = 'Your Organization',
+      orgUrl = 'https://www.mailpilot.cv',
+      accentColor = '#2959ed',
+      includeSignature = false,
+      signatureHtml = '',
+      includeUnsubscribe = true
+    } = options;
+
+    const combo = `${tone} ${prompt}`.toLowerCase();
+    const isDark = /\b(?:dark|black|night|midnight|obsidian|charcoal|amoled|noir|slate)\b/.test(combo) &&
+      !/\blight\s+theme/i.test(prompt);
+    const pureBlack = /\b(?:black|amoled|noir)\b/.test(combo) && isDark;
+    const accent = safeHex(accentColor, isDark ? '#ffd641' : '#2959ed');
+    const ctaText = isLightColor(accent) ? '#181b19' : '#ffffff';
+
+    const outerBg = isDark ? (pureBlack ? '#000000' : '#0d1117') : '#f3f5f9';
+    const cardBg = isDark ? (pureBlack ? '#111111' : '#161b22') : '#ffffff';
+    const softBg = isDark ? (pureBlack ? '#1a1a1a' : '#1f2630') : '#f7f8fc';
+    const textMain = isDark ? '#f5f5f5' : '#141926';
+    const textSub = isDark ? '#b8bcc2' : '#4d5566';
+    const border = isDark ? (pureBlack ? '#2a2a2a' : '#30363d') : '#e2e6ef';
+
+    const cleanOrg = String(orgName || 'Your Organization').trim();
+    const cleanUrl = /^https?:\/\//i.test(orgUrl) ? orgUrl : 'https://www.mailpilot.cv';
+    const title = String(copy.subject || copy.headline || `Update from ${cleanOrg}`).trim();
+    const badge = String(copy.badge || 'INVITATION').trim().toUpperCase().slice(0, 32);
+    const headline = String(copy.headline || title).trim();
+    const body = String(copy.body || '').trim();
+    const cta = String(copy.cta || 'View Details').trim().slice(0, 40);
+
+    const hasDetails = Boolean(copy.date || copy.time || copy.venue);
+    const detailsHtml = hasDetails ? `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;background:${softBg};border:1px solid ${border};border-radius:12px">
+        <tr><td style="padding:18px 20px">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.09em;color:${accent};text-transform:uppercase;margin-bottom:8px">Details</div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.75">
+            ${copy.date ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Date</strong></td><td style="padding:2px 0">${escHtml(copy.date)}</td></tr>` : ''}
+            ${copy.time ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Time</strong></td><td style="padding:2px 0">${escHtml(copy.time)}</td></tr>` : ''}
+            ${copy.venue ? `<tr><td width="82" style="color:${textSub};padding:2px 0"><strong>Venue</strong></td><td style="padding:2px 0">${escHtml(copy.venue)}</td></tr>` : ''}
+          </table>
+        </td></tr>
+      </table>` : '';
+
+    const bullets = Array.isArray(copy.highlights) ? copy.highlights.map(x => String(x || '').trim()).filter(Boolean).slice(0, 4) : [];
+    const bulletsHtml = bullets.length ? `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background:${softBg};border-left:3px solid ${accent};border-radius:8px">
+        <tr><td style="padding:14px 18px;font-size:14px;color:${textMain};line-height:1.75">
+          ${bullets.map(b => `&bull; ${escHtml(b)}`).join('<br>')}
+        </td></tr>
+      </table>` : '';
+
+    const sigBlock = includeSignature && signatureHtml ? `<div style="margin-top:24px">${signatureHtml}</div>` : '';
+    const unsubHtml = includeUnsubscribe
+      ? `<p style="margin:8px 0 0;font-size:11px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub};text-decoration:underline">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${escHtml(cleanUrl)}" style="color:${textSub};text-decoration:none">${escHtml(cleanOrg)}</a></p>`
+      : '';
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${escHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:${outerBg};font-family:Arial,'Helvetica Neue',Helvetica,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${outerBg};padding:28px 12px">
+    <tr><td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:${cardBg};border:1px solid ${border};border-radius:16px;overflow:hidden">
+        <tr><td style="height:5px;background:${accent};font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td style="padding:32px 36px 14px">
+          <div style="display:inline-block;padding:4px 11px;border-radius:999px;background:${softBg};border:1px solid ${border};color:${accent};font-size:11px;font-weight:700;letter-spacing:0.08em">${escHtml(badge)}</div>
+          <h1 style="margin:14px 0 12px;font-size:26px;line-height:1.25;color:${textMain};font-weight:700">${escHtml(headline)}</h1>
+          <p style="margin:0 0 12px;font-size:15px;color:${textMain};font-weight:600">Hi {{Name}},</p>
+          <p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:${textSub}">${escHtml(body)}</p>
+          ${detailsHtml}
+          ${bulletsHtml}
+          <table cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 6px">
+            <tr><td style="background:${accent};border-radius:10px">
+              <a href="${escHtml(cleanUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;color:${ctaText};font-size:14px;font-weight:700;text-decoration:none">${escHtml(cta)}</a>
+            </td></tr>
+          </table>
+          ${sigBlock}
+        </td></tr>
+        <tr><td style="padding:20px 36px 26px;background:${softBg};border-top:1px solid ${border};text-align:center">
+          <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${textMain}"><a href="${escHtml(cleanUrl)}" style="color:${accent};text-decoration:none">${escHtml(cleanOrg)}</a></p>
+          <p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">Sent to {{Email}} &middot; Written with Pilot AI Writer</p>
+          ${unsubHtml}
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  }
+
+  function interrupt() {
+    try { engine?.interruptGenerate?.(); } catch { /* ignore */ }
+  }
+
+  async function chat({ system, user, temperature = 0.45, maxTokens = 280, stop, stopOnJsonEnd = false, onToken }) {
+    if (!engine) throw new Error('Smart AI is not loaded yet.');
     const messages = [];
     if (system) messages.push({ role: 'system', content: system });
     messages.push({ role: 'user', content: user });
 
+    const req = {
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      frequency_penalty: 0.45,
+      presence_penalty: 0.25
+    };
+    if (Array.isArray(stop) && stop.length) req.stop = stop;
+
     if (typeof onToken === 'function') {
       let full = '';
-      const stream = await engine.chat.completions.create({
-        messages,
-        stream: true,
-        temperature,
-        max_tokens: maxTokens
-      });
+      let braceDepth = 0;
+      let sawBrace = false;
+      const stream = await engine.chat.completions.create({ ...req, stream: true });
       for await (const chunk of stream) {
         const delta = chunk.choices?.[0]?.delta?.content || '';
         if (delta) {
           full += delta;
           onToken(delta, full);
+          if (stopOnJsonEnd) {
+            for (const ch of delta) {
+              if (ch === '{') { braceDepth++; sawBrace = true; }
+              else if (ch === '}') { braceDepth--; }
+            }
+            if (sawBrace && braceDepth <= 0) {
+              interrupt();
+              break;
+            }
+          }
+          if (full.length > 1400 && stopOnJsonEnd) {
+            interrupt();
+            break;
+          }
         }
       }
       return full.trim();
     }
 
-    const reply = await engine.chat.completions.create({
-      messages,
-      temperature,
-      max_tokens: maxTokens
-    });
+    const reply = await engine.chat.completions.create(req);
     return (reply.choices?.[0]?.message?.content || '').trim();
   }
 
   async function generateEmailHtml(options = {}, { modelId, onProgress, onToken } = {}) {
     await load(modelId || getSelectedModelId(), onProgress);
 
-    const {
-      prompt = '',
-      tone = 'modern clean',
-      currentHtml = '',
-      subject = '',
-      includeSignature = false,
-      signatureHtml = '',
-      includeUnsubscribe = true,
-      orgName = '',
-      orgUrl = '',
-      accentColor = '#ffd641'
-    } = options;
-
-    const parts = [
-      `Task: ${prompt.trim()}`,
-      `Style/Tone: ${String(tone || 'modern clean').slice(0, 60)}`,
-      `Preferred accent color: ${String(accentColor || '#ffd641').slice(0, 30)}`
-    ];
-    if (subject) parts.push(`Subject: ${String(subject).slice(0, 160)}`);
-    if (orgName) parts.push(`Organization: ${String(orgName).slice(0, 100)}`);
-    if (orgUrl) parts.push(`Website: ${String(orgUrl).slice(0, 160)}`);
-    if (includeUnsubscribe) parts.push('Include an unsubscribe link in the footer using exact href="{{unsubscribe_url}}".');
-    if (currentHtml && currentHtml.trim()) {
-      const snippet = currentHtml.length > 1800 ? currentHtml.slice(0, 1800) : currentHtml;
-      parts.push(`Update/refine this existing email:\n${snippet}`);
-    }
+    const { prompt = '', tone = 'modern clean', orgName = '' } = options;
+    const userPrompt = [
+      `Request: ${prompt.trim()}`,
+      `Tone: ${String(tone || 'modern clean').slice(0, 50)}`,
+      orgName ? `Sender: ${String(orgName).slice(0, 80)}` : '',
+      'Return ONLY the JSON object now.'
+    ].filter(Boolean).join('\n');
 
     const raw = await chat({
-      system: EMAIL_SYSTEM_PROMPT,
-      user: parts.join('\n\n'),
-      temperature: 0.35,
-      maxTokens: 1200,
+      system: COPY_SYSTEM_PROMPT,
+      user: userPrompt,
+      temperature: 0.4,
+      maxTokens: 280,
+      stopOnJsonEnd: true,
       onToken
     });
 
-    const sanitized = stripAndSanitizeHtml(raw);
-    const finalHtml = ensureEmailHtmlWrapper(sanitized, {
-      title: subject || orgName || 'MailPilot Email',
-      includeSignature,
-      signatureHtml,
-      includeUnsubscribe
-    });
-
-    if (!finalHtml) {
-      throw new Error('Smart AI could not finish this design. Try Quality mode or rephrase your description.');
+    const copy = parseJsonCopy(raw);
+    if (!copy) {
+      throw new Error('Smart AI could not finish cleanly — switching to Instant Templates.');
     }
 
     return {
-      html: finalHtml,
+      html: renderEmailFromCopy(copy, options),
       model: 'Pilot Smart AI'
     };
   }
@@ -329,6 +470,7 @@
     getLoadedModelId,
     load,
     unload,
+    interrupt,
     chat,
     stripAndSanitizeHtml,
     generateEmailHtml,

@@ -10,9 +10,230 @@
     ['Follow-up', 'Write a concise, personal follow-up email thanking {{Name}} for attending our session, with a feedback link button.']
   ];
 
+  const CAPTIONS = [
+    'Pilot is folding your paper plane…',
+    'Choosing the cleanest layout for Gmail & Outlook…',
+    'Adding a warm human touch to your message…',
+    'Polishing the subject line so people open it…',
+    'Checking mobile spacing so it shines on phones…',
+    'Tip: Tap or press Space to fly through the clouds!',
+    'Almost landed — finishing your button & footer…'
+  ];
+
   const llm = () => window.MailPilotLocalLLM;
   let webGpuAvailable = null;
   let switchToInstant = false;
+  let gameRaf = 0;
+  let captionTimer = 0;
+  let gameRunning = false;
+  let captionIdx = 0;
+  let gameState = null;
+
+  function resetGame() {
+    gameState = {
+      planeY: 75,
+      vel: 0,
+      score: 0,
+      best: Number(localStorage.getItem('mp_pilot_game_best') || 0),
+      over: false,
+      started: false,
+      tick: 0,
+      clouds: [],
+      coins: []
+    };
+    const scoreEl = document.getElementById('ai-game-score');
+    const bestEl = document.getElementById('ai-game-best');
+    if (scoreEl) scoreEl.textContent = '0';
+    if (bestEl) bestEl.textContent = String(gameState.best);
+  }
+
+  function flapPlane() {
+    if (!gameState) resetGame();
+    if (gameState.over) {
+      resetGame();
+      gameState.started = true;
+      gameState.vel = -4.3;
+      return;
+    }
+    gameState.started = true;
+    gameState.vel = -4.3;
+  }
+
+  function drawPlane(ctx, x, y, tilt) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.max(-0.45, Math.min(0.55, tilt)));
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(-12, -9);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-12, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dbeafe';
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-12, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffd641';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 0);
+    ctx.lineTo(-22, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGameFrame() {
+    const canvas = document.getElementById('ai-game-canvas');
+    if (!canvas || !gameRunning) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const g = gameState;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#0f2c82');
+    sky.addColorStop(0.7, '#2959ed');
+    sky.addColorStop(1, '#7ea5ff');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle moving distant stars/clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 110 - g.tick * 0.6) % (W + 120) + (W + 120)) % (W + 120) - 40;
+      const cy = 22 + (i % 3) * 34;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.arc(cx + 12, cy + 2, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (g.started && !g.over) {
+      g.tick++;
+      g.vel += 0.24;
+      g.planeY += g.vel;
+
+      if (g.tick % 78 === 0) {
+        const gap = 58;
+        const topH = 22 + Math.random() * (H - gap - 44);
+        g.clouds.push({ x: W + 20, topH, gap, passed: false });
+        g.coins.push({ x: W + 34, y: topH + gap / 2, taken: false });
+      }
+
+      for (const c of g.clouds) {
+        c.x -= 2.4;
+        if (!c.passed && c.x + 28 < 74) {
+          c.passed = true;
+          g.score++;
+        }
+        if (74 + 11 > c.x && 74 - 10 < c.x + 26) {
+          if (g.planeY - 7 < c.topH || g.planeY + 7 > c.topH + c.gap) {
+            g.over = true;
+          }
+        }
+      }
+      g.clouds = g.clouds.filter(c => c.x > -40);
+
+      for (const coin of g.coins) {
+        coin.x -= 2.4;
+        if (!coin.taken && Math.hypot(coin.x - 74, coin.y - g.planeY) < 16) {
+          coin.taken = true;
+          g.score += 2;
+        }
+      }
+      g.coins = g.coins.filter(c => c.x > -20 && !c.taken);
+
+      if (g.planeY < 8 || g.planeY > H - 8) g.over = true;
+
+      if (g.score > g.best) {
+        g.best = g.score;
+        localStorage.setItem('mp_pilot_game_best', String(g.best));
+      }
+      const scoreEl = document.getElementById('ai-game-score');
+      const bestEl = document.getElementById('ai-game-best');
+      if (scoreEl) scoreEl.textContent = String(g.score);
+      if (bestEl) bestEl.textContent = String(g.best);
+    } else if (!g.started) {
+      g.tick++;
+      g.planeY = H / 2 + Math.sin(g.tick * 0.08) * 10;
+    }
+
+    // Draw cloud gates
+    for (const c of g.clouds) {
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(c.x, 0, 26, c.topH);
+      ctx.fillRect(c.x, c.topH + c.gap, 26, H - (c.topH + c.gap));
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(c.x - 2, c.topH - 8, 30, 8);
+      ctx.fillRect(c.x - 2, c.topH + c.gap, 30, 8);
+    }
+
+    // Draw golden mail coins
+    for (const coin of g.coins) {
+      ctx.save();
+      ctx.translate(coin.x, coin.y);
+      ctx.fillStyle = '#ffd641';
+      ctx.fillRect(-7, -5, 14, 10);
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -5);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(7, -5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawPlane(ctx, 74, g.planeY, g.vel * 0.08);
+
+    if (!g.started || g.over) {
+      ctx.fillStyle = 'rgba(10, 21, 59, 0.42)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 14px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(g.over ? `Score: ${g.score} — Click or press Space to fly again` : 'Pilot Mail Run · Click or press Space to play!', W / 2, H / 2 + 5);
+    }
+
+    gameRaf = requestAnimationFrame(drawGameFrame);
+  }
+
+  function startLounge() {
+    const lounge = document.getElementById('ai-lounge');
+    if (lounge) lounge.hidden = false;
+    if (!gameRunning) {
+      gameRunning = true;
+      resetGame();
+      drawGameFrame();
+    }
+    if (!captionTimer) {
+      const capEl = document.getElementById('ai-caption');
+      if (capEl) capEl.textContent = CAPTIONS[captionIdx % CAPTIONS.length];
+      captionTimer = setInterval(() => {
+        const el = document.getElementById('ai-caption');
+        if (!el) return;
+        captionIdx = (captionIdx + 1) % CAPTIONS.length;
+        el.classList.add('fade');
+        setTimeout(() => {
+          el.textContent = CAPTIONS[captionIdx];
+          el.classList.remove('fade');
+        }, 200);
+      }, 2600);
+    }
+  }
+
+  function stopLounge() {
+    gameRunning = false;
+    if (gameRaf) { cancelAnimationFrame(gameRaf); gameRaf = 0; }
+    if (captionTimer) { clearInterval(captionTimer); captionTimer = 0; }
+    const lounge = document.getElementById('ai-lounge');
+    if (lounge) lounge.hidden = true;
+  }
 
   function createModal() {
     if (document.getElementById('ai-agent-modal')) return;
@@ -54,6 +275,13 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                   <div class="ai-progress-text" id="ai-progress-text">Preparing…</div>
                   <button type="button" class="btn btn-outline btn-sm" id="ai-use-instant-now" style="padding:3px 9px;font-size:11.5px;flex:0 0 auto">Use Instant instead</button>
+                </div>
+                <div class="ai-lounge" id="ai-lounge" hidden>
+                  <div class="ai-lounge-head">
+                    <span class="ai-caption" id="ai-caption">Pilot is folding your paper plane…</span>
+                    <span class="ai-game-meta">Score: <b id="ai-game-score">0</b> &middot; Best: <b id="ai-game-best">0</b></span>
+                  </div>
+                  <canvas class="ai-game-canvas" id="ai-game-canvas" width="560" height="150" aria-label="Pilot Mail Run mini-game"></canvas>
                 </div>
               </div>
               <p class="ai-engine-note" id="ai-engine-note">
@@ -99,12 +327,28 @@
     `);
 
     const modal = document.getElementById('ai-agent-modal');
-    const close = () => modal.classList.remove('open');
+    const close = () => {
+      switchToInstant = true;
+      llm()?.interrupt?.();
+      stopLounge();
+      modal.classList.remove('open');
+    };
     document.getElementById('ai-agent-close').addEventListener('click', close);
     document.getElementById('ai-agent-cancel').addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && modal.classList.contains('open')) close();
+      if ((e.code === 'Space' || e.key === 'ArrowUp') && gameRunning && modal.classList.contains('open')) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'TEXTAREA' && tag !== 'INPUT' && tag !== 'SELECT') {
+          e.preventDefault();
+          flapPlane();
+        }
+      }
+    });
+    document.getElementById('ai-game-canvas')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      flapPlane();
     });
 
     document.getElementById('ai-quick-chips').addEventListener('click', (e) => {
@@ -127,6 +371,7 @@
     document.getElementById('ai-load-model-btn').addEventListener('click', handleLoadOrUnload);
     document.getElementById('ai-use-instant-now').addEventListener('click', () => {
       switchToInstant = true;
+      llm()?.interrupt?.();
       const engineSel = document.getElementById('ai-engine-select');
       if (engineSel) engineSel.value = 'template';
       llm()?.setEnginePreference?.('template');
@@ -156,6 +401,8 @@
     const safePct = Math.max(0, Math.min(100, Math.round((pct || 0) * 100)));
     fill.style.width = `${safePct}%`;
     label.textContent = text || `${safePct}%`;
+    if (visible) startLounge();
+    else stopLounge();
   }
 
   function syncEngineUi() {
@@ -291,6 +538,7 @@
     }
     if (typeof saveComposerState === 'function') saveComposerState();
     setAlert(`Written with ${modelLabel}. Applied to your email preview.`);
+    stopLounge();
     if (typeof showToast === 'function') showToast('Email written and applied!');
     document.getElementById('ai-agent-modal')?.classList.remove('open');
   }
@@ -368,7 +616,8 @@
             },
             onToken: (_delta, full) => {
               if (switchToInstant) throw new Error('Switched to Instant Templates');
-              setProgress(1, `Writing your email… (${full.length.toLocaleString()} characters)`, true);
+              const pct = Math.min(0.95, 0.25 + full.length / 650);
+              setProgress(pct, 'Writing your email copy…', true);
             }
           });
           applyGeneratedHtml(result.html, result.model);
