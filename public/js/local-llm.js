@@ -6,7 +6,7 @@
 (() => {
   const CDN_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm';
   const STORAGE_MODEL_KEY = 'mp_local_llm_model';
-  const STORAGE_ENGINE_KEY = 'mp_ai_engine';
+  const STORAGE_ENGINE_KEY = 'mp_ai_engine_v2';
 
   const MODELS = [
     {
@@ -58,7 +58,7 @@
   function getEnginePreference() {
     const saved = localStorage.getItem(STORAGE_ENGINE_KEY);
     if (saved === 'template' || saved === 'webllm') return saved;
-    return 'webllm';
+    return 'template';
   }
 
   function setEnginePreference(pref) {
@@ -256,15 +256,15 @@
     if (orgUrl) parts.push(`Website: ${String(orgUrl).slice(0, 160)}`);
     if (includeUnsubscribe) parts.push('Include an unsubscribe link in the footer using exact href="{{unsubscribe_url}}".');
     if (currentHtml && currentHtml.trim()) {
-      const snippet = currentHtml.length > 5000 ? currentHtml.slice(0, 5000) : currentHtml;
-      parts.push(`Update/refine this existing HTML email:\n${snippet}`);
+      const snippet = currentHtml.length > 1800 ? currentHtml.slice(0, 1800) : currentHtml;
+      parts.push(`Update/refine this existing email:\n${snippet}`);
     }
 
     const raw = await chat({
       system: EMAIL_SYSTEM_PROMPT,
       user: parts.join('\n\n'),
-      temperature: 0.4,
-      maxTokens: 2048,
+      temperature: 0.35,
+      maxTokens: 1200,
       onToken
     });
 

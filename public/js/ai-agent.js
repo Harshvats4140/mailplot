@@ -12,6 +12,7 @@
 
   const llm = () => window.MailPilotLocalLLM;
   let webGpuAvailable = null;
+  let switchToInstant = false;
 
   function createModal() {
     if (document.getElementById('ai-agent-modal')) return;
@@ -36,8 +37,8 @@
                 <label class="ai-engine-field">
                   <span>Mode</span>
                   <select id="ai-engine-select">
-                    <option value="webllm">Smart AI (On-device)</option>
-                    <option value="template">Instant Templates (No download)</option>
+                    <option value="template">Instant Templates (Recommended · Fastest)</option>
+                    <option value="webllm">Smart AI (On-device · Slower first download)</option>
                   </select>
                 </label>
                 <label class="ai-engine-field" id="ai-model-wrap">
@@ -50,7 +51,10 @@
               </div>
               <div class="ai-progress-wrap" id="ai-progress-wrap" hidden>
                 <div class="ai-progress-bar"><div class="ai-progress-fill" id="ai-progress-fill"></div></div>
-                <div class="ai-progress-text" id="ai-progress-text">Preparing…</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <div class="ai-progress-text" id="ai-progress-text">Preparing…</div>
+                  <button type="button" class="btn btn-outline btn-sm" id="ai-use-instant-now" style="padding:3px 9px;font-size:11.5px;flex:0 0 auto">Use Instant instead</button>
+                </div>
               </div>
               <p class="ai-engine-note" id="ai-engine-note">
                 Runs privately on your device. Downloads once for fast reuse.
@@ -121,6 +125,13 @@
     });
 
     document.getElementById('ai-load-model-btn').addEventListener('click', handleLoadOrUnload);
+    document.getElementById('ai-use-instant-now').addEventListener('click', () => {
+      switchToInstant = true;
+      const engineSel = document.getElementById('ai-engine-select');
+      if (engineSel) engineSel.value = 'template';
+      llm()?.setEnginePreference?.('template');
+      setAlert('Switching to Instant Templates for a fast reply…');
+    });
     document.getElementById('ai-agent-generate').addEventListener('click', runGeneration);
   }
 
@@ -346,21 +357,28 @@
       };
 
       if (engineChoice === 'webllm' && llm() && webGpuAvailable !== false) {
+        switchToInstant = false;
         try {
           setAlert(`Writing with ${llm().getModelMeta(selectedModelId).short}…`);
           const result = await llm().generateEmailHtml(payload, {
             modelId: selectedModelId,
-            onProgress: ({ progress, text }) => setProgress(progress, text, true),
+            onProgress: ({ progress, text }) => {
+              if (switchToInstant) throw new Error('Switched to Instant Templates');
+              setProgress(progress, text, true);
+            },
             onToken: (_delta, full) => {
+              if (switchToInstant) throw new Error('Switched to Instant Templates');
               setProgress(1, `Writing your email… (${full.length.toLocaleString()} characters)`, true);
             }
           });
           applyGeneratedHtml(result.html, result.model);
           return;
         } catch (localErr) {
-          console.warn('Smart AI failed, falling back to Instant Templates:', localErr);
+          console.warn('Smart AI skipped or failed, using Instant Templates:', localErr);
           setProgress(0, '', false);
-          setAlert('Smart AI is unavailable right now — finishing with Instant Templates…');
+          setAlert(switchToInstant
+            ? 'Finished with Instant Templates.'
+            : 'Smart AI is taking too long or unavailable — finishing with Instant Templates…');
           const fallback = await runTemplateFallback(payload);
           applyGeneratedHtml(fallback.html, 'Instant Templates');
           return;
