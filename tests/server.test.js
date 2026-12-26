@@ -589,3 +589,41 @@ test('studio: getDesignLimit enforces 5 free, 10 pro, and 20 business saved desi
     store.close();
   }
 });
+
+test('stats: openRate uses unique recipients so 2 sends to 1 person both opened = 100%', async () => {
+  const { createSendRouter } = require('../server/routes/send');
+  const store = openStore(':memory:');
+  try {
+    const user = { id: 'owner-stats', email: 'owner@example.com' };
+    store.identify(user);
+
+    const ev1 = store.reserve(user.id, 'alice@example.com', 'Same Mail', 'camp-1', '');
+    store.finish(ev1, true);
+    store.open(ev1);
+
+    const ev2 = store.reserve(user.id, 'ALICE@example.com', 'Same Mail', 'camp-1', '');
+    store.finish(ev2, true);
+    store.open(ev2);
+
+    const router = createSendRouter(store, (req, _res, next) => { req.user = user; next(); }, (_req, _res, next) => next());
+    const layer = router.stack.find(l => l.route?.path === '/stats' && l.route.methods.get);
+    assert.ok(layer, '/stats route should exist');
+
+    let payload = null;
+    const req = { user };
+    const res = {
+      status() { return this; },
+      json(data) { payload = data; return this; }
+    };
+    const handler = layer.route.stack[layer.route.stack.length - 1].handle;
+    await handler(req, res, () => {});
+
+    assert.equal(payload.summary.totalSent, 2);
+    assert.equal(payload.summary.uniqueSent, 1);
+    assert.equal(payload.summary.uniqueOpens, 1);
+    assert.equal(payload.summary.openRate, 100);
+    assert.equal(payload.summary.clickRate, 0);
+  } finally {
+    store.close();
+  }
+});

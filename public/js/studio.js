@@ -54,16 +54,19 @@
     for (const log of logs) {
       const name = log.campaign || log.subject || 'Unassigned';
       const key = name + ':' + (log.variant || '');
-      if(!grouped.has(key)) grouped.set(key,{name,subject:log.subject,variant:log.variant || '',sent:0,failed:0,open:new Set(),click:new Set()});
+      if(!grouped.has(key)) grouped.set(key,{name,subject:log.subject,variant:log.variant || '',sent:0,failed:0,sentEmails:new Set(),open:new Set(),click:new Set()});
       const record = grouped.get(key);
+      const em = String(log.email || '').toLowerCase();
       if (['sent','failed'].includes(log.type)) record[log.type]++;
-      if (['open','click'].includes(log.type)) record[log.type].add(log.email.toLowerCase());
+      if (log.type === 'sent' && em) record.sentEmails.add(em);
+      if (['open','click'].includes(log.type) && em) record[log.type].add(em);
       if(log.type==='click' && log.url) links.set(log.url,(links.get(log.url)||0)+1);
     }
-    const pct = (n,total)=>total ? Math.round(n*100/total)+'%' : '—';
+    const pct = (n,total)=>total ? Math.min(100,Math.round(n*100/total))+'%' : '—';
     reportRows = [['Campaign','Subject','Variant','Sent','Failed','Unique readers','Unique clickers','Open rate','Click rate']];
     const cards = [...grouped.values()].map(r=>{
-      const reads = pct(r.open.size,r.sent), clicks=pct(r.click.size,r.sent);
+      const denom = r.sentEmails.size || r.sent;
+      const reads = pct(r.open.size,denom), clicks=pct(r.click.size,denom);
       reportRows.push([r.name,r.subject,r.variant,r.sent,r.failed,r.open.size,r.click.size,reads,clicks]);
       const label = STATE.campaigns.find(c=>c.id===r.name)?.name || db.flow.find(f=>f.id===r.name)?.name || r.name;
       return `<section class="studio-metric"><small>${h(label)} ${r.variant?`· Variant ${r.variant}`:''}</small><h3>${h(r.subject)}</h3>
@@ -73,7 +76,7 @@
     reportRows.push([],['Destination','Clicks'],...sorted);
     const heat = sorted.map(([url,n])=>`<div class="studio-heat" style="--heat:${n/sorted[0][1]*85}%"><span>${h(url)}</span><b>${n}</b></div>`).join('');
     return panel('Compare campaigns',button('Download CSV','export')+button('Refresh','refresh'),
-      `<p>Unique readers and clickers divided by successful sends. Privacy settings and automated scans can affect counts.</p>
+      `<p>Unique readers and clickers divided by unique recipients. Privacy settings and automated scans can affect counts.</p>
       <div class="studio-metrics">${cards.join('') || empty('Send a campaign to start comparing engagement.')}</div>`)+
       panel('Link heatmap','',heat || '<p>Tracked links will appear here, ranked by clicks across campaigns.</p>');
   }

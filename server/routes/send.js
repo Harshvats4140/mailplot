@@ -59,19 +59,21 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     const totalSent = sends.length;
     const totalOpens = opens.length;
     const totalClicks = clicks.length;
-    const uniqueOpens = new Set(opens.map(o => o.email.toLowerCase())).size;
-    const uniqueClicks = new Set(clicks.map(c => c.email.toLowerCase())).size;
+    const uniqueSent = new Set(sends.map(s => String(s.email || '').toLowerCase()).filter(Boolean)).size || totalSent;
+    const uniqueOpens = new Set(opens.map(o => String(o.email || '').toLowerCase()).filter(Boolean)).size;
+    const uniqueClicks = new Set(clicks.map(c => String(c.email || '').toLowerCase()).filter(Boolean)).size;
 
     res.status(200).json({
       success: true,
       summary: {
         totalSent,
+        uniqueSent,
         totalOpens,
         uniqueOpens,
         totalClicks,
         uniqueClicks,
-        openRate: totalSent > 0 ? Math.round((uniqueOpens / totalSent) * 100) : 0,
-        clickRate: totalSent > 0 ? Math.round((uniqueClicks / totalSent) * 100) : 0
+        openRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueOpens / uniqueSent) * 100)) : 0,
+        clickRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueClicks / uniqueSent) * 100)) : 0
       },
       logs: logs.slice().reverse()
     });
