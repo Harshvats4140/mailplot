@@ -30,6 +30,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     res.writeHead(200, {
       'Content-Type': 'image/gif',
       'Content-Length': TRACKING_PIXEL.length,
+      'Cross-Origin-Resource-Policy': 'cross-origin',
       'Cache-Control': 'no-store, no-cache, must-revalidate, private',
       'Pragma': 'no-cache',
       'Expires': '0'

@@ -41,17 +41,28 @@ attachAdminStore(store);
 const requireAuth = createRequireAuth(store);
 
 // ── SECURITY HEADERS & CSP ─────────────────────────────────
-const connectSrc = ["'self'", 'https://*.supabase.co', 'wss://*.supabase.co', ...ALLOWED_ORIGINS];
+const connectSrc = [
+  "'self'",
+  'https://*.supabase.co',
+  'wss://*.supabase.co',
+  'https://cdn.jsdelivr.net',
+  'https://huggingface.co',
+  'https://*.huggingface.co',
+  'https://*.hf.co',
+  'https://raw.githubusercontent.com',
+  ...ALLOWED_ORIGINS
+];
 const useHttpsUpgrade = NODE_ENV === 'production' && /^https:\/\//i.test(TRACKING_BASE_URL);
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"], // Remaining small pages still use inline scripts
+      scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'], // Remaining small pages still use inline scripts; wasm-unsafe-eval for on-device AI
       scriptSrcAttr: ["'unsafe-inline'"], // Allow legacy inline event handlers on smaller pages
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
       fontSrc: ["'self'", 'data:'],
+      workerSrc: ["'self'", 'blob:'],
       connectSrc,
       frameSrc: ["'self'", 'blob:', 'data:'],
       objectSrc: ["'none'"],

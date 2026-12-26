@@ -180,14 +180,30 @@ function initMembers() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     showToast('Sample CSV downloaded');
   });
-  document.getElementById('btn-download-sample-xlsx')?.addEventListener('click', () => {
-    if (typeof XLSX === 'undefined') {
+  let _xlsxPromise = null;
+  function ensureXlsxLoaded() {
+    if (typeof XLSX !== 'undefined') return Promise.resolve(true);
+    if (_xlsxPromise) return _xlsxPromise;
+    _xlsxPromise = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'assets/xlsx.full.min.js';
+      s.onload = () => resolve(typeof XLSX !== 'undefined');
+      s.onerror = () => { _xlsxPromise = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return _xlsxPromise;
+  }
+  window.ensureXlsxLoaded = ensureXlsxLoaded;
+
+  document.getElementById('btn-download-sample-xlsx')?.addEventListener('click', async () => {
+    const ok = await ensureXlsxLoaded();
+    if (!ok) {
       showToast('Excel generator unavailable — download Sample CSV instead.', 'warn');
       return;
     }
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(SAMPLE_ROWS);
-    ws['!cols'] = [{ wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 14 }];
+    ws['!cols'] = [{ wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 14 }, { wch: 14 }];
     XLSX.utils.book_append_sheet(wb, ws, 'Members');
     XLSX.writeFile(wb, 'mailpilot-sample-members.xlsx');
     showToast('Sample Excel sheet downloaded');
@@ -810,11 +826,13 @@ function renderParsedPreview(data, label, confirmBtn, infoEl, tableEl, previewWr
 function handleCSVFile(file, previewEl, confirmBtn, infoEl, tableEl, previewWrap) {
   const isExcel = /\.(xlsx|xls)$/i.test(file.name);
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       let csvText = '';
       if (isExcel) {
-        if (typeof XLSX === 'undefined') {
+        const loader = typeof window.ensureXlsxLoaded === 'function' ? window.ensureXlsxLoaded : () => Promise.resolve(typeof XLSX !== 'undefined');
+        const ok = await loader();
+        if (!ok) {
           showToast('Excel parser unavailable — please upload a .csv file.', 'err');
           return;
         }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Page not found — MailPilot Studio</title>
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <link rel="stylesheet" href="css/brand.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #f4f7ff 0%, #eaf0ff 100%);
+      color: #13223e;
+    }
+    .card {
+      width: min(460px, 100%);
+      text-align: center;
+      padding: 36px 28px;
+      border-radius: 22px;
+      background: #ffffff;
+      border: 1px solid #d7e0f5;
+      box-shadow: 0 20px 50px rgba(19, 34, 62, 0.1);
+    }
+    .mascot {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 999px;
+      margin: 0 auto 14px;
+      display: block;
+      border: 3px solid #dbeafe;
+    }
+    .code {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #2959ed;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      letter-spacing: -0.03em;
+    }
+    p {
+      margin: 0 0 24px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: #4f5f7d;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .primary {
+      background: #2959ed;
+      color: #ffffff;
+    }
+    .secondary {
+      background: #f2f5fc;
+      color: #13223e;
+      border: 1px solid #d7e0f5;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="assets/pilot-flight.webp" alt="MailPilot mascot" class="mascot">
+    <div class="code">ERROR 404</div>
+    <h1>Looks like this flight drifted off course</h1>
+    <p>The page you’re looking for doesn’t exist or may have moved. Head back to your workspace to keep flying.</p>
+    <div class="actions">
+      <a href="dashboard.html" class="primary">Go to Dashboard</a>
+      <a href="landing.html" class="secondary">Home</a>
+    </div>
+  </main>
+</body>
+</html>
