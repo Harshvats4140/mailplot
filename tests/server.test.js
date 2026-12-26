@@ -627,3 +627,18 @@ test('stats: openRate uses unique recipients so 2 sends to 1 person both opened 
     store.close();
   }
 });
+
+test('localHtmlAgent: dark themed marriage invitation builds fresh wedding invite instead of echoing old text', () => {
+  const { generateLocalEmailHtml } = require('../server/lib/localHtmlAgent');
+  const html = generateLocalEmailHtml({
+    prompt: 'dark themed marriage invitation',
+    currentHtml: '<html><body><p>light themed marriage invitation</p></body></html>',
+    subject: 'Update from Ascent Circle',
+    orgName: 'Ascent Circle'
+  });
+  assert.ok(html.includes('WEDDING INVITATION'));
+  assert.ok(html.includes('You&#39;re Invited to Celebrate Our Wedding'));
+  assert.ok(!html.includes('light themed marriage invitation'));
+  assert.ok(html.includes('#0d1117') || html.includes('#161b22'));
+  assert.ok(html.includes('Written with Pilot AI Writer'));
+});

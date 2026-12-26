@@ -177,7 +177,7 @@
       nudge.className = 'cp-ai-nudge';
       nudge.innerHTML = `
         <span><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent)"></i> Want it written for you?</span>
-        <button type="button" id="cp-open-ai">Ask AI Agent</button>
+        <button type="button" id="cp-open-ai">Write with Pilot</button>
       `;
       contentTab.prepend(nudge);
       nudge.querySelector('#cp-open-ai')?.addEventListener('click', () => {

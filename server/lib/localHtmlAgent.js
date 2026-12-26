@@ -44,7 +44,9 @@ function isLightThemeRequested(prompt, tone = '') {
 
 function detectTemplateType(prompt) {
   const p = prompt.toLowerCase();
-  if (/(hackathon|workshop|webinar|invite|event|conference|meetup|summit|rsvp|seminar)/.test(p)) return 'event';
+  if (/(wedding|marriage|shaadi|nikah|engagement|reception|bride|groom|baraat|sangeet|haldi|mehendi)/.test(p)) return 'wedding';
+  if (/(birthday|bday|b'day|anniversary|party|celebration|farewell|housewarming)/.test(p)) return 'birthday';
+  if (/(hackathon|workshop|webinar|invite|invitation|event|conference|meetup|summit|rsvp|seminar)/.test(p)) return 'event';
   if (/(newsletter|digest|roundup|monthly|weekly|recap)/.test(p)) return 'newsletter';
   if (/(welcome|onboard|joined|getting started|glad you)/.test(p)) return 'welcome';
   if (/(promo|discount|offer|sale|coupon|deal|launch|% off)/.test(p)) return 'promotion';
@@ -85,11 +87,23 @@ function buildSectionContent(type, { prompt, orgName, accent, textMain, textSub,
   const venueText = extractDetail(prompt, /\b(?:venue|location|where)\s*[:\-]\s*([^\n.;]+)/i);
 
   const labelByType = {
-    event: { badge: 'EVENT INVITATION', headline: "You're Invited to Join Us", cta: 'Reserve Your Spot' },
-    newsletter: { badge: 'MONTHLY DIGEST', headline: `${orgName} Newsletter`, cta: 'Read Full Update' },
-    welcome: { badge: 'WELCOME', headline: `Welcome to ${orgName}!`, cta: 'Get Started' },
-    promotion: { badge: 'SPECIAL OFFER', headline: 'An Exclusive Offer for You', cta: 'Claim Offer Now' },
-    reminder: { badge: 'FRIENDLY REMINDER', headline: 'Quick Follow-Up & Reminder', cta: 'Take Action Now' },
+    wedding: {
+      badge: 'WEDDING INVITATION',
+      headline: "You're Invited to Celebrate Our Wedding",
+      cta: 'RSVP Now',
+      body: 'With the blessings of our families, we joyfully invite you to join us in celebrating this special milestone. Your presence, warmth, and blessings will make our day truly unforgettable.'
+    },
+    birthday: {
+      badge: 'CELEBRATION INVITATION',
+      headline: "You're Invited to Celebrate With Us!",
+      cta: 'Count Me In',
+      body: "We're getting together for a joyful celebration filled with great food, music, laughter, and unforgettable memories — and we'd love to have you there!"
+    },
+    event: { badge: 'EVENT INVITATION', headline: "You're Invited to Join Us", cta: 'Reserve Your Spot', body: 'We are excited to invite you to our upcoming event. Save the details below and confirm your spot early!' },
+    newsletter: { badge: 'MONTHLY DIGEST', headline: `${orgName} Newsletter`, cta: 'Read Full Update', body: '' },
+    welcome: { badge: 'WELCOME', headline: `Welcome to ${orgName}!`, cta: 'Get Started', body: '' },
+    promotion: { badge: 'SPECIAL OFFER', headline: 'An Exclusive Offer for You', cta: 'Claim Offer Now', body: '' },
+    reminder: { badge: 'FRIENDLY REMINDER', headline: 'Quick Follow-Up & Reminder', cta: 'Take Action Now', body: '' },
     announcement: { badge: 'ANNOUNCEMENT', headline: `Important Update from ${orgName}`, cta: 'Learn More', body: '' },
     greeting: {
       badge: 'HELLO',
@@ -105,7 +119,35 @@ function buildSectionContent(type, { prompt, orgName, accent, textMain, textSub,
   if (ctaOverride) meta.cta = ctaOverride;
 
   let extraBlock = '';
-  if (type === 'event') {
+  if (type === 'wedding') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border:1px solid ${border};border-radius:12px">
+        <tr><td style="padding:20px 22px;text-align:center">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:${accent};text-transform:uppercase;margin-bottom:10px">Wedding Details</div>
+          <div style="font-size:18px;font-weight:700;color:${textMain};margin-bottom:12px">Bride &amp; Groom</div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.8;text-align:left">
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Date</strong></td><td style="padding:3px 0">${esc(dateText || 'Add wedding date')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Time</strong></td><td style="padding:3px 0">${esc(timeText || 'Ceremony & Reception time')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Venue</strong></td><td style="padding:3px 0">${esc(venueText || 'Add venue name & address')}</td></tr>
+          </table>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid ${border};font-size:13px;color:${textSub};line-height:1.6">
+            <strong style="color:${textMain}">Dress Code:</strong> Festive / Traditional Elegance
+          </div>
+        </td></tr>
+      </table>`;
+  } else if (type === 'birthday') {
+    extraBlock = `
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border:1px solid ${border};border-radius:12px">
+        <tr><td style="padding:18px 20px">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;color:${accent};text-transform:uppercase;margin-bottom:10px">Party Details</div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;color:${textMain};line-height:1.7">
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Date</strong></td><td style="padding:3px 0">${esc(dateText || 'Add party date')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Time</strong></td><td style="padding:3px 0">${esc(timeText || 'Add start time')}</td></tr>
+            <tr><td width="90" style="color:${textSub};padding:3px 0"><strong>Venue</strong></td><td style="padding:3px 0">${esc(venueText || 'Add venue or location')}</td></tr>
+          </table>
+        </td></tr>
+      </table>`;
+  } else if (type === 'event') {
     extraBlock = `
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background:${cardBg};border:1px solid ${border};border-radius:10px">
         <tr><td style="padding:18px 20px">
@@ -223,7 +265,7 @@ function generateLocalEmailHtml({
   accentColor = '#ffd641'
 }) {
   const isThemeOrStyleEdit = /\b(?:dark|black|light|white|color|accent|unsubscribe|signature|swap|change|update|make it|switch)\b/i.test(prompt);
-  const isNewIntent = /\b(?:say hi|hello|hey|write|create|draft|build|generate)\b/i.test(prompt);
+  const isNewIntent = /\b(?:say hi|hello|hey|write|create|draft|build|generate|wedding|marriage|shaadi|nikah|engagement|reception|birthday|bday|anniversary|party|invite|invitation|newsletter|welcome|announcement|promo|offer|event|hackathon|workshop|webinar|reminder)\b/i.test(prompt);
   if (currentHtml && currentHtml.trim() && isThemeOrStyleEdit && !isNewIntent) {
     return refineExistingHtml({ currentHtml, prompt, tone, accentColor, includeSignature, signatureHtml, includeUnsubscribe });
   }
@@ -247,7 +289,8 @@ function generateLocalEmailHtml({
   const section = buildSectionContent(type, {
     prompt, orgName: cleanOrg, accent, textMain, textSub, cardBg: softBg, border
   });
-  const displayHeadline = subject && !/\{\{/.test(subject) ? subject.trim() : section.headline;
+  const isGenericSubj = !subject || /^update from\b|^new campaign\b|^untitled\b|\{\{/i.test(subject.trim());
+  const displayHeadline = !isGenericSubj ? subject.trim() : section.headline;
   const bodyCopy = section.body || prompt.trim();
   const sigBlock = includeSignature && signatureHtml ? `<div style="margin-top:26px">${signatureHtml}</div>` : '';
   const unsubHtml = includeUnsubscribe
@@ -281,7 +324,7 @@ function generateLocalEmailHtml({
         </td></tr>
         <tr><td style="padding:20px 36px 26px;background:${softBg};border-top:1px solid ${border};text-align:center">
           <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${textMain}"><a href="${esc(cleanOrgUrl)}" style="color:${accent};text-decoration:none">${esc(cleanOrg)}</a></p>
-          <p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">Sent to {{Email}} &middot; Generated with MailPilot HTML Agent</p>
+          <p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">Sent to {{Email}} &middot; Written with Pilot AI Writer</p>
           ${unsubHtml}
         </td></tr>
       </table>

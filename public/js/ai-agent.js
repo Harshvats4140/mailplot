@@ -270,7 +270,8 @@
     STATE.codeEdited = true;
 
     const subjInput = document.getElementById('input-subject');
-    if (subjInput && !subjInput.value.trim()) {
+    const isGenericSubject = !subjInput?.value?.trim() || /^update from\b|^new campaign\b|^untitled\b/i.test(subjInput.value.trim());
+    if (subjInput && (isGenericSubject || !document.getElementById('ai-opt-refine')?.checked)) {
       const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
       if (titleMatch) {
         const decoded = new DOMParser().parseFromString(titleMatch[1], 'text/html').body.textContent.trim();
@@ -291,7 +292,6 @@
     if (typeof saveComposerState === 'function') saveComposerState();
     setAlert(`Written with ${modelLabel}. Applied to your email preview.`);
     if (typeof showToast === 'function') showToast('Email written and applied!');
-    document.getElementById('ai-opt-refine').checked = true;
     document.getElementById('ai-agent-modal')?.classList.remove('open');
   }
 
