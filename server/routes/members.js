@@ -166,7 +166,7 @@ function createMembersRouter(store, requireAuth) {
       const hard = req.body?.hard === true;
       const userScope = !hard && req.body?.scope === 'user';
       const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
-      const ids = [...new Set(rawIds.map(id => String(id || '').trim()).filter(Boolean))];
+      const ids = [...new Set(rawIds.map(id => String(id || '').trim()).filter(id => /^[a-zA-Z0-9_-]{1,120}$/.test(id)))];
       if (!ids.length) {
         return res.status(400).json({ success: false, error: 'No member IDs provided.' });
       }

@@ -216,6 +216,9 @@ function createScheduleRouter(store, requireAuth, startTimer = true) {
       return res.status(400).json({success:false,error:'A/B tests need two recipients and two designs.'});
     }
     if (!subject || !html) return res.status(400).json({ success: false, error: 'Subject and email content are required.' });
+    if (html.length > 500000 || (alternate?.html && alternate.html.length > 500000)) {
+      return res.status(413).json({ success: false, error: 'Email HTML is too large (max 500 KB).' });
+    }
     if (!recipients.length) return res.status(400).json({ success: false, error: 'Select at least one recipient.' });
     if (!Number.isFinite(sendAtMs) || sendAtMs <= Date.now()) {
       return res.status(400).json({ success: false, error: 'Choose a valid future date and time.' });

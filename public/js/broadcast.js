@@ -528,8 +528,11 @@ function addLog(msg, type = 'info') {
   const terminal = document.getElementById('logs-terminal');
   if (!terminal) return;
   const line = document.createElement('div');
-  line.className = `log-line ${type}`;
-  line.innerHTML = `<span class="log-ts">[${ts()}]</span> ${msg}`;
+  line.className = `log-line ${esc(type)}`;
+  const stamp = document.createElement('span');
+  stamp.className = 'log-ts';
+  stamp.textContent = `[${ts()}] `;
+  line.append(stamp, document.createTextNode(String(msg || '')));
   terminal.appendChild(line);
   terminal.scrollTop = terminal.scrollHeight;
 
@@ -1203,8 +1206,11 @@ function initBroadcast() {
         terminal.innerHTML = '';
         savedLogs.forEach(l => {
           const line = document.createElement('div');
-          line.className = `log-line ${l.type}`;
-          line.innerHTML = `<span class="log-ts">[${l.time}]</span> ${l.msg}`;
+          line.className = `log-line ${esc(l.type)}`;
+          const stamp = document.createElement('span');
+          stamp.className = 'log-ts';
+          stamp.textContent = `[${String(l.time || '')}] `;
+          line.append(stamp, document.createTextNode(String(l.msg || '')));
           terminal.appendChild(line);
         });
         terminal.scrollTop = terminal.scrollHeight;

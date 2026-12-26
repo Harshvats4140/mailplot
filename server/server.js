@@ -152,7 +152,7 @@ registerSubscriptions(app, store, requireAuth, isAdminUser);
 app.use(createPreferencesRouter(store, authLimiter));
 app.use(createCampaignsRouter(store, requireAuth));
 app.use(createSettingsRouter(store, requireAuth, sendLimiter));
-app.use(createLogsRouter(requireAuth));
+app.use(createLogsRouter(requireAuth, sendLimiter));
 app.use(createSendRouter(store, requireAuth, sendLimiter));
 app.use(createAiRouter(store, requireAuth, sendLimiter));
 app.use(createAdminsRouter(store, requireAuth));
@@ -162,7 +162,7 @@ app.use(createZohoRouter(store, requireAuth));
 app.use(createTemplatesRouter(store, requireAuth));
 app.use(createStudioRouter(store, requireAuth, publicSignupLimiter));
 app.use(createScheduleRouter(store, requireAuth));
-app.use(createSupportRouter(store, requireAuth));
+app.use(createSupportRouter(store, requireAuth, sendLimiter));
 
 // ── ERROR HANDLER ──────────────────────────────────────────
 app.use((err, req, res, next) => {

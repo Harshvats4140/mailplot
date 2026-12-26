@@ -40,6 +40,9 @@ function resolveCallbackUri(req) {
   return `${resolvePublicBaseUrl(req)}/api/outlook/callback`;
 }
 
+const SAFE_RETURN_PAGES = new Set(['setting.html', 'broadcast.html', 'composer.html', 'dashboard.html', 'profile.html']);
+const sanitizeReturnPage = (page) => SAFE_RETURN_PAGES.has(String(page || '').trim()) ? String(page).trim() : 'setting.html';
+
 function createOutlookRouter(store, requireAuth) {
   const router = express.Router();
 
@@ -65,7 +68,7 @@ function createOutlookRouter(store, requireAuth) {
       });
     }
     const returnOrigin = resolveReturnOrigin(req, String(req.query.returnOrigin || ''));
-    const returnPage = String(req.query.returnPage || 'setting.html');
+    const returnPage = sanitizeReturnPage(req.query.returnPage);
     const redirectUri = resolveCallbackUri(req);
     const state = createOAuthState({ userId: req.user.id, returnOrigin, returnPage });
     const url = buildOutlookAuthUrl(redirectUri, state);
@@ -79,7 +82,7 @@ function createOutlookRouter(store, requireAuth) {
     const targetOrigin = verified?.returnOrigin
       ? resolveReturnOrigin(req, verified.returnOrigin)
       : fallbackOrigin;
-    const targetPage = verified?.returnPage || 'setting.html';
+    const targetPage = sanitizeReturnPage(verified?.returnPage);
 
     const redirectError = (reason) =>
       res.redirect(`${targetOrigin}/${targetPage}?outlook=error&reason=${encodeURIComponent(reason)}`);

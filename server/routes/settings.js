@@ -72,7 +72,23 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       if (!next || typeof next !== 'object' || Array.isArray(next)) {
         return res.status(400).json({ success: false, error: 'Invalid settings.' });
       }
-      const saved = { ...current, ...next };
+      if (JSON.stringify(next).length > 500000) {
+        return res.status(413).json({ success: false, error: 'Settings payload is too large.' });
+      }
+      const FORBIDDEN_KEYS = new Set([
+        '__proto__', 'constructor', 'prototype',
+        'aiApiKey', 'aiProvider', 'aiModel', 'aiBaseUrl',
+        'gmailAccessToken', 'gmailRefreshToken', 'gmailTokenExpiry', 'gmailEmail', 'gmailConnectedAt',
+        'outlookAccessToken', 'outlookRefreshToken', 'outlookTokenExpiry', 'outlookEmail', 'outlookConnectedAt',
+        'zohoAccessToken', 'zohoRefreshToken', 'zohoTokenExpiry', 'zohoAccountId', 'zohoEmail', 'zohoConnectedAt'
+      ]);
+      const safeNext = {};
+      for (const [k, v] of Object.entries(next)) {
+        if (!FORBIDDEN_KEYS.has(k) && /^[a-zA-Z0-9_]{1,48}$/.test(k)) {
+          safeNext[k] = v;
+        }
+      }
+      const saved = { ...current, ...safeNext };
       // Never allow client POST /api/settings to tamper with server-managed OAuth tokens
       saved.gmailAccessToken = current.gmailAccessToken;
       saved.gmailRefreshToken = current.gmailRefreshToken;

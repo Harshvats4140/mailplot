@@ -32,6 +32,9 @@ function resolveCallbackUri(req) {
   return redirectUri || `${resolvePublicBaseUrl(req)}/api/zoho/callback`;
 }
 
+const SAFE_RETURN_PAGES = new Set(['setting.html', 'broadcast.html', 'composer.html', 'dashboard.html', 'profile.html']);
+const sanitizeReturnPage = (page) => SAFE_RETURN_PAGES.has(String(page || '').trim()) ? String(page).trim() : 'setting.html';
+
 function createZohoRouter(store, requireAuth) {
   const router = express.Router();
 
@@ -56,7 +59,7 @@ function createZohoRouter(store, requireAuth) {
       });
     }
     const returnOrigin = resolveReturnOrigin(req, String(req.query.returnOrigin || ''));
-    const returnPage = String(req.query.returnPage || 'setting.html');
+    const returnPage = sanitizeReturnPage(req.query.returnPage);
     const state = createOAuthState({ userId: req.user.id, returnOrigin, returnPage });
     res.json({ success: true, url: buildZohoAuthUrl(resolveCallbackUri(req), state) });
   });
@@ -66,7 +69,7 @@ function createZohoRouter(store, requireAuth) {
     const verified = verifyOAuthState(String(req.query.state || ''));
     const fallbackOrigin = ALLOWED_ORIGINS[0] || resolvePublicBaseUrl(req);
     const targetOrigin = verified?.returnOrigin ? resolveReturnOrigin(req, verified.returnOrigin) : fallbackOrigin;
-    const targetPage = verified?.returnPage || 'setting.html';
+    const targetPage = sanitizeReturnPage(verified?.returnPage);
     const redirectError = (reason) =>
       res.redirect(`${targetOrigin}/${targetPage}?zoho=error&reason=${encodeURIComponent(reason)}`);
 

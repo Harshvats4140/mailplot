@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('node:crypto');
 const { isAdminUser } = require('../middleware/auth');
 
-function createSupportRouter(store, requireAuth) {
+function createSupportRouter(store, requireAuth, writeLimiter = (_req, _res, next) => next()) {
   const router = express.Router();
 
   router.get('/api/support/tickets', requireAuth, (req, res) => {
@@ -16,8 +16,12 @@ function createSupportRouter(store, requireAuth) {
     }
   });
 
-  router.post('/api/support/tickets', requireAuth, (req, res) => {
+  router.post('/api/support/tickets', requireAuth, writeLimiter, (req, res) => {
     try {
+      const existingCount = store.items(req.user.id, 'support_ticket').length;
+      if (existingCount >= 50) {
+        return res.status(429).json({ success: false, error: 'Support ticket limit reached (50 max per account).' });
+      }
       const subject = String(req.body?.subject || '').trim().slice(0, 140);
       const category = String(req.body?.category || 'General').trim().slice(0, 40);
       const message = String(req.body?.message || '').trim().slice(0, 4000);

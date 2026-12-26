@@ -237,8 +237,11 @@
         // ── LOGO UPLOAD ─────────────────────────────────────────────
         function renderLogoPreview() {
             const preview = document.getElementById('logo-preview');
-            if (settings.logo) {
-                preview.innerHTML = `<img src="${settings.logo}" alt="Logo">`;
+            if (settings.logo && /^(?:data:image\/(?:png|jpe?g|gif|webp|svg\+xml);base64,|https?:\/\/)/i.test(String(settings.logo))) {
+                const img = document.createElement('img');
+                img.src = String(settings.logo);
+                img.alt = 'Logo';
+                preview.replaceChildren(img);
             } else {
                 preview.innerHTML = `<i class="fa-solid fa-image"></i>`;
             }
@@ -563,7 +566,11 @@
             if (type === 'success') { color = 'var(--green)'; icon = '✔'; }
             if (type === 'error') { color = 'var(--red2)'; icon = '✘'; }
             if (type === 'warning') { color = 'var(--gold2)'; icon = '⚠'; }
-            logEl.innerHTML += `<div style="color:${color};margin-bottom:0.25rem">[${time}] ${icon} ${msg}</div>`;
+            const entry = document.createElement('div');
+            entry.style.color = color;
+            entry.style.marginBottom = '0.25rem';
+            entry.textContent = `[${time}] ${icon} ${String(msg || '')}`;
+            logEl.appendChild(entry);
             logEl.scrollTop = logEl.scrollHeight;
         }
 
@@ -588,7 +595,7 @@
                 showToast('Supabase connection successful!', 'ok');
             } catch (err) {
                 console.error(err);
-                resultEl.innerHTML = `<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Connection failed: ${err.message || 'Unknown error'}</span>`;
+                resultEl.innerHTML = `<span style="color:var(--red2)"><i class="fa-solid fa-circle-xmark"></i> Connection failed: ${esc(err.message || 'Unknown error')}</span>`;
                 badgeEl.style.display = 'none';
                 showToast('Supabase connection failed', 'err');
             }

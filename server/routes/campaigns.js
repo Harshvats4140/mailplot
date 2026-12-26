@@ -105,7 +105,7 @@ function createCampaignsRouter(store, requireAuth) {
       }
 
       if (!getAll && managerGrants.length) {
-        const ownerIds = [...new Set(managerGrants.map(g => g.ownerId).filter(id => id && id !== userId))];
+        const ownerIds = [...new Set(managerGrants.map(g => String(g.ownerId || '').trim()).filter(id => id && id !== userId && /^[a-zA-Z0-9_-]{1,120}$/.test(id)))];
         if (ownerIds.length) {
           const inList = ownerIds.map(id => `"${id}"`).join(',');
           const mgrRes = await fetch(`${baseUrl}&user_id=in.(${encodeURIComponent(inList)})`, { headers });
@@ -152,11 +152,17 @@ function createCampaignsRouter(store, requireAuth) {
         existingCamps = allLocal.filter(r => r.user_id === userId || isManagerForCampaign(req, r.user_id, r.id));
       } else {
         try {
-          const getRes = await fetch(`${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,name,smtp_pass`, {
-            headers: serviceHeaders()
-          });
-          if (!getRes.ok) throw new Error('Unavailable');
-          const rows = await getRes.json();
+          const requestedIds = [...new Set(campaigns.map(c => c.id).filter(Boolean))];
+          const rows = [];
+          if (requestedIds.length) {
+            const inList = requestedIds.map(id => `"${id}"`).join(',');
+            const getRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/campaigns?select=id,user_id,name,smtp_pass&id=in.(${encodeURIComponent(inList)})`,
+              { headers: serviceHeaders() }
+            );
+            if (!getRes.ok) throw new Error('Unavailable');
+            rows.push(...await getRes.json());
+          }
           for (const r of rows) allExistingIds.set(r.id, r);
           existingCamps = rows.filter(r => r.user_id === userId || isManagerForCampaign(req, r.user_id, r.id));
         } catch {

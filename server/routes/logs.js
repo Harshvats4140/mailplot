@@ -2,7 +2,7 @@ const express = require('express');
 const { SUPABASE_URL } = require('../lib/config');
 const { serviceHeaders, isAdminUser, lookupAuditProfile } = require('../middleware/auth');
 
-function createLogsRouter(requireAuth) {
+function createLogsRouter(requireAuth, writeLimiter = (_req, _res, next) => next()) {
   const router = express.Router();
 
   router.get('/api/logs', requireAuth, async (req, res) => {
@@ -26,9 +26,10 @@ function createLogsRouter(requireAuth) {
     }
   });
 
-  router.post('/api/logs', requireAuth, async (req, res) => {
+  router.post('/api/logs', requireAuth, writeLimiter, async (req, res) => {
     try {
-      const { actionType, details } = req.body;
+      const actionType = String(req.body?.actionType || 'info').trim().slice(0, 60).replace(/[^a-zA-Z0-9_:-]/g, '_') || 'info';
+      const details = String(req.body?.details || '').trim().slice(0, 1000);
       const user = req.user;
       const { userName, userRole } = await lookupAuditProfile(user);
 
@@ -36,8 +37,8 @@ function createLogsRouter(requireAuth) {
         userId: user.id,
         userName,
         userRole,
-        actionType: actionType || 'info',
-        details: details || '',
+        actionType,
+        details,
         timestamp: new Date().toISOString()
       };
 
