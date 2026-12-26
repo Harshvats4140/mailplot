@@ -22,10 +22,10 @@
       <div class="ai-agent-modal" id="ai-agent-modal" role="dialog" aria-modal="true" aria-labelledby="ai-agent-title">
         <div class="ai-agent-dialog">
           <div class="ai-agent-head">
-            <h2 id="ai-agent-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent)"></i> AI HTML Agent</h2>
+            <h2 id="ai-agent-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent)"></i> Pilot AI Writer</h2>
             <div style="display:flex;align-items:center;gap:8px">
               <span class="ai-agent-status" id="ai-agent-status">Checking…</span>
-              <button type="button" class="icon-btn" id="ai-agent-close" aria-label="Close AI Agent">
+              <button type="button" class="icon-btn" id="ai-agent-close" aria-label="Close AI Writer">
                 <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#x"/></svg>
               </button>
             </div>
@@ -34,37 +34,37 @@
             <div class="ai-engine-card">
               <div class="ai-engine-row">
                 <label class="ai-engine-field">
-                  <span>Engine</span>
+                  <span>Mode</span>
                   <select id="ai-engine-select">
-                    <option value="webllm">Local LLM (In-Browser · WebGPU)</option>
-                    <option value="template">Instant Template Agent (No download)</option>
+                    <option value="webllm">Smart AI (On-device)</option>
+                    <option value="template">Instant Templates (No download)</option>
                   </select>
                 </label>
                 <label class="ai-engine-field" id="ai-model-wrap">
-                  <span>Model</span>
+                  <span>Speed</span>
                   <select id="ai-model-select">
                     ${models.map(m => `<option value="${m.id}"${m.id === selectedModel ? ' selected' : ''}>${m.label}</option>`).join('')}
                   </select>
                 </label>
-                <button type="button" class="btn btn-outline btn-sm" id="ai-load-model-btn">Load model</button>
+                <button type="button" class="btn btn-outline btn-sm" id="ai-load-model-btn">Download AI</button>
               </div>
               <div class="ai-progress-wrap" id="ai-progress-wrap" hidden>
                 <div class="ai-progress-bar"><div class="ai-progress-fill" id="ai-progress-fill"></div></div>
                 <div class="ai-progress-text" id="ai-progress-text">Preparing…</div>
               </div>
               <p class="ai-engine-note" id="ai-engine-note">
-                Runs privately in your browser using WebGPU. No API key needed — weights cache locally after the first download.
+                Runs privately on your device. Downloads once for fast reuse.
               </p>
             </div>
             <div>
-              <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px">Starter prompts</div>
+              <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px">Starter ideas</div>
               <div class="ai-chips" id="ai-quick-chips">
                 ${QUICK_PROMPTS.map(([label], i) => `<button type="button" class="ai-chip" data-idx="${i}">${label}</button>`).join('')}
               </div>
             </div>
             <div>
-              <label for="ai-prompt-input" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">Describe the HTML email (or edits to your current HTML)</label>
-              <textarea id="ai-prompt-input" placeholder="e.g. Write a dark-themed Hackathon 2026 invite with yellow CTA button, 3-row agenda table, and greeting for {{Name}}."></textarea>
+              <label for="ai-prompt-input" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">Describe the email you want (or changes to make)</label>
+              <textarea id="ai-prompt-input" placeholder="e.g. Write a dark-themed birthday invite for a friend with RSVP button and greeting for {{Name}}."></textarea>
             </div>
             <div class="ai-options-row">
               <label>Tone
@@ -75,18 +75,18 @@
                   <option value="minimal friendly">Minimal Friendly</option>
                 </select>
               </label>
-              <label><input type="checkbox" id="ai-opt-refine"> Refine current HTML</label>
-              <label><input type="checkbox" id="ai-opt-signature" checked> Include Org Signature</label>
+              <label><input type="checkbox" id="ai-opt-refine"> Update current email</label>
+              <label><input type="checkbox" id="ai-opt-signature" checked> Include signature</label>
               <label><input type="checkbox" id="ai-opt-unsub" checked> Keep unsubscribe link</label>
             </div>
             <div class="ai-alert" id="ai-agent-alert" role="status"></div>
           </div>
           <div class="ai-agent-foot">
-            <span id="ai-agent-foot-note" style="font-size:12.5px;color:var(--text2)">100% local · Zero API key required</span>
+            <span id="ai-agent-foot-note" style="font-size:12.5px;color:var(--text2)">Private &amp; free — powered by MailPilot</span>
             <div class="ai-agent-actions">
               <button type="button" class="btn btn-outline btn-sm" id="ai-agent-cancel">Cancel</button>
               <button type="button" class="btn btn-primary btn-sm" id="ai-agent-generate">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Generate HTML
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Write email
               </button>
             </div>
           </div>
@@ -162,10 +162,10 @@
     if (loadBtn) loadBtn.hidden = !useLocalLlm;
 
     if (!useLocalLlm) {
-      badge.textContent = 'Ready · Template Agent';
+      badge.textContent = 'Ready · Instant Templates';
       badge.className = 'ai-agent-status ready';
-      if (note) note.textContent = 'Instant, zero-download responsive HTML generator. Great for quick templates and older devices.';
-      if (footNote) footNote.textContent = 'Built-in Template Agent · Free, instant, no API key';
+      if (note) note.textContent = 'Instant email designs with no download required. Great for quick drafts on any device.';
+      if (footNote) footNote.textContent = 'Instant Templates — free & private';
       setProgress(0, '', false);
       return;
     }
@@ -176,32 +176,32 @@
     const isThisLoaded = Boolean(loadedId && loadedId === selectedId);
 
     if (webGpuAvailable === false) {
-      badge.textContent = 'WebGPU unavailable · Fallback';
+      badge.textContent = 'Using Instant Templates';
       badge.className = 'ai-agent-status missing';
       if (loadBtn) {
         loadBtn.disabled = true;
-        loadBtn.textContent = 'Unsupported';
+        loadBtn.textContent = 'Unavailable';
       }
-      if (note) note.textContent = 'This browser does not expose WebGPU. Generating will automatically use the built-in Template Agent.';
-      if (footNote) footNote.textContent = 'Auto-fallback to Template Agent · No API key needed';
+      if (note) note.textContent = 'Smart AI is not supported on this device. Writing will automatically use Instant Templates.';
+      if (footNote) footNote.textContent = 'Automatic Instant Templates — free & private';
       return;
     }
 
     if (loadBtn) {
       loadBtn.disabled = false;
-      loadBtn.textContent = isThisLoaded ? 'Unload' : 'Load model';
+      loadBtn.textContent = isThisLoaded ? 'Clear' : 'Download AI';
     }
 
     if (isThisLoaded) {
-      badge.textContent = `Local LLM · ${meta.short}`;
+      badge.textContent = `Ready · ${meta.short}`;
       badge.className = 'ai-agent-status ready';
-      if (note) note.textContent = `${meta.short} is loaded in your browser GPU memory and also powers Subject ideas & Ask Pilot.`;
-      if (footNote) footNote.textContent = `Running ${meta.short} locally in browser · 100% private`;
+      if (note) note.textContent = `${meta.short} is ready on your device and also powers Subject ideas & Ask Pilot.`;
+      if (footNote) footNote.textContent = `Private on-device writing — ${meta.short}`;
     } else {
-      badge.textContent = webGpuAvailable === null ? 'Checking WebGPU…' : `Ready to load · ${meta.short}`;
+      badge.textContent = webGpuAvailable === null ? 'Checking…' : `Not downloaded · ${meta.short}`;
       badge.className = 'ai-agent-status';
-      if (note) note.textContent = `Click "Load model" (or "Generate HTML") to download ${meta.short} (~${meta.approxMB} MB) once into browser cache. No API key needed.`;
-      if (footNote) footNote.textContent = 'In-browser Local LLM (WebGPU) · Zero API key or server cost';
+      if (note) note.textContent = `Click "Download AI" (or "Write email") to save ${meta.short} (~${meta.approxMB} MB) once on your device. Future uses are instant.`;
+      if (footNote) footNote.textContent = 'Private & free — powered by MailPilot';
     }
   }
 
@@ -231,7 +231,7 @@
     if (llm().getLoadedModelId() === selectedId) {
       await llm().unload();
       setProgress(0, '', false);
-      setAlert('Local LLM unloaded from GPU memory.');
+      setAlert('Smart AI cleared from memory.');
       syncEngineUi();
       return;
     }
@@ -239,14 +239,14 @@
     loadBtn.disabled = true;
     if (genBtn) genBtn.disabled = true;
     setAlert('');
-    setProgress(0.02, 'Preparing local model download…', true);
+    setProgress(0.02, 'Preparing Smart AI…', true);
     try {
       await llm().load(selectedId, ({ progress, text }) => setProgress(progress, text, true));
-      setProgress(1, `${llm().getModelMeta(selectedId).short} loaded and ready!`, true);
-      setAlert(`${llm().getModelMeta(selectedId).short} is ready in your browser. Subject ideas and Ask Pilot can also use it.`);
+      setProgress(1, `${llm().getModelMeta(selectedId).short} is ready!`, true);
+      setAlert(`${llm().getModelMeta(selectedId).short} is ready on your device. Subject ideas and Ask Pilot can also use it.`);
     } catch (err) {
       setProgress(0, '', false);
-      setAlert(err.message || 'Could not load local model.', true);
+      setAlert(err.message || 'Could not start Smart AI.', true);
     } finally {
       if (genBtn) genBtn.disabled = false;
       syncEngineUi();
@@ -278,8 +278,8 @@
       document.getElementById('preview-subject').textContent = typeof mergeTags === 'function' ? mergeTags(subjInput.value, member) : subjInput.value;
     }
     if (typeof saveComposerState === 'function') saveComposerState();
-    setAlert(`Generated with ${modelLabel}. Applied to HTML editor and live preview.`);
-    if (typeof showToast === 'function') showToast(`HTML generated with ${modelLabel}!`);
+    setAlert(`Written with ${modelLabel}. Applied to your email preview.`);
+    if (typeof showToast === 'function') showToast('Email written and applied!');
     document.getElementById('ai-opt-refine').checked = true;
     document.getElementById('ai-agent-modal')?.classList.remove('open');
   }
@@ -301,7 +301,7 @@
   async function runGeneration() {
     const prompt = document.getElementById('ai-prompt-input').value.trim();
     if (!prompt) {
-      setAlert('Enter a prompt describing the email HTML you want.', true);
+      setAlert('Describe the email you want to write.', true);
       return;
     }
 
@@ -310,7 +310,7 @@
     const prevLabel = genBtn.innerHTML;
     genBtn.disabled = true;
     if (loadBtn) loadBtn.disabled = true;
-    genBtn.textContent = 'Generating…';
+    genBtn.textContent = 'Writing…';
 
     try {
       const refine = document.getElementById('ai-opt-refine').checked;
@@ -347,29 +347,29 @@
 
       if (engineChoice === 'webllm' && llm() && webGpuAvailable !== false) {
         try {
-          setAlert(`Running ${llm().getModelMeta(selectedModelId).short} locally in your browser…`);
+          setAlert(`Writing with ${llm().getModelMeta(selectedModelId).short}…`);
           const result = await llm().generateEmailHtml(payload, {
             modelId: selectedModelId,
             onProgress: ({ progress, text }) => setProgress(progress, text, true),
             onToken: (_delta, full) => {
-              setProgress(1, `Writing HTML locally… (${full.length.toLocaleString()} chars)`, true);
+              setProgress(1, `Writing your email… (${full.length.toLocaleString()} characters)`, true);
             }
           });
           applyGeneratedHtml(result.html, result.model);
           return;
         } catch (localErr) {
-          console.warn('Local WebLLM failed, falling back to built-in Template Agent:', localErr);
+          console.warn('Smart AI failed, falling back to Instant Templates:', localErr);
           setProgress(0, '', false);
-          setAlert(`Local LLM unavailable (${localErr.message}). Falling back to built-in Template Agent…`);
+          setAlert('Smart AI is unavailable right now — finishing with Instant Templates…');
           const fallback = await runTemplateFallback(payload);
-          applyGeneratedHtml(fallback.html, `${fallback.model} (fallback)`);
+          applyGeneratedHtml(fallback.html, 'Instant Templates');
           return;
         }
       }
 
-      setAlert('Generating responsive HTML with built-in Template Agent…');
+      setAlert('Writing with Instant Templates…');
       const data = await runTemplateFallback(payload);
-      applyGeneratedHtml(data.html, data.model);
+      applyGeneratedHtml(data.html, 'Instant Templates');
     } catch (err) {
       setAlert(`Error: ${err.message}`, true);
     } finally {

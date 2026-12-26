@@ -11,14 +11,14 @@
   const MODELS = [
     {
       id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
-      short: 'Qwen2.5 0.5B',
-      label: 'Qwen2.5 0.5B (Fast · ~400 MB)',
+      short: 'Fast AI',
+      label: 'Fast (~400 MB)',
       approxMB: 400
     },
     {
       id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
-      short: 'Qwen2.5 1.5B',
-      label: 'Qwen2.5 1.5B (Better · ~1 GB)',
+      short: 'Quality AI',
+      label: 'Quality (~1 GB)',
       approxMB: 1000
     }
   ];
@@ -96,7 +96,7 @@
     setSelectedModelId(targetId);
 
     if (engine && loadedModelId === targetId) {
-      if (onProgress) onProgress({ progress: 1, text: `${getModelMeta(targetId).short} ready in browser.` });
+      if (onProgress) onProgress({ progress: 1, text: `${getModelMeta(targetId).short} is ready.` });
       return engine;
     }
 
@@ -105,10 +105,10 @@
     loadingPromise = (async () => {
       const supported = await isWebGPUSupported();
       if (!supported) {
-        throw new Error('WebGPU is not available in this browser. Try Chrome or Edge on desktop, or switch to the Instant Template Agent.');
+        throw new Error('Smart AI is not supported on this device or browser. Try Chrome or Edge on desktop, or switch to Instant Templates.');
       }
 
-      if (onProgress) onProgress({ progress: 0.02, text: 'Loading WebLLM runtime…' });
+      if (onProgress) onProgress({ progress: 0.02, text: 'Preparing Smart AI…' });
       if (!webllmModule) {
         webllmModule = await import(CDN_URL);
       }
@@ -122,10 +122,12 @@
       const nextEngine = await webllmModule.CreateMLCEngine(targetId, {
         initProgressCallback: (report) => {
           if (onProgress) {
-            onProgress({
-              progress: typeof report.progress === 'number' ? report.progress : 0,
-              text: report.text || 'Downloading local model…'
-            });
+            const pct = typeof report.progress === 'number' ? report.progress : 0;
+            const rawText = String(report.text || '').toLowerCase();
+            let friendly = 'Preparing Smart AI…';
+            if (/fetch|download|cache/.test(rawText)) friendly = `Downloading Smart AI… ${Math.round(pct * 100)}%`;
+            else if (/load|init|compil|shader|finish/.test(rawText)) friendly = `Starting Smart AI… ${Math.round(pct * 100)}%`;
+            onProgress({ progress: pct, text: friendly });
           }
         }
       });
@@ -275,12 +277,12 @@
     });
 
     if (!finalHtml) {
-      throw new Error('Local model did not return valid HTML. Try Qwen2.5 1.5B or rephrase your prompt.');
+      throw new Error('Smart AI could not finish this design. Try Quality mode or rephrase your description.');
     }
 
     return {
       html: finalHtml,
-      model: `${getModelMeta(loadedModelId).short} (Local Browser LLM)`
+      model: 'Pilot Smart AI'
     };
   }
 
@@ -296,7 +298,7 @@
     if (lines.length < 3) return null;
     return {
       answer: lines.slice(0, 4).join('\n'),
-      mode: `${getModelMeta(loadedModelId).short} (Local LLM)`
+      mode: 'Pilot Smart AI'
     };
   }
 
@@ -311,7 +313,7 @@
     if (!raw) return null;
     return {
       answer: raw,
-      mode: `${getModelMeta(loadedModelId).short} (Local LLM)`
+      mode: 'Pilot Smart AI'
     };
   }
 
