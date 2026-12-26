@@ -71,6 +71,7 @@
   let switchToInstant = false;
   let captionTimer = 0;
   let captionIdx = 0;
+  let loungeActive = false;
   let loungeTab = 'quiz';
   let quizIdx = 0;
   let quizScore = 0;
@@ -174,6 +175,8 @@
   function startLounge() {
     const lounge = document.getElementById('ai-lounge');
     if (lounge) lounge.hidden = false;
+    if (loungeActive) return;
+    loungeActive = true;
     renderLoungeTab();
     if (!captionTimer) {
       const capEl = document.getElementById('ai-caption');
@@ -192,6 +195,7 @@
   }
 
   function stopLounge() {
+    loungeActive = false;
     if (captionTimer) { clearInterval(captionTimer); captionTimer = 0; }
     const lounge = document.getElementById('ai-lounge');
     if (lounge) lounge.hidden = true;
