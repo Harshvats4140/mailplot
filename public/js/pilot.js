@@ -53,7 +53,7 @@ const Pilot = (() => {
     const steps=[
       ['Connect a sender','Use Email Connection in Settings to choose Gmail, Outlook, Zoho or a manual connection.','setting.html#smtp','Open settings'],
       ['Build an audience','Add your own email for a test, import a list or create a signup form in Campaign tools.','members.html','Open members'],
-      ['Design an email','Open Block builder, add your content and preview it for a contact. More actions lets you publish a design.','composer.html','Open composer'],
+      ['Design an email','Write your message, customize the look, and preview it for a contact. Click Publish design in the toolbar when ready.','composer.html','Open composer'],
       ['Review and send','Review your audience and merge fields. Send yourself a test before scheduling a broadcast.','broadcast.html','Open broadcast'],
       ['Compare results','Explore your calendar, automation rules and campaign reports from one place.','studio.html#reports','View reports']
     ];

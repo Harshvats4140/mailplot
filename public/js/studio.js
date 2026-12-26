@@ -118,7 +118,7 @@
     return el;
   }
   function workflow() {
-    if(!db.design.length) return modal('Publish a design first','<p>Use More actions → Publish design in Composer, then return here to create your first sequence.</p><a class="btn btn-primary" href="composer.html">Open composer</a>');
+    if(!db.design.length) return modal('Publish a design first','<p>Click <strong>Publish design</strong> in the Composer toolbar, then return here to create your first sequence.</p><a class="btn btn-primary" href="composer.html">Open composer</a>');
     const el = popup('New automation',input('name','Sequence name')+select('trigger','Start when',{welcome:'A member joins',birthday:'A member has a birthday'})+group()+
       '<p>Each delay is measured from the trigger. Day 0 sends on the same day.</p><div class="pilot-stack" id="flow-steps"></div><button type="button" class="btn btn-outline">+ Add follow-up</button>',
       'Activate sequence',(values,f)=>change({kind:'flow',name:values.name,trigger:values.trigger,group:values.group,
