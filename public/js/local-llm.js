@@ -423,6 +423,7 @@
 
     return {
       html: renderEmailFromCopy(copy, options),
+      copy,
       model: 'Pilot Smart AI'
     };
   }

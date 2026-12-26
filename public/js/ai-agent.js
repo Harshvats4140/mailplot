@@ -511,21 +511,52 @@
     }
   }
 
-  function applyGeneratedHtml(html, modelLabel) {
+  function extractContentFromHtml(html) {
+    try {
+      const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+      const subject = (doc.querySelector('title')?.textContent || '').trim();
+      const headline = (doc.querySelector('h1, h2')?.textContent || '').trim();
+      const paragraphs = [...doc.querySelectorAll('p')]
+        .map(p => p.textContent.replace(/\s+/g, ' ').trim())
+        .filter(t => t && !/^hi\s+/i.test(t) && !/^sent to\s+/i.test(t) && !/unsubscribe/i.test(t) && t.length > 20);
+      const body = paragraphs[0] || '';
+      const cta = (doc.querySelector('td a[target="_blank"]')?.textContent || '').trim();
+      return { subject, headline, body, cta };
+    } catch {
+      return {};
+    }
+  }
+
+  function setInputVal(id, value) {
+    const el = document.getElementById(id);
+    if (!el || value === undefined || value === null || String(value).trim() === '') return;
+    el.value = String(value).trim();
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function applyGeneratedHtml(html, modelLabel, copy = null) {
     const codeArea = document.getElementById('code-textarea');
     if (codeArea) codeArea.value = html;
+
+    const extracted = extractContentFromHtml(html);
+    const nextSubject = (copy?.subject || extracted.subject || '').trim();
+    const nextHeadline = (copy?.headline || extracted.headline || '').trim();
+    const nextBody = (copy?.body || extracted.body || '').trim();
+    const nextCta = (copy?.cta || extracted.cta || '').trim();
+
+    // Always sync Subject Line AND Write-tab email content fields with the generated email
+    if (nextSubject) setInputVal('input-subject', nextSubject);
+    if (nextHeadline) setInputVal('input-title', nextHeadline);
+    if (nextBody) setInputVal('input-body', nextBody);
+    if (nextCta) setInputVal('input-btn-text', nextCta);
+    if (copy?.date) setInputVal('input-event-date', copy.date);
+    if (copy?.time) setInputVal('input-event-time', copy.time);
+    if (copy?.venue) setInputVal('input-event-location', copy.venue);
+
+    // Keep custom HTML active (after input events so listeners don't overwrite generated design)
     STATE.codeEdited = true;
 
     const subjInput = document.getElementById('input-subject');
-    const isGenericSubject = !subjInput?.value?.trim() || /^update from\b|^new campaign\b|^untitled\b/i.test(subjInput.value.trim());
-    if (subjInput && (isGenericSubject || !document.getElementById('ai-opt-refine')?.checked)) {
-      const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-      if (titleMatch) {
-        const decoded = new DOMParser().parseFromString(titleMatch[1], 'text/html').body.textContent.trim();
-        if (decoded) subjInput.value = decoded;
-      }
-    }
-
     const iframe = document.getElementById('email-preview-iframe');
     const member = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
     if (iframe && typeof mergeTags === 'function') {
@@ -537,9 +568,9 @@
       document.getElementById('preview-subject').textContent = typeof mergeTags === 'function' ? mergeTags(subjInput.value, member) : subjInput.value;
     }
     if (typeof saveComposerState === 'function') saveComposerState();
-    setAlert(`Written with ${modelLabel}. Applied to your email preview.`);
+    setAlert(`Written with ${modelLabel}. Subject and email content updated.`);
     stopLounge();
-    if (typeof showToast === 'function') showToast('Email written and applied!');
+    if (typeof showToast === 'function') showToast('Subject & email content applied!');
     document.getElementById('ai-agent-modal')?.classList.remove('open');
   }
 
@@ -595,7 +626,7 @@
         prompt,
         tone,
         currentHtml: refine ? (codeArea?.value || '') : '',
-        subject: document.getElementById('input-subject')?.value || '',
+        subject: refine ? (document.getElementById('input-subject')?.value || '') : '',
         includeSignature,
         signatureHtml: sigHtml,
         includeUnsubscribe,
@@ -620,7 +651,7 @@
               setProgress(pct, 'Writing your email copy…', true);
             }
           });
-          applyGeneratedHtml(result.html, result.model);
+          applyGeneratedHtml(result.html, result.model, result.copy || null);
           return;
         } catch (localErr) {
           console.warn('Smart AI skipped or failed, using Instant Templates:', localErr);
