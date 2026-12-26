@@ -235,6 +235,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         return rows.length;
       });
     },
+    kvStatus: () => (kvEnabled ? 'ok' : 'disabled'),
     close: () => db.close(),
     identify({id,email}) {
       const res = run(`INSERT INTO accounts(id,email) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email

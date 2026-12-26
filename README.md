@@ -157,6 +157,12 @@ node scripts/readme-art.js   # Regenerate all 6 full-3D SVG scenes + stills
 - `docs/` — 6 self-contained animated 3D SVGs and `prefers-reduced-motion` stills
 - `tests/` — server and Studio workflow tests
 
+## Support the Project
+
+If MailPilot Studio saves you time, feel free to send a coffee via UPI:
+
+**UPI ID:** `harshvats4140@oksbi` · [☕ Pay via UPI](upi://pay?pa=harshvats4140@oksbi&pn=Harsh%20Vats&cu=INR&tn=Coffee%20for%20MailPilot%20Studio)
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/footer-still.svg">
   <img src="docs/footer.svg" width="100%" alt="MailPilot Studio — Powered by Ascent Circle">

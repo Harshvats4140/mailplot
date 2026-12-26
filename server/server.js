@@ -138,6 +138,7 @@ app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
       db: dbOk ? 'ok' : 'degraded',
+      kvSync: typeof store.kvStatus === 'function' ? store.kvStatus() : 'unknown',
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     });

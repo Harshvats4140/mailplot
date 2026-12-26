@@ -176,6 +176,21 @@
             <div id="support-tickets-list" style="display:grid;gap:8px;font-size:13px;color:var(--text2)">Loading…</div>
           </div>
         </section>
+
+        <!-- Buy Me a Coffee (UPI) -->
+        <section style="grid-column:1 / -1;border:1px solid var(--border);border-radius:16px;padding:18px 22px;background:linear-gradient(135deg,rgba(245,166,35,0.12),rgba(79,142,247,0.06));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap" id="coffee-card">
+          <div style="display:flex;align-items:center;gap:12px;min-width:240px;flex:1">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(245,166,35,0.22);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">☕</div>
+            <div>
+              <strong style="font-size:15px;color:var(--text)">Enjoying MailPilot Studio? Send me a coffee!</strong>
+              <p style="margin:2px 0 0;font-size:13px;color:var(--text2)">MailPilot is free to use. If it saved you time, you can support development via UPI: <code style="font-weight:700;color:var(--text)">harshvats4140@oksbi</code></p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <a class="btn btn-primary btn-sm" href="upi://pay?pa=harshvats4140@oksbi&amp;pn=Harsh%20Vats&amp;cu=INR&amp;tn=Coffee%20for%20MailPilot%20Studio">☕ Pay via UPI</a>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-copy-upi"><i class="fa-solid fa-copy"></i> Copy UPI ID</button>
+          </div>
+        </section>
       </div>
     </div>
   </main>

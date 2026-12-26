@@ -124,6 +124,14 @@
     initFaqSearch();
     initForm();
     document.getElementById('sup-refresh-btn')?.addEventListener('click', loadTickets);
+    document.getElementById('btn-copy-upi')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('harshvats4140@oksbi');
+        showToast('UPI ID copied: harshvats4140@oksbi');
+      } catch {
+        prompt('Copy UPI ID:', 'harshvats4140@oksbi');
+      }
+    });
     setTimeout(loadTickets, 600);
   });
 })();
