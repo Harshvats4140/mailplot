@@ -53,6 +53,26 @@ test('encrypted SQLite backup restores a consistent database snapshot', async ()
   }
 });
 
+test('backup health reports a safe failure category without exposing storage details', async () => {
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'mailpilot-backup-error-'));
+  const store = openStore(path.join(workspace, 'source.sqlite'));
+  const manager = createBackupManager({
+    store,
+    enabled: true,
+    tempDirectory: workspace,
+    upload: async () => { throw new Error('Could not create backup bucket (HTTP 403).'); }
+  });
+
+  try {
+    await assert.rejects(manager.runNow(), /Could not create backup bucket/);
+    assert.equal(manager.status().state, 'error');
+    assert.equal(manager.status().lastErrorCode, 'BACKUP_BUCKET_CREATE_FAILED');
+  } finally {
+    store.close();
+    await fs.rm(workspace, { recursive: true, force: true });
+  }
+});
+
 test('encrypted backup authentication rejects tampering and removes partial restore output', async () => {
   const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'mailpilot-backup-integrity-'));
   const source = path.join(workspace, 'source.txt');

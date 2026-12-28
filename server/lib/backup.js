@@ -251,6 +251,29 @@ function enabledByEnvironment() {
   return process.env.NODE_ENV === 'production';
 }
 
+function backupErrorCode(error) {
+  const message = String(error?.message || '').toLowerCase();
+  const known = [
+    [/backup encryption key is not configured/, 'BACKUP_ENCRYPTION_KEY_MISSING'],
+    [/supabase url is required/, 'BACKUP_SUPABASE_URL_MISSING'],
+    [/supabase server key is required/, 'BACKUP_SUPABASE_KEY_MISSING'],
+    [/could not verify backup bucket/, 'BACKUP_BUCKET_CHECK_FAILED'],
+    [/could not create backup bucket/, 'BACKUP_BUCKET_CREATE_FAILED'],
+    [/backup bucket must be private/, 'BACKUP_BUCKET_NOT_PRIVATE'],
+    [/backup storage upload failed/, 'BACKUP_STORAGE_UPLOAD_FAILED'],
+    [/backup manifest read failed/, 'BACKUP_MANIFEST_READ_FAILED'],
+    [/backup retention cleanup failed/, 'BACKUP_RETENTION_CLEANUP_FAILED'],
+    [/database backup is not available/, 'BACKUP_DATABASE_UNAVAILABLE'],
+    [/backup file is truncated|backup file format is unsupported/, 'BACKUP_FILE_INVALID']
+  ];
+  const match = known.find(([pattern]) => pattern.test(message));
+  if (match) return match[1];
+  if (typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)) {
+    return `BACKUP_${error.code}`;
+  }
+  return 'BACKUP_FAILED';
+}
+
 function createBackupManager({
   store,
   enabled = enabledByEnvironment(),
@@ -271,6 +294,7 @@ function createBackupManager({
     lastAttemptAt: null,
     lastSuccessAt: null,
     lastErrorAt: null,
+    lastErrorCode: null,
     lastBytes: null,
     lastObject: null
   };
@@ -303,6 +327,7 @@ function createBackupManager({
         const uploaded = await upload(artifactPath);
         state.lastSuccessAt = new Date(now()).toISOString();
         state.lastErrorAt = null;
+        state.lastErrorCode = null;
         state.lastBytes = uploaded.bytes;
         state.lastObject = uploaded.objectPath;
         logger.info('database_backup_completed', {
@@ -314,10 +339,11 @@ function createBackupManager({
         return uploaded;
       } catch (error) {
         state.lastErrorAt = new Date(now()).toISOString();
+        state.lastErrorCode = backupErrorCode(error);
         logger.error('database_backup_failed', {
           backup_id: backupId,
           error_name: error?.name || 'Error',
-          error_code: error?.code || 'BACKUP_FAILED'
+          error_code: state.lastErrorCode
         });
         scheduleRetry();
         throw error;
