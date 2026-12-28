@@ -160,6 +160,11 @@ function initSidebar() {
           <a href="privacy.html">Privacy</a>
           <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
         </nav>
+        <nav class="brand-footer-socials" aria-label="Ascent Circle social links">
+          <a href="https://www.linkedin.com/company/the-ascent-circle" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="https://www.instagram.com/ascent_circle" target="_blank" rel="noopener noreferrer">Instagram</a>
+          <a href="https://chat.whatsapp.com/J418QS1U5nHAwemLw2TWXs" target="_blank" rel="noopener noreferrer">WhatsApp community</a>
+        </nav>
       </footer>
       <div class="sidebar-footer">
         <div id="mp-user-dropdown" hidden>

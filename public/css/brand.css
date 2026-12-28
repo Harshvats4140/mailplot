@@ -41,6 +41,41 @@ pre, code { max-width: 100%; overflow-wrap: anywhere; }
 }
 :is(.wordmark, .sidebar-brand, .legal-brand, .lp-brand) img { width: 1.7em; height: 1.7em; }
 
+.brand-footer-socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.brand-footer-socials a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--border, #d7e0f5);
+  border-radius: 999px;
+  background: var(--surface, #f5f7fc);
+  color: var(--accent, var(--brand, #2959ed));
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.brand-footer-socials a:hover {
+  border-color: var(--accent, var(--brand, #2959ed));
+  background: var(--tint, #ebf1ff);
+  color: var(--accent, var(--brand, #2959ed));
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.brand-footer-socials a:focus-visible {
+  outline: 3px solid var(--brand-ring, #376bfa24);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
