@@ -3,6 +3,9 @@ process.env.MAILPILOT_DB = ':memory:';
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {
   createIdempotencyMiddleware,
   scopedKey
@@ -77,6 +80,37 @@ test('send idempotency fails closed when production has no shared store or key',
   await middleware(request(), noStoreRes, () => assert.fail('missing store should not run'));
   assert.equal(noStoreRes.statusCode, 503);
   assert.equal(noStoreRes.body.code, 'IDEMPOTENCY_STORE_UNAVAILABLE');
+});
+
+test('production send idempotency uses persistent SQLite without depending on Redis', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailpilot-idempotency-'));
+  const store = openStore(path.join(directory, 'send.sqlite'));
+  try {
+    const middleware = createIdempotencyMiddleware({
+      required: true,
+      production: true,
+      persistentStore: store,
+      forcePersistentStore: true,
+      clientProvider: () => { throw new Error('Redis must not be needed for email sends.'); }
+    });
+    const firstRes = response();
+    let firstNext = 0;
+    await middleware(request(), firstRes, () => { firstNext++; });
+    assert.equal(firstNext, 1);
+    firstRes.status(202).json({ success: true, messageId: 'mail-1' });
+    await new Promise(resolve => setImmediate(resolve));
+
+    const retryRes = response();
+    let retryNext = 0;
+    await middleware(request(), retryRes, () => { retryNext++; });
+    assert.equal(retryNext, 0);
+    assert.equal(retryRes.statusCode, 202);
+    assert.deepEqual(retryRes.body, { success: true, messageId: 'mail-1' });
+    assert.equal(retryRes.headers['Idempotency-Replayed'], 'true');
+  } finally {
+    store.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('idempotency scopes are isolated by user, route, and key', () => {

@@ -62,6 +62,17 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     CREATE INDEX IF NOT EXISTS mail_period ON mail_events(owner,timestamp);
     CREATE INDEX IF NOT EXISTS mail_owner_hidden_period ON mail_events(owner,hidden,timestamp DESC,id DESC);
     CREATE INDEX IF NOT EXISTS mail_timestamp_owner_kind ON mail_events(timestamp,owner,kind);
+    CREATE TABLE IF NOT EXISTS request_deduplication (
+      key TEXT PRIMARY KEY, body_hash TEXT NOT NULL, state TEXT NOT NULL,
+      status INTEGER, response_body TEXT, started_at INTEGER NOT NULL,
+      completed_at INTEGER, expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS request_deduplication_expiry ON request_deduplication(expires_at);
+    CREATE TABLE IF NOT EXISTS oauth_handoffs (
+      id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, provider TEXT NOT NULL,
+      payload TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS oauth_handoffs_expiry ON oauth_handoffs(expires_at);
   `);
   // Migration for existing SQLite files missing the click URL column
   try { db.exec('ALTER TABLE mail_events ADD COLUMN url TEXT'); } catch { /* already exists */ }
@@ -81,21 +92,48 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   const kvUrl = process.env.SUPABASE_URL || '';
   const kvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   let kvEnabled = Boolean(location !== ':memory:' && kvUrl && kvKey);
+  let kvState = kvEnabled ? 'configured' : 'disabled';
+  const kvRequestTimeoutMs = 15000;
   const kvHeaders = (extra = {}) => ({
     apikey: kvKey,
     Authorization: `Bearer ${kvKey}`,
     'Content-Type': 'application/json',
     ...extra
   });
+  function noteKvResponse(response, operation) {
+    if (response.status === 404) {
+      kvEnabled = false;
+      kvState = 'disabled';
+      logger.error('supabase_kv_table_missing', { operation });
+    } else if (!response.ok) {
+      kvState = 'degraded';
+      logger.warn('supabase_kv_request_failed', { operation, http_status: response.status });
+    } else {
+      kvState = 'ok';
+    }
+    return response;
+  }
+  function noteKvFailure(operation, error) {
+    kvState = 'degraded';
+    logger.warn('supabase_kv_request_failed', {
+      operation,
+      error_name: error?.name || 'Error',
+      error_code: error?.code || 'KV_REQUEST_FAILED'
+    });
+  }
+  function kvFetch(url, options = {}) {
+    return fetch(url, {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(kvRequestTimeoutMs)
+    });
+  }
   function syncKvUpsert(owner, kind, id, payload) {
     if (!kvEnabled || !kvSyncedKinds.has(kind)) return;
-    fetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
+    kvFetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
       method: 'POST',
       headers: kvHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
       body: JSON.stringify([{ owner, kind, id: id || '', payload, updated_at: new Date().toISOString() }])
-    }).then(r => {
-      if (r.status === 404) kvEnabled = false;
-    }).catch(() => { /* best-effort background sync */ });
+    }).then(r => noteKvResponse(r, 'upsert')).catch(error => noteKvFailure('upsert', error));
   }
   function syncKvUpsertBatch(records) {
     if (!kvEnabled || !records.length) return;
@@ -107,35 +145,29 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       updated_at: new Date().toISOString()
     }));
     for (let i = 0; i < rows.length; i += 200) {
-      fetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
+      kvFetch(`${kvUrl}/rest/v1/app_kv?on_conflict=owner,kind,id`, {
         method: 'POST',
         headers: kvHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
         body: JSON.stringify(rows.slice(i, i + 200))
-      }).then(r => {
-        if (r.status === 404) kvEnabled = false;
-      }).catch(() => { /* best-effort background batch sync */ });
+      }).then(r => noteKvResponse(r, 'upsert_batch')).catch(error => noteKvFailure('upsert_batch', error));
     }
   }
   function syncKvDelete(owner, kind, id) {
     if (!kvEnabled || !kvSyncedKinds.has(kind)) return;
-    fetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=eq.${encodeURIComponent(id || '')}`, {
+    kvFetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=eq.${encodeURIComponent(id || '')}`, {
       method: 'DELETE',
       headers: kvHeaders()
-    }).then(r => {
-      if (r.status === 404) kvEnabled = false;
-    }).catch(() => { /* best-effort */ });
+    }).then(r => noteKvResponse(r, 'delete')).catch(error => noteKvFailure('delete', error));
   }
   function syncKvDeleteBatch(owner, kind, ids) {
     if (!kvEnabled || !kvSyncedKinds.has(kind) || !ids.length) return;
     for (let i = 0; i < ids.length; i += 200) {
       const group = ids.slice(i, i + 200);
       const quoted = group.map(id => `"${String(id).replace(/"/g, '""')}"`).join(',');
-      fetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=in.(${encodeURIComponent(quoted)})`, {
+      kvFetch(`${kvUrl}/rest/v1/app_kv?owner=eq.${encodeURIComponent(owner)}&kind=eq.${encodeURIComponent(kind)}&id=in.(${encodeURIComponent(quoted)})`, {
         method: 'DELETE',
         headers: kvHeaders()
-      }).then(r => {
-        if (r.status === 404) kvEnabled = false;
-      }).catch(() => { /* best-effort batch delete */ });
+      }).then(r => noteKvResponse(r, 'delete_batch')).catch(error => noteKvFailure('delete_batch', error));
     }
   }
   const run = (sql,...args) => db.prepare(sql).run(...args);
@@ -238,6 +270,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   }
 
   return {
+    isPersistent: () => location !== ':memory:',
     contacts(user,admin) {
       const rows = (admin ? all('SELECT * FROM directory ORDER BY added DESC,id') :
         all('SELECT * FROM directory WHERE owner=? AND hidden=0 ORDER BY added DESC,id',user.id)).map(contact);
@@ -350,7 +383,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       syncContacts(updated);
       return updated.length;
     },
-    kvStatus: () => (kvEnabled ? 'ok' : 'disabled'),
+    kvStatus: () => kvState,
     backupTo: destination => backup(db, destination),
     close: () => db.close(),
     identify({id,email}) {
@@ -437,6 +470,65 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     finish(key,success) {
       run("UPDATE mail_events SET kind=? WHERE id=? AND kind='pending'",success?'sent':'failed',key);
       if (success) syncEvent(key);
+    },
+    claimIdempotency(key,bodyHash,startedAt,ttlSeconds) {
+      return atomic(() => {
+        run('DELETE FROM request_deduplication WHERE expires_at<=?', startedAt);
+        const existing = get('SELECT * FROM request_deduplication WHERE key=?', key);
+        if (existing) {
+          const record = {
+            bodyHash: existing.body_hash,
+            state: existing.state,
+            status: existing.status,
+            startedAt: existing.started_at,
+            completedAt: existing.completed_at
+          };
+          if (existing.response_body !== null) record.body = JSON.parse(existing.response_body);
+          return { claimed: false, record };
+        }
+        run('INSERT INTO request_deduplication (key,body_hash,state,started_at,expires_at) VALUES(?,?,\'processing\',?,?)',
+          key, bodyHash, startedAt, startedAt + ttlSeconds * 1000);
+        return { claimed: true, record: { bodyHash, state: 'processing', startedAt } };
+      });
+    },
+    completeIdempotency(key,record) {
+      const responseBody = Object.hasOwn(record, 'body') ? JSON.stringify(record.body) : null;
+      const updated = run(`UPDATE request_deduplication
+        SET state='complete',status=?,response_body=?,completed_at=?,expires_at=?
+        WHERE key=? AND body_hash=? AND state='processing'`,
+        record.status, responseBody, record.completedAt, record.expiresAt, key, record.bodyHash);
+      return updated.changes === 1;
+    },
+    createOAuthHandoff(idHash,userId,provider,payload,ttlMs=120000) {
+      if (!idHash || !userId || !['gmail','outlook','zoho'].includes(provider)) return false;
+      const createdAt = Date.now();
+      return atomic(() => {
+        run('DELETE FROM oauth_handoffs WHERE expires_at<=?', createdAt);
+        run('INSERT INTO oauth_handoffs (id_hash,user_id,provider,payload,created_at,expires_at) VALUES(?,?,?,?,?,?)',
+          idHash, String(userId), provider, JSON.stringify(payload), createdAt, createdAt + ttlMs);
+        return true;
+      });
+    },
+    completeOAuthHandoff(idHash,userId,provider,now=Date.now()) {
+      if (!idHash || !userId || !['gmail','outlook','zoho'].includes(provider)) return null;
+      const result = atomic(() => {
+        run('DELETE FROM oauth_handoffs WHERE expires_at<=?', now);
+        const row = get('SELECT payload FROM oauth_handoffs WHERE id_hash=? AND user_id=? AND provider=? AND expires_at>?',
+          idHash, String(userId), provider, now);
+        if (!row) return null;
+        const patch = JSON.parse(row.payload);
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return null;
+        const currentRow = get('SELECT payload FROM workspace WHERE owner=? AND kind=? AND id=?', String(userId), 'settings', '');
+        const current = currentRow ? JSON.parse(currentRow.payload) : {};
+        const next = { ...current, ...patch };
+        run('INSERT INTO workspace(owner,kind,id,payload) VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload',
+          String(userId), 'settings', '', JSON.stringify(next));
+        const removed = run('DELETE FROM oauth_handoffs WHERE id_hash=? AND user_id=? AND provider=?',
+          idHash, String(userId), provider);
+        return removed.changes === 1 ? { patch, settings: next } : null;
+      });
+      if (result) syncKvUpsert(String(userId), 'settings', '', result.settings);
+      return result?.patch || null;
     },
     open(key) {
       const eventId = randomUUID();
@@ -526,11 +618,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         let offset = 0;
         const pageSize = 1000;
         while (offset < 50000) {
-          const res = await fetch(`${kvUrl}/rest/v1/app_kv?select=owner,kind,id,payload&order=owner,kind,id&limit=${pageSize}&offset=${offset}`, {
+          const res = noteKvResponse(await kvFetch(`${kvUrl}/rest/v1/app_kv?select=owner,kind,id,payload&order=owner,kind,id&limit=${pageSize}&offset=${offset}`, {
             headers: kvHeaders()
-          });
+          }), 'hydrate');
           if (!res.ok) {
-            if (res.status === 404) kvEnabled = false;
             return total;
           }
           const rows = await res.json();
@@ -563,8 +654,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           if (rows.length < pageSize) break;
           offset += pageSize;
         }
+        if (kvEnabled) kvState = 'ok';
         return total;
-      } catch {
+      } catch (error) {
+        noteKvFailure('hydrate', error);
         return 0;
       }
     },

@@ -617,6 +617,28 @@ async function getAuthHeaders(customHeaders = {}) {
   return headers;
 }
 
+async function completeOAuthHandoff(provider, handoff) {
+  if (!['gmail', 'outlook', 'zoho'].includes(provider) || typeof handoff !== 'string' || !handoff) {
+    return { success: false, error: 'This connection link is invalid. Please connect your account again.' };
+  }
+  try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    const response = await fetch(`${window.API_BASE_URL}/api/${provider}/complete`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ handoff })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) {
+      return { success: false, error: result.error || 'Could not finish connecting your account. Please try again.' };
+    }
+    return { success: true, email: result.email || '' };
+  } catch {
+    return { success: false, error: 'The connection could not be completed. Please check your internet connection and try again.' };
+  }
+}
+window.completeOAuthHandoff = completeOAuthHandoff;
+
 async function fetchMembersFromSupabase() {
   try {
     const table = getSupabaseTableName();

@@ -13,6 +13,7 @@ process.env.PREFERENCE_SECRET = 'test-preference-secret-hmac';
 const { openStore } = require('../server/store');
 const { encrypt, decrypt, createPreferenceToken, verifyPreferenceToken, signClickUrl, verifyClickUrl } = require('../server/lib/crypto');
 const { buildZohoAuthUrl } = require('../server/lib/zohoApi');
+const { createOAuthHandoffId, hashOAuthHandoffId, completeOAuthHandoff } = require('../server/lib/oauthHandoff');
 
 test('crypto: click URL HMAC signs, verifies, rejects tampering and unsafe schemes', () => {
   const sig = signClickUrl('evt-1', 'https://ascentcircle.in/event');
@@ -78,6 +79,26 @@ test('gmailApi: OAuth state signs, verifies, rejects tampering and expiry', () =
   assert.equal(parsed.returnOrigin, 'https://www.mailpilot.cv');
   assert.equal(verifyOAuthState(token + 'x'), null);
   assert.equal(verifyOAuthState('bad.token'), null);
+});
+
+test('OAuth handoffs require the original account, expire, and can only be used once', () => {
+  const store = openStore(':memory:');
+  try {
+    const handoff = createOAuthHandoffId();
+    const patch = { gmailEmail: 'sender@example.test', gmailRefreshToken: 'encrypted-token' };
+    assert.equal(store.createOAuthHandoff(hashOAuthHandoffId(handoff), 'owner-1', 'gmail', patch), true);
+    assert.equal(completeOAuthHandoff(store, 'gmail', 'victim-2', handoff), null);
+    assert.equal(store.read('victim-2', 'settings'), null);
+    assert.equal(completeOAuthHandoff(store, 'gmail', 'owner-1', handoff).gmailEmail, patch.gmailEmail);
+    assert.equal(store.read('owner-1', 'settings').gmailRefreshToken, patch.gmailRefreshToken);
+    assert.equal(completeOAuthHandoff(store, 'gmail', 'owner-1', handoff), null);
+
+    const expired = createOAuthHandoffId();
+    assert.equal(store.createOAuthHandoff(hashOAuthHandoffId(expired), 'owner-1', 'outlook', { outlookEmail: 'old@example.test' }, -1), true);
+    assert.equal(completeOAuthHandoff(store, 'outlook', 'owner-1', expired), null);
+  } finally {
+    store.close();
+  }
 });
 
 test('gmailApi: buildRawMimeMessage outputs valid base64url MIME with UTF-8 and List-Unsubscribe', () => {

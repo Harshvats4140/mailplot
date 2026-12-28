@@ -101,17 +101,38 @@ function resolvePublicBaseUrl(req, clientOverride = '') {
 function assertRequiredEnv() {
   const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
   if (NODE_ENV === 'production') required.push('ENCRYPTION_KEY', 'PREFERENCE_SECRET');
-  const missing = required.filter(k => !process.env[k]);
+  const missing = required.filter(k => typeof process.env[k] !== 'string' || !process.env[k].trim());
   if (missing.length > 0) {
     logger.fatal('required_environment_missing', { variables: missing });
     process.exit(1);
   }
+  const placeholders = required.filter(key => /^(?:your[-_ ]|replace[-_ ]|change[-_ ]?me\b|<)/i.test(String(process.env[key] || '').trim()));
+  if (placeholders.length > 0) {
+    logger.fatal('required_environment_placeholder_detected', { variables: placeholders });
+    process.exit(1);
+  }
+  if (NODE_ENV === 'production') {
+    let validSupabaseUrl = false;
+    try {
+      const parsed = new URL(SUPABASE_URL);
+      validSupabaseUrl = parsed.protocol === 'https:' && parsed.hostname !== 'your-project.supabase.co';
+    } catch { /* reported below */ }
+    if (!validSupabaseUrl) {
+      logger.fatal('production_supabase_url_invalid', { variable: 'SUPABASE_URL' });
+      process.exit(1);
+    }
+  }
   if (NODE_ENV === 'production') {
     const invalid = ['ENCRYPTION_KEY', 'PREFERENCE_SECRET'].filter(key =>
-      (process.env[key] || '').length < 32 || process.env[key] === process.env.SUPABASE_SERVICE_ROLE_KEY
+      String(process.env[key] || '').trim().length < 32 ||
+      String(process.env[key] || '').trim() === String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
     );
     if (invalid.length) {
       logger.fatal('production_secret_validation_failed', { variables: invalid });
+      process.exit(1);
+    }
+    if (String(process.env.MAILPILOT_DB || '').trim() === ':memory:') {
+      logger.fatal('production_database_must_be_persistent', { variable: 'MAILPILOT_DB' });
       process.exit(1);
     }
   }

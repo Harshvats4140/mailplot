@@ -2,6 +2,7 @@ const express = require('express');
 const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
+const { createOAuthHandoffId, hashOAuthHandoffId, completeOAuthHandoff } = require('../lib/oauthHandoff');
 const { createOAuthState, verifyOAuthState } = require('../lib/gmailApi');
 const {
   getMicrosoftCredentials,
@@ -113,8 +114,8 @@ function createOutlookRouter(store, requireAuth) {
         return redirectError('Microsoft did not return a refresh token. Please reconnect and allow offline access.');
       }
 
-      store.write(verified.userId, 'settings', {
-        ...current,
+      const handoffId = createOAuthHandoffId();
+      store.createOAuthHandoff(hashOAuthHandoffId(handoffId), verified.userId, 'outlook', {
         outlookEmail: email,
         outlookAccessToken: encrypt(tokens.accessToken),
         outlookRefreshToken: refreshToSave,
@@ -124,10 +125,21 @@ function createOutlookRouter(store, requireAuth) {
         sendMethod: 'outlook-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?outlook=connected`);
+      return res.redirect(`${targetOrigin}/${targetPage}#oauth=handoff&provider=outlook&handoff=${encodeURIComponent(handoffId)}`);
     } catch (err) {
       logger.error('outlook_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Outlook.');
+    }
+  });
+
+  router.post('/api/outlook/complete', requireAuth, (req, res) => {
+    try {
+      const patch = completeOAuthHandoff(store, 'outlook', req.user.id, String(req.body?.handoff || ''));
+      if (!patch) return res.status(410).json({ success: false, error: 'This connection link has expired or was already used. Please connect Outlook again.' });
+      return res.json({ success: true, email: patch.outlookEmail || '' });
+    } catch (err) {
+      logger.error('outlook_oauth_completion_failed', { error_name: err?.name || 'Error', error_code: err?.code });
+      return res.status(500).json({ success: false, error: 'Could not complete Outlook connection.' });
     }
   });
 

@@ -17,13 +17,14 @@ const {
   FRONTEND_HTML,
   assertRequiredEnv
 } = require('./lib/config');
+assertRequiredEnv();
 const { configureHttpPool, closeHttpPool } = require('./lib/httpPool');
 configureHttpPool();
 const { openStore, registerSubscriptions } = require('./store');
 const { createRequireAuth, isAdminUser, attachAdminStore } = require('./middleware/auth');
 const { closeTransporters } = require('./lib/smtp');
 const { status: cacheStatus, close: closeCache } = require('./lib/cache');
-const { createRateLimitStore } = require('./lib/rateLimitStore');
+const { createRateLimitStore, status: rateLimitStatus } = require('./lib/rateLimitStore');
 const { brotli } = require('./lib/brotli');
 const { createSessionRouter } = require('./routes/session');
 const { createBackupManager, enabledByEnvironment } = require('./lib/backup');
@@ -178,7 +179,7 @@ app.get('/api/health', (req, res) => {
       kvSync: typeof store.kvStatus === 'function' ? store.kvStatus() : 'unknown',
       cache: cacheStatus(),
       dataStore: 'sqlite-local',
-      sharedRateLimits: cacheStatus() === 'redis' ? 'ready' : 'process-local',
+      sharedRateLimits: rateLimitStatus(),
       scaling: 'single-instance-only',
       latency: { ...apiLatencySummary(), warningThresholdMs: API_P95_WARN_MS },
       backups: backupManager.status(),
@@ -232,43 +233,55 @@ app.use((err, req, res, next) => {
 });
 
 // ── STARTUP & GRACEFUL SHUTDOWN ────────────────────────────
-assertRequiredEnv();
-
 if (require.main === module) {
-  store.hydrateFromSupabase().then((count) => {
-    if (count > 0) logger.info('persistent_records_hydrated', { record_count: count });
-  }).catch(error => {
-    logger.warn('persistent_hydration_failed', { error_name: error?.name || 'Error' });
-  }).finally(() => backupManager.start());
-  const server = app.listen(PORT, () => {
-    server.requestTimeout = 30000;
-    server.headersTimeout = 60000;
-    server.keepAliveTimeout = 5000;
-    server.setTimeout(API_TIMEOUT_MS + 5000);
-    logger.info('server_started', { port: PORT, environment: NODE_ENV, api_timeout_ms: API_TIMEOUT_MS });
-  });
+  (async () => {
+    try {
+      const count = await store.hydrateFromSupabase();
+      if (count > 0) logger.info('persistent_records_hydrated', { record_count: count });
+    } catch (error) {
+      logger.warn('persistent_hydration_failed', { error_name: error?.name || 'Error' });
+    }
+    backupManager.start();
 
-  let shuttingDown = false;
-  const shutdown = (signal) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    backupManager.stop();
-    logger.info('server_shutdown_started', { signal });
-    server.close(async () => {
-      closeTransporters();
-      await closeHttpPool().catch(() => {});
-      await backupManager.waitForIdle().catch(() => {});
-      await closeCache();
-      await shutdownTelemetry().catch(() => {});
-      try { store.close(); } catch { /* ignore */ }
-      logger.info('server_shutdown_completed', { signal });
-      process.exit(0);
+    const server = app.listen(PORT, () => {
+      server.requestTimeout = 30000;
+      server.headersTimeout = 60000;
+      server.keepAliveTimeout = 5000;
+      server.setTimeout(API_TIMEOUT_MS + 5000);
+      logger.info('server_started', { port: PORT, environment: NODE_ENV, api_timeout_ms: API_TIMEOUT_MS });
     });
-    setTimeout(() => process.exit(1), 5000).unref();
-  };
 
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+    let shuttingDown = false;
+    const shutdown = (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      backupManager.stop();
+      logger.info('server_shutdown_started', { signal });
+      const configuredShutdownMs = Number(process.env.SHUTDOWN_TIMEOUT_MS);
+      const shutdownTimeoutMs = Number.isSafeInteger(configuredShutdownMs) && configuredShutdownMs >= 5000 && configuredShutdownMs <= 120000
+        ? configuredShutdownMs
+        : 25000;
+      const forceExitTimer = setTimeout(() => process.exit(1), shutdownTimeoutMs);
+      forceExitTimer.unref();
+      server.close(async () => {
+        closeTransporters();
+        await closeHttpPool().catch(() => {});
+        await backupManager.waitForIdle().catch(() => {});
+        await closeCache();
+        await shutdownTelemetry().catch(() => {});
+        try { store.close(); } catch { /* ignore */ }
+        logger.info('server_shutdown_completed', { signal });
+        clearTimeout(forceExitTimer);
+        process.exit(0);
+      });
+    };
+
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
+  })().catch(error => {
+    logger.fatal('server_start_failed', { error_name: error?.name || 'Error', error_code: error?.code });
+    process.exitCode = 1;
+  });
 }
 
 module.exports = { app, store, backupManager };

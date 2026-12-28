@@ -2,6 +2,7 @@ const express = require('express');
 const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt } = require('../lib/crypto');
+const { createOAuthHandoffId, hashOAuthHandoffId, completeOAuthHandoff } = require('../lib/oauthHandoff');
 const { createOAuthState, verifyOAuthState } = require('../lib/gmailApi');
 const {
   getZohoCredentials,
@@ -86,8 +87,8 @@ function createZohoRouter(store, requireAuth) {
       const refreshToSave = tokens.refreshToken ? encrypt(tokens.refreshToken) : current.zohoRefreshToken;
       if (!refreshToSave) return redirectError('Zoho did not return a refresh token. Reconnect and approve access.');
 
-      store.write(verified.userId, 'settings', {
-        ...current,
+      const handoffId = createOAuthHandoffId();
+      store.createOAuthHandoff(hashOAuthHandoffId(handoffId), verified.userId, 'zoho', {
         zohoEmail: info.email,
         zohoAccountId: info.accountId,
         zohoAccessToken: encrypt(tokens.accessToken),
@@ -98,10 +99,21 @@ function createZohoRouter(store, requireAuth) {
         sendMethod: 'zoho-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?zoho=connected`);
+      return res.redirect(`${targetOrigin}/${targetPage}#oauth=handoff&provider=zoho&handoff=${encodeURIComponent(handoffId)}`);
     } catch (err) {
       logger.error('zoho_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Zoho Mail.');
+    }
+  });
+
+  router.post('/api/zoho/complete', requireAuth, (req, res) => {
+    try {
+      const patch = completeOAuthHandoff(store, 'zoho', req.user.id, String(req.body?.handoff || ''));
+      if (!patch) return res.status(410).json({ success: false, error: 'This connection link has expired or was already used. Please connect Zoho again.' });
+      return res.json({ success: true, email: patch.zohoEmail || '' });
+    } catch (err) {
+      logger.error('zoho_oauth_completion_failed', { error_name: err?.name || 'Error', error_code: err?.code });
+      return res.status(500).json({ success: false, error: 'Could not complete Zoho connection.' });
     }
   });
 

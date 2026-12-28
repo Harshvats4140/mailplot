@@ -783,40 +783,33 @@
                 await loadSettings();
                 populateForm();
                 const urlParams = new URLSearchParams(location.search);
-                if (urlParams.get('gmail')) {
+                const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+                const hashProvider = hashParams.get('oauth') === 'handoff' ? hashParams.get('provider') : '';
+                const oauthProvider = ['gmail', 'outlook', 'zoho'].find(provider => urlParams.has(provider) || hashProvider === provider);
+                if (oauthProvider) {
                     document.querySelector('[data-target="smtp"]')?.click();
-                    if (urlParams.get('gmail') === 'connected') {
-                        const em = settings.gmailEmail || '';
-                        showToast(em ? `Gmail connected: ${em}` : 'Gmail connected successfully!');
-                        if (typeof window.completeSetupStep === 'function') {
-                            window.completeSetupStep('smtp');
+                    const oauthResult = urlParams.get(oauthProvider) || (hashProvider === oauthProvider ? 'handoff' : '');
+                    const handoff = urlParams.get('handoff') || hashParams.get('handoff');
+                    history.replaceState({}, '', location.pathname + '#smtp');
+                    if (oauthResult === 'handoff') {
+                        const result = await window.completeOAuthHandoff(oauthProvider, handoff);
+                        if (result.success) {
+                            await loadSettings();
+                            populateForm();
+                            renderGmailOAuthUI(settings);
+                            renderOutlookOAuthUI(settings);
+                            renderZohoOAuthUI(settings);
+                            const label = oauthProvider === 'zoho' ? 'Zoho Mail' : oauthProvider === 'outlook' ? 'Outlook' : 'Gmail';
+                            showToast(result.email ? `${label} connected: ${result.email}` : `${label} connected successfully!`);
+                            if (typeof window.completeSetupStep === 'function') window.completeSetupStep('smtp');
+                        } else {
+                            showToast(result.error, 'err');
                         }
-                    } else if (urlParams.get('gmail') === 'error') {
-                        showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
+                    } else if (oauthResult === 'error') {
+                        showToast(urlParams.get('reason') || 'Could not connect your email account.', 'err');
+                    } else {
+                        showToast('Please connect your email account again to finish setup.', 'err');
                     }
-                    history.replaceState({}, '', location.pathname + '#smtp');
-                } else if (urlParams.get('outlook')) {
-                    document.querySelector('[data-target="smtp"]')?.click();
-                    if (urlParams.get('outlook') === 'connected') {
-                        const em = settings.outlookEmail || '';
-                        showToast(em ? `Outlook connected: ${em}` : 'Outlook connected successfully!');
-                        if (typeof window.completeSetupStep === 'function') {
-                            window.completeSetupStep('smtp');
-                        }
-                    } else if (urlParams.get('outlook') === 'error') {
-                        showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
-                    }
-                    history.replaceState({}, '', location.pathname + '#smtp');
-                } else if (urlParams.get('zoho')) {
-                    document.querySelector('[data-target="smtp"]')?.click();
-                    if (urlParams.get('zoho') === 'connected') {
-                        const em = settings.zohoEmail || '';
-                        showToast(em ? `Zoho Mail connected: ${em}` : 'Zoho Mail connected!');
-                        if (typeof window.completeSetupStep === 'function') window.completeSetupStep('smtp');
-                    } else if (urlParams.get('zoho') === 'error') {
-                        showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
-                    }
-                    history.replaceState({}, '', location.pathname + '#smtp');
                 } else if (location.hash) {
                     const tab = [...document.querySelectorAll('.nav-item[data-target]')]
                         .find(item => item.dataset.target === location.hash.slice(1) && item.style.display !== 'none');

@@ -7,6 +7,31 @@
 let broadcastTimer = null;
 // Tracks IDs of members successfully delivered to in the current broadcast run
 let sentMemberIds = [];
+const pendingBroadcastSendKeys = new Map();
+
+function getBroadcastSendKey(member) {
+  const campaignId = String(STATE.activeCampaign?.id || 'manual');
+  const recipientId = String(member.id || member.email || '').trim().toLowerCase();
+  const storageKey = `mf_broadcast_send_key:${encodeURIComponent(campaignId)}:${encodeURIComponent(recipientId)}`;
+  let key = pendingBroadcastSendKeys.get(storageKey) || '';
+  try { key ||= localStorage.getItem(storageKey) || ''; } catch { /* use this page's memory */ }
+  if (!/^[A-Za-z0-9._:-]{16,128}$/.test(key)) key = createIdempotencyKey();
+  pendingBroadcastSendKeys.set(storageKey, key);
+  try { localStorage.setItem(storageKey, key); } catch { /* use this page's memory */ }
+  return { key, storageKey };
+}
+
+function clearBroadcastSendKey(storageKey) {
+  pendingBroadcastSendKeys.delete(storageKey);
+  try { localStorage.removeItem(storageKey); } catch { /* ignore unavailable browser storage */ }
+}
+
+function pauseForUnconfirmedSend(member, message) {
+  STATE.sessionSendCount = Math.max(0, (STATE.sessionSendCount || 0) - 1);
+  addLog(`Delivery not confirmed for ${member.email}. ${message}`, 'warn');
+  pauseBroadcast();
+  showToast(message, 'warn');
+}
 
 function saveSMTPConfigs() {
   try {
@@ -150,21 +175,10 @@ function applySmtpUiState(configured, s = {}) {
 
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(location.search);
-  if (urlParams.get('gmail')) {
-    if (urlParams.get('gmail') === 'connected') {
-      showToast('Gmail connected!');
-    } else if (urlParams.get('gmail') === 'error') {
-      showToast(urlParams.get('reason') || 'Could not connect Gmail.', 'err');
-    }
-    history.replaceState({}, '', location.pathname);
-  } else if (urlParams.get('outlook')) {
-    if (urlParams.get('outlook') === 'connected') {
-      showToast('Outlook connected!');
-    } else if (urlParams.get('outlook') === 'error') {
-      showToast(urlParams.get('reason') || 'Could not connect Outlook.', 'err');
-    }
-    history.replaceState({}, '', location.pathname);
-  }
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const hashProvider = hashParams.get('oauth') === 'handoff' ? hashParams.get('provider') : '';
+  const provider = ['gmail', 'outlook'].find(name => urlParams.has(name) || hashProvider === name);
+  if (provider) void finishBroadcastOAuth(provider, urlParams, hashParams);
 
   document.getElementById('btn-connect-outlook-broadcast')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-connect-outlook-broadcast');
@@ -218,6 +232,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+async function finishBroadcastOAuth(provider, urlParams, hashParams = new URLSearchParams()) {
+  const resultType = urlParams.get(provider) || (hashParams.get('oauth') === 'handoff' && hashParams.get('provider') === provider ? 'handoff' : '');
+  const handoff = urlParams.get('handoff') || hashParams.get('handoff');
+  history.replaceState({}, '', location.pathname);
+  if (resultType === 'error') {
+    showToast(urlParams.get('reason') || 'Could not connect your email account.', 'err');
+    return;
+  }
+  if (resultType !== 'handoff') {
+    showToast('Please connect your email account again to finish setup.', 'err');
+    return;
+  }
+  const result = await window.completeOAuthHandoff(provider, handoff);
+  if (!result.success) {
+    showToast(result.error, 'err');
+    return;
+  }
+  const label = provider === 'outlook' ? 'Outlook' : 'Gmail';
+  showToast(result.email ? `${label} connected: ${result.email}` : `${label} connected!`);
+  await loadSMTPConfigs();
+}
 
 async function saveSmtpToServer() {
   const get = id => (document.getElementById(id)?.value || '').trim();
@@ -742,7 +778,7 @@ async function tick(audience) {
   if (smtpPass || window._gmailOAuthConnected || window._outlookOAuthConnected || window._zohoOAuthConnected) {
     const prefs = getBroadcastPrefs();
     const maxAttempts = prefs.autoRetry === true ? 2 : 1;
-    const idempotencyKey = createIdempotencyKey();
+    const { key: idempotencyKey, storageKey: sendKeyStorageKey } = getBroadcastSendKey(m);
     let attempt = 0;
     while (attempt < maxAttempts) {
       attempt++;
@@ -769,6 +805,7 @@ async function tick(audience) {
 
         const result = await response.json();
         if (response.ok && result.success) {
+          clearBroadcastSendKey(sendKeyStorageKey);
           const via = result.transport === 'gmail-api' ? 'Gmail API' : (result.transport === 'outlook-api' ? 'Outlook API' : 'Real SMTP');
           addLog(`✓ Sent → ${m.name} <${m.email}> | "${subject}" (${via})${attempt > 1 ? ' [retry]' : ''}`, 'ok');
           const deliveredEl = document.getElementById('bc-delivered');
@@ -777,15 +814,43 @@ async function tick(audience) {
           break;
         }
         if (response.status === 400) {
+          clearBroadcastSendKey(sendKeyStorageKey);
           handleSMTPFailure(result, m);
           break;
         }
-        if (result.code === 'PLAN_LIMIT' || [401, 403, 404].includes(response.status)) {
-          addLog(result.error, 'err');
-          pauseBroadcast();
-          showToast(result.error, 'err');
+        if (result.code === 'PLAN_LIMIT') {
+          clearBroadcastSendKey(sendKeyStorageKey);
+          pauseForUnconfirmedSend(m, result.error || 'Your current sending limit was reached.');
           return;
         }
+        const errorText = String(result.error || '');
+        const storeUnavailable = result.code === 'IDEMPOTENCY_STORE_UNAVAILABLE' || /safe request deduplication.{0,50}unavailable|deduplication is temporarily unavailable/i.test(errorText);
+        const replayedResult = response.headers?.get?.('Idempotency-Replayed') === 'true';
+        if (replayedResult && !result.success && !['IDEMPOTENCY_RESULT_EXPIRED', 'IDEMPOTENCY_KEY_REUSED'].includes(result.code)) {
+          clearBroadcastSendKey(sendKeyStorageKey);
+          handleSMTPFailure(result, m);
+          break;
+        }
+        const resultUnconfirmed = result.code === 'IDEMPOTENCY_IN_PROGRESS' || result.code === 'IDEMPOTENCY_RESULT_EXPIRED' ||
+          result.code === 'IDEMPOTENCY_KEY_REUSED' || storeUnavailable || [408, 425, 429, 503].includes(response.status);
+        if (resultUnconfirmed) {
+          const mayHaveSent = /may have been sent|could not save its result|result could not be saved/i.test(errorText);
+          const message = mayHaveSent
+            ? 'Check the sending log before resuming. This member is still selected.'
+            : storeUnavailable
+              ? 'Email sending is temporarily unavailable. This member is still selected; resume later to retry.'
+              : result.code === 'IDEMPOTENCY_IN_PROGRESS'
+                ? 'This email is still being processed. Wait a moment, then resume.'
+                : 'The email result could not be confirmed. Check the sending log before resuming.';
+          pauseForUnconfirmedSend(m, message);
+          return;
+        }
+        if ([401, 403, 404].includes(response.status)) {
+          clearBroadcastSendKey(sendKeyStorageKey);
+          pauseForUnconfirmedSend(m, result.error || 'Please sign in and check your email settings before resuming.');
+          return;
+        }
+        clearBroadcastSendKey(sendKeyStorageKey);
         if (attempt < maxAttempts) {
           addLog(`↻ Retrying → ${m.email} after transient error…`, 'warn');
           await new Promise(r => setTimeout(r, 1500));
@@ -798,7 +863,8 @@ async function tick(audience) {
           await new Promise(r => setTimeout(r, 1500));
           continue;
         }
-        handleSMTPFailure({ error: err.message }, m);
+        pauseForUnconfirmedSend(m, 'The connection dropped before delivery could be confirmed. Check the sending log before resuming.');
+        return;
       }
     }
   } else {
@@ -1407,10 +1473,9 @@ async function loadScheduledBroadcasts() {
 
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(location.search);
-  if (urlParams.get('zoho')) {
-    if (urlParams.get('zoho') === 'connected') showToast('Zoho Mail connected!');
-    else if (urlParams.get('zoho') === 'error') showToast(urlParams.get('reason') || 'Could not connect Zoho Mail.', 'err');
-    history.replaceState({}, '', location.pathname);
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (urlParams.has('zoho') || (hashParams.get('oauth') === 'handoff' && hashParams.get('provider') === 'zoho')) {
+    void finishBroadcastOAuth('zoho', urlParams, hashParams);
   }
 
   document.getElementById('btn-connect-zoho-broadcast')?.addEventListener('click', async () => {

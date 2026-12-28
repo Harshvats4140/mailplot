@@ -2,6 +2,7 @@ const express = require('express');
 const { logger } = require('../lib/logger');
 const { ALLOWED_ORIGINS, resolvePublicBaseUrl } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
+const { createOAuthHandoffId, hashOAuthHandoffId, completeOAuthHandoff } = require('../lib/oauthHandoff');
 const { isAdminUser } = require('../middleware/auth');
 const {
   getGoogleCredentials,
@@ -115,8 +116,8 @@ function createGmailRouter(store, requireAuth) {
         return redirectError('Google did not return a refresh token. Please remove access in your Google Account and reconnect.');
       }
 
-      store.write(verified.userId, 'settings', {
-        ...current,
+      const handoffId = createOAuthHandoffId();
+      store.createOAuthHandoff(hashOAuthHandoffId(handoffId), verified.userId, 'gmail', {
         gmailEmail: email,
         gmailAccessToken: encrypt(tokens.accessToken),
         gmailRefreshToken: refreshToSave,
@@ -126,10 +127,21 @@ function createGmailRouter(store, requireAuth) {
         sendMethod: 'gmail-oauth'
       });
 
-      return res.redirect(`${targetOrigin}/${targetPage}?gmail=connected`);
+      return res.redirect(`${targetOrigin}/${targetPage}#oauth=handoff&provider=gmail&handoff=${encodeURIComponent(handoffId)}`);
     } catch (err) {
       logger.error('gmail_oauth_callback_failed', { error_name: err?.name || 'Error', error_code: err?.code });
       return redirectError(err.message || 'Could not connect Gmail.');
+    }
+  });
+
+  router.post('/api/gmail/complete', requireAuth, (req, res) => {
+    try {
+      const patch = completeOAuthHandoff(store, 'gmail', req.user.id, String(req.body?.handoff || ''));
+      if (!patch) return res.status(410).json({ success: false, error: 'This connection link has expired or was already used. Please connect Gmail again.' });
+      return res.json({ success: true, email: patch.gmailEmail || '' });
+    } catch (err) {
+      logger.error('gmail_oauth_completion_failed', { error_name: err?.name || 'Error', error_code: err?.code });
+      return res.status(500).json({ success: false, error: 'Could not complete Gmail connection.' });
     }
   });
 

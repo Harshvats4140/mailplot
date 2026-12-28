@@ -54,7 +54,7 @@ MailPilot Studio is a modern, full-featured email campaign workspace for designi
 
 ### Requirements
 
-- Node.js **22.5+** and npm
+- Node.js **22.16+** and npm
 - A [Supabase](https://supabase.com) project for Auth & database
 
 ### Local Setup
@@ -68,7 +68,13 @@ cp .env.example .env
 
 1. Run [database/supabase_schema.sql](database/supabase_schema.sql) in your Supabase SQL Editor (creates `public.campaigns`, `public.app_kv`, and policies).
 2. Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to `.env`. Keep the service role key server-side only.
-3. Set independent random values for `ENCRYPTION_KEY` and `PREFERENCE_SECRET`, and set `ADMIN_EMAILS` to your verified Owner email(s).
+3. On a first setup, generate separate values for `ENCRYPTION_KEY` and `PREFERENCE_SECRET` with Node:
+
+   ```sh
+   node -e "const c=require('node:crypto'); console.log('ENCRYPTION_KEY='+c.randomBytes(32).toString('hex')); console.log('PREFERENCE_SECRET='+c.randomBytes(32).toString('hex'))"
+   ```
+
+   Copy both output lines into `.env`, then set `ADMIN_EMAILS` to your verified Owner email(s). Keep these values private. For an existing setup, keep the original `ENCRYPTION_KEY`; changing it can make saved mail credentials unreadable.
 4. Start the server:
 
 ```sh

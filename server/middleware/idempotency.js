@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { redisClient } = require('../lib/cache');
+const { redisClient, isRedisConfigured } = require('../lib/cache');
 
 const TTL_SECONDS = 24 * 60 * 60;
 const MAX_RESPONSE_BYTES = 1_000_000;
@@ -17,10 +17,18 @@ function scopedKey(userId, method, path, idempotencyKey) {
 function createIdempotencyMiddleware({
   required = false,
   clientProvider = redisClient,
+  persistentStore = null,
+  forcePersistentStore = false,
   production = process.env.NODE_ENV === 'production',
   now = Date.now,
-  memory = new Map()
+  memory = new Map(),
+  unavailableMessage = 'This request is temporarily unavailable. Please try again shortly.',
+  resultUnavailableMessage = 'The request may have completed, but we could not save its result. Check before trying again.'
 } = {}) {
+  const hasPersistentStore = typeof persistentStore?.claimIdempotency === 'function' &&
+    typeof persistentStore?.completeIdempotency === 'function' &&
+    (typeof persistentStore.isPersistent !== 'function' || persistentStore.isPersistent());
+
   return async function idempotencyMiddleware(req, res, next) {
     const key = req.get('Idempotency-Key');
     if (!key) {
@@ -40,12 +48,37 @@ function createIdempotencyMiddleware({
     }
     if (!req.user?.id) return res.status(401).json({ success: false, error: 'Authentication required.' });
 
-    const redis = clientProvider();
-    if (!redis?.isReady && production && required) {
+    let redis = null;
+    if (!forcePersistentStore) {
+      try { redis = clientProvider(); }
+      catch {
+        if (production && required && !hasPersistentStore) {
+          return res.status(503).json({ success: false, code: 'IDEMPOTENCY_STORE_UNAVAILABLE', error: unavailableMessage });
+        }
+      }
+    }
+
+    let redisConfigured = false;
+    if (!forcePersistentStore) {
+      try { redisConfigured = Boolean(isRedisConfigured()); }
+      catch { redisConfigured = Boolean(redis); }
+    }
+
+    if (forcePersistentStore && !hasPersistentStore) {
       return res.status(503).json({
         success: false,
         code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
-        error: 'Safe request deduplication is temporarily unavailable. Please retry shortly.'
+        error: unavailableMessage
+      });
+    }
+
+    // If Redis is configured but down, stay closed in production unless the route is explicitly pinned to SQLite.
+    // The email route uses the app's transactional SQLite store, so Redis cannot block an email send.
+    if (!forcePersistentStore && !redis?.isReady && production && required && (redisConfigured || !hasPersistentStore)) {
+      return res.status(503).json({
+        success: false,
+        code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
+        error: unavailableMessage
       });
     }
 
@@ -53,12 +86,22 @@ function createIdempotencyMiddleware({
     const bodyHash = requestDigest(req.body);
     const reservation = { bodyHash, state: 'processing', startedAt: now() };
     let stored;
+    let storageMode = 'memory';
+    let ownsReservation = false;
 
     try {
-      if (redis?.isReady) {
+      if (forcePersistentStore || (hasPersistentStore && !redis?.isReady && (!production || !redisConfigured))) {
+        storageMode = 'sqlite';
+        const claim = persistentStore.claimIdempotency(storageKey, bodyHash, now(), TTL_SECONDS);
+        stored = claim?.record || null;
+        ownsReservation = claim?.claimed === true;
+      } else if (redis?.isReady) {
+        storageMode = 'redis';
         const claimed = await redis.set(storageKey, JSON.stringify(reservation), { NX: true, EX: TTL_SECONDS });
-        if (claimed === 'OK') stored = reservation;
-        else {
+        if (claimed === 'OK') {
+          stored = reservation;
+          ownsReservation = true;
+        } else {
           const raw = await redis.get(storageKey);
           stored = raw ? JSON.parse(raw) : null;
         }
@@ -67,6 +110,7 @@ function createIdempotencyMiddleware({
         if (existing && existing.expiresAt > now()) stored = existing.value;
         else {
           stored = reservation;
+          ownsReservation = true;
           memory.set(storageKey, { value: reservation, expiresAt: now() + TTL_SECONDS * 1000 });
         }
       }
@@ -74,24 +118,25 @@ function createIdempotencyMiddleware({
       return res.status(503).json({
         success: false,
         code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
-        error: 'Safe request deduplication is temporarily unavailable. Please retry shortly.'
+        error: unavailableMessage
       });
     }
 
-    if (!stored) {
+    if (!stored && storageMode === 'redis') {
       // A reservation expired between SET NX and GET; attempt to claim it once.
       try {
-        const claimed = redis?.isReady
-          ? await redis.set(storageKey, JSON.stringify(reservation), { NX: true, EX: TTL_SECONDS })
-          : null;
-        if (claimed === 'OK') stored = reservation;
+        const claimed = await redis.set(storageKey, JSON.stringify(reservation), { NX: true, EX: TTL_SECONDS });
+        if (claimed === 'OK') {
+          stored = reservation;
+          ownsReservation = true;
+        }
       } catch { /* handled as in-progress below */ }
-      if (!stored) return res.status(409).json({
-        success: false,
-        code: 'IDEMPOTENCY_IN_PROGRESS',
-        error: 'A request with this idempotency key is already being processed.'
-      });
     }
+    if (!stored) return res.status(409).json({
+      success: false,
+      code: 'IDEMPOTENCY_IN_PROGRESS',
+      error: 'A request with this idempotency key is already being processed.'
+    });
 
     if (stored.bodyHash !== bodyHash) {
       return res.status(409).json({
@@ -109,13 +154,11 @@ function createIdempotencyMiddleware({
       res.set('Idempotency-Replayed', 'true');
       return res.status(stored.status || 200).json(stored.body);
     }
-    if (stored !== reservation) {
-      return res.status(409).json({
-        success: false,
-        code: 'IDEMPOTENCY_IN_PROGRESS',
-        error: 'A request with this idempotency key is already being processed.'
-      });
-    }
+    if (!ownsReservation) return res.status(409).json({
+      success: false,
+      code: 'IDEMPOTENCY_IN_PROGRESS',
+      error: 'A request with this idempotency key is already being processed.'
+    });
 
     const originalJson = res.json.bind(res);
     let responseStarted = false;
@@ -125,19 +168,29 @@ function createIdempotencyMiddleware({
       let serialized;
       try { serialized = JSON.stringify(body); }
       catch { serialized = undefined; }
+      const completedAt = now();
       const saved = {
         bodyHash,
         state: 'complete',
         status: res.statusCode || 200,
-        ...(serialized && Buffer.byteLength(serialized) <= MAX_RESPONSE_BYTES ? { body } : {}),
-        completedAt: now()
+        ...(serialized !== undefined && Buffer.byteLength(serialized) <= MAX_RESPONSE_BYTES ? { body } : {}),
+        completedAt,
+        expiresAt: completedAt + TTL_SECONDS * 1000
       };
-      const persist = redis?.isReady
-        ? redis.set(storageKey, JSON.stringify(saved), { EX: TTL_SECONDS })
-        : Promise.resolve().then(() => memory.set(storageKey, {
+
+      let persist;
+      if (storageMode === 'redis') {
+        persist = redis.set(storageKey, JSON.stringify(saved), { EX: TTL_SECONDS });
+      } else if (storageMode === 'sqlite') {
+        persist = Promise.resolve().then(() => {
+          if (!persistentStore.completeIdempotency(storageKey, saved)) throw new Error('Could not save request result.');
+        });
+      } else {
+        persist = Promise.resolve().then(() => memory.set(storageKey, {
           value: saved,
-          expiresAt: now() + TTL_SECONDS * 1000
+          expiresAt: completedAt + TTL_SECONDS * 1000
         }));
+      }
 
       Promise.resolve(persist).then(() => originalJson(body)).catch(() => {
         if (!res.headersSent) {
@@ -145,7 +198,7 @@ function createIdempotencyMiddleware({
           originalJson({
             success: false,
             code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
-            error: 'The request completed but its result could not be recorded. Do not retry with a new key.'
+            error: resultUnavailableMessage
           });
         }
       });

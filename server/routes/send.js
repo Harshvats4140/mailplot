@@ -27,7 +27,13 @@ const TRACKING_PIXEL = Buffer.from(
 
 function createSendRouter(store, requireAuth, sendLimiter) {
   const router = express.Router();
-  const idempotency = createIdempotencyMiddleware({ required: true });
+  const idempotency = createIdempotencyMiddleware({
+    required: true,
+    persistentStore: store,
+    forcePersistentStore: true,
+    unavailableMessage: 'Email sending is temporarily unavailable. Please try again shortly.',
+    resultUnavailableMessage: 'The email may have been sent, but its result could not be saved. Check Sent activity before trying again.'
+  });
 
   router.get('/track/open', (req, res) => {
     if (typeof req.query.event === 'string') store.open(req.query.event);
