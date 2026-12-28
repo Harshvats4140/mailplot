@@ -118,7 +118,9 @@ test('Supabase uploader creates a private bucket, retries artifact upload, and r
       return Response.json({ Key: parsed.pathname });
     }
     if (parsed.pathname.endsWith('/sqlite/manifest.json') && options.method !== 'POST') {
-      return new Response('', { status: 404 });
+      return Response.json({
+        statusCode: '404', error: 'not_found', message: 'Object not found', code: 'NoSuchKey'
+      }, { status: 400 });
     }
     if (parsed.pathname.endsWith('/sqlite/manifest.json') && options.method === 'POST') {
       manifest = JSON.parse(Buffer.from(options.body).toString());

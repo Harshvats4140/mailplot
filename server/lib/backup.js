@@ -157,6 +157,10 @@ async function readBackupManifest(bucket, prefix, fetchImpl = storageRequest) {
     headers: authHeaders()
   });
   if (response.status === 404) return { path: manifestPath, files: [] };
+  if (response.status === 400) {
+    const error = await response.clone().json().catch(() => ({}));
+    if (error.code === 'NoSuchKey') return { path: manifestPath, files: [] };
+  }
   if (!response.ok) throw new Error(`Backup manifest read failed (HTTP ${response.status}).`);
   const manifest = await response.json();
   return {
