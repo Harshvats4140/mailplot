@@ -630,8 +630,8 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       run('DELETE FROM workspace WHERE owner=?', ownerId);
       for (const r of wsRows) syncKvDelete(ownerId, r.kind, r.id);
       // Permanently remove local contacts owned by this user
-      const contactRows = all('SELECT id FROM contacts WHERE LOWER(created_by)=?', ownerEmail);
-      run('DELETE FROM contacts WHERE LOWER(created_by)=?', ownerEmail);
+      const contactRows = all('SELECT id FROM directory WHERE owner=? OR LOWER(creator)=?', ownerId, ownerEmail);
+      run('DELETE FROM directory WHERE owner=? OR LOWER(creator)=?', ownerId, ownerEmail);
       for (const c of contactRows) syncKvDelete('__contact__', 'contact', c.id);
       // Hide mail events so logs & analytics are cleared while monthly quota usage remains intact
       const evRows = all("SELECT id FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending'", ownerId);
