@@ -1,6 +1,9 @@
 @import url('brand.css');
 @import url('ui-polish.css');
 
+html, body { max-width: 100%; overflow-x: clip; overflow-y: auto; }
+.app-body, .mp-main, #main-content { min-width: 0; max-width: 100%; overflow-x: clip; }
+
 :root {
   color-scheme: light;
   --bg: #f5f7fc;
