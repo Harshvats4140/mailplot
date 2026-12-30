@@ -81,8 +81,8 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         uniqueOpens,
         totalClicks,
         uniqueClicks,
-        openRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueOpens / uniqueSent) * 100)) : 0,
-        clickRate: uniqueSent > 0 ? Math.min(100, Math.round((uniqueClicks / uniqueSent) * 100)) : 0
+        openRate: (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueOpens / (totalSent || uniqueSent)) * 100)) : 0,
+        clickRate: (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueClicks / (totalSent || uniqueSent)) * 100)) : 0
       },
       logs,
       pagination: pageMeta(total, page)

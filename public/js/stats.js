@@ -66,8 +66,9 @@ function updateStatsCards() {
   const uniqueOpens  = Math.max(Number(summaryStats.uniqueOpens) || 0, new Set(openLogs.map(l => String(l.email || '').toLowerCase()).filter(Boolean)).size);
   const uniqueClicks = Math.max(Number(summaryStats.uniqueClicks) || 0, new Set(clickLogs.map(l => String(l.email || '').toLowerCase()).filter(Boolean)).size);
   const totalClicks  = Math.max(Number(summaryStats.totalClicks) || 0, clickLogs.length);
-  const openRate     = uniqueSent > 0 ? Math.min(100, Math.round((uniqueOpens / uniqueSent) * 100)) : 0;
-  const clickRate    = uniqueSent > 0 ? Math.min(100, Math.round((uniqueClicks / uniqueSent) * 100)) : 0;
+  const rateDenom    = sent || uniqueSent;
+  const openRate     = rateDenom > 0 ? Math.min(100, Math.round((uniqueOpens / rateDenom) * 100)) : 0;
+  const clickRate    = rateDenom > 0 ? Math.min(100, Math.round((uniqueClicks / rateDenom) * 100)) : 0;
 
   const el = id => document.getElementById(id);
   if (el('stat-sent'))         el('stat-sent').textContent         = sent;
@@ -143,7 +144,7 @@ function renderCampaignBreakdown() {
     return;
   }
   tbody.innerHTML = rows.map(r => {
-    const denom = r.sentEmails.size || r.sent;
+    const denom = r.sent || r.sentEmails.size;
     const openRate = denom > 0 ? Math.min(100, Math.round((r.openEmails.size / denom) * 100)) + '%' : '—';
     const ctr = denom > 0 ? Math.min(100, Math.round((r.clickEmails.size / denom) * 100)) + '%' : '—';
     return `<tr>

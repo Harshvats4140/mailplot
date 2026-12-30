@@ -40,20 +40,27 @@ async function reviewCampaign(mode) {
   if(schedule && audience.length>5000)problems.push(['stop','Select at most 5,000 recipients for a scheduled broadcast.']);
   const el=modal(schedule?'Schedule broadcast':'Review before sending','<p>Checking your audience and quota…</p>');
   try{
-    const [usage, studio]=await Promise.all([
+    const withTimeout = (promise, ms = 10000) => Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Our server is taking a moment to respond. Please try again in a few seconds.')), ms))
+    ]);
+    const [usage, studio]=await withTimeout(Promise.all([
       workspaceRequest('/api/subscription'),
       schedule ? workspaceRequest('/api/studio') : Promise.resolve({design:[]})
-    ]);
-    const left=usage.plans.find(p=>p.id===usage.current.plan).quota-usage.used;
+    ]));
+    const activePlan = Array.isArray(usage?.plans) ? usage.plans.find(p => p.id === usage?.current?.plan) : null;
+    const isUnlimited = !activePlan || activePlan.quota == null || activePlan.quota >= 999999 || String(activePlan.id || '').startsWith('unlimited');
+    const left = isUnlimited ? Infinity : Math.max(0, Number(activePlan.quota || 0) - Number(usage?.used || 0));
     const designs=Array.isArray(studio.design)?studio.design:[];
     if(schedule && studio.campaignToolsUnlocked === false){
       el.querySelector('.pilot-content').innerHTML=`<p><strong>🔒 Scheduled broadcasts &amp; A/B testing are locked on your current plan.</strong></p><p>Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to schedule emails and run A/B tests.</p><a class="btn btn-primary" href="plans.html">View plans &amp; upgrade →</a>`;
       return;
     }
-    if(audience.length>left)problems.push(['warn',`Only ${Math.max(0,left)} sends left this month. Delivery stops when your quota runs out.`]);
+    if(!isUnlimited && audience.length>left)problems.push(['warn',`Only ${Math.max(0,left)} sends left this month. Delivery stops when your quota runs out.`]);
     const checks=entries=>entries.map(([level,msg])=>`<li data-${level}>${level==='ok'?'✓':'!'} ${h(msg)}</li>`).join('');
     const blocked=problems.some(([level])=>level==='stop');
-    el.querySelector('.pilot-content').innerHTML=`<strong>${h(subject)}</strong><p>${audience.length} eligible addresses · ${Math.max(0,left)} sends available this month</p>
+    const quotaLabel = isUnlimited ? 'Unlimited sends' : `${Math.max(0,left)} sends available this month`;
+    el.querySelector('.pilot-content').innerHTML=`<strong>${h(subject)}</strong><p>${audience.length} eligible address${audience.length===1?'':'es'} · ${quotaLabel}</p>
       <ul class="pilot-check">${checks(problems)}</ul><p>Checks URL format only. Confirm destinations with a test send.</p>
       <a href="composer.html">Edit in Composer ↗</a>
       ${blocked||mode==='review'?'':`<form class="pilot-stack">${schedule?`
@@ -91,6 +98,10 @@ async function reviewCampaign(mode) {
       });
       showToast('Broadcast scheduled for '+when.toLocaleString());loadScheduledBroadcasts();
     });
-  }catch(e){el.querySelector('.pilot-content').textContent=e.message;}
+  }catch(e){
+    const msg = typeof window.friendlyError === 'function' ? window.friendlyError(e) : (e.message || 'Could not check your audience right now. Please try again.');
+    el.querySelector('.pilot-content').innerHTML=`<p>${h(msg)}</p><button type="button" class="btn btn-primary btn-sm" id="review-retry">Try again</button>`;
+    el.querySelector('#review-retry')?.addEventListener('click', () => { el.close(); reviewCampaign(mode); });
+  }
 }
 document.getElementById('review-audience').onclick=()=>reviewCampaign('review');
