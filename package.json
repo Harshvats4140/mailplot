@@ -27,6 +27,6 @@
     "undici": "^7.30.5"
   },
   "devDependencies": {
-    "jsdom": "^27.0.1"
+    "jsdom": "^31.3.0"
   }
 }
