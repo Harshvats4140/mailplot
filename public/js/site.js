@@ -209,7 +209,25 @@
     else dlg.setAttribute('open', '');
   };
 
+  const loadMotionPolish = () => {
+    if (!document.getElementById('mp-ui-motion-css')) {
+      const link = document.createElement('link');
+      link.id = 'mp-ui-motion-css';
+      link.rel = 'stylesheet';
+      link.href = '/css/ui-motion.css';
+      document.head.append(link);
+    }
+    if (!document.getElementById('mp-ui-motion-js')) {
+      const script = document.createElement('script');
+      script.id = 'mp-ui-motion-js';
+      script.defer = true;
+      script.src = '/js/ui-motion.js';
+      document.head.append(script);
+    }
+  };
+
   const initialize = () => {
+    loadMotionPolish();
     updateCopyrightYear();
     addAscentCircleLinks();
     setTimeout(addWorkspaceFooter, 0);

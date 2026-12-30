@@ -1,0 +1,167 @@
+/* MailPilot Studio — Lightweight Motion, Skeletons & Tactile UI Polish
+   Uses shared design tokens and respects prefers-reduced-motion. */
+
+@view-transition { navigation: auto; }
+
+/* Smooth page enter transition */
+@keyframes mpPageFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+body { animation: mpPageFadeIn 0.22s ease-out both; }
+
+/* Skeleton shimmer loaders */
+@keyframes mpShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.mp-skeleton {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface, #eef2fa) 25%,
+    var(--surface2, #e5eaf5) 50%,
+    var(--surface, #eef2fa) 75%
+  );
+  background-size: 200% 100%;
+  animation: mpShimmer 1.35s ease-in-out infinite;
+  min-height: 14px;
+}
+.mp-skeleton-row {
+  display: grid;
+  grid-template-columns: 38px 1fr 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #e1e6f0);
+}
+.mp-skeleton-avatar { width: 36px; height: 36px; border-radius: 50%; }
+
+/* Search box smooth focus expand */
+.search-box { transition: box-shadow 0.18s ease, border-color 0.18s ease, flex-grow 0.22s ease; }
+.search-box:focus-within {
+  border-color: var(--accent, #2453dd);
+  box-shadow: 0 0 0 3px rgba(36, 83, 221, 0.14);
+}
+.search-box input { transition: width 0.22s ease, padding 0.18s ease; }
+
+/* Tactile toggle / button squash */
+.btn, .vp-btn, .stab, .tpl-card, .feed-filter {
+  transition: transform 0.12s cubic-bezier(.2,.8,.2,1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+.btn:active:not(:disabled),
+.vp-btn:active:not(:disabled),
+.stab:active:not(:disabled),
+.feed-filter:active:not(:disabled) {
+  transform: scale(0.96);
+}
+input[type="checkbox"], input[type="radio"] {
+  transition: transform 0.14s cubic-bezier(.2,.8,.2,1);
+}
+input[type="checkbox"]:active, input[type="radio"]:active {
+  transform: scale(0.86);
+}
+
+/* Tab pill glide transition */
+.sidebar-tabs, .vp-group, .studio-tabs, .composer-panes { position: relative; }
+.mp-glide-pill {
+  position: absolute;
+  top: 0; left: 0;
+  border-radius: 8px;
+  background: var(--bg2, #fff);
+  box-shadow: 0 1px 4px rgba(16, 37, 80, 0.12);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.22s cubic-bezier(.2,.8,.2,1), width 0.22s cubic-bezier(.2,.8,.2,1), height 0.22s cubic-bezier(.2,.8,.2,1);
+}
+.sidebar-tabs > .stab, .vp-group > .vp-btn { position: relative; z-index: 1; }
+
+/* Origin-aware menus */
+@keyframes mpMenuPop {
+  from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+details.list-tools[open] > div,
+#mp-user-dropdown:not([hidden]) {
+  transform-origin: top right;
+  animation: mpMenuPop 0.16s cubic-bezier(.2,.8,.2,1) both;
+}
+#mp-user-dropdown:not([hidden]) { transform-origin: bottom left; }
+
+/* Button-to-progress bar state */
+.btn.mp-btn-loading {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.85;
+  overflow: hidden;
+}
+.btn.mp-btn-loading::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 2.5px;
+  width: 45%;
+  background: currentColor;
+  opacity: 0.7;
+  animation: mpProgressSlide 0.9s ease-in-out infinite;
+}
+@keyframes mpProgressSlide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+/* Hold-to-confirm destructive action fill */
+.btn.mp-hold-btn { position: relative; overflow: hidden; user-select: none; }
+.btn.mp-hold-btn .mp-hold-fill {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+  transition: width 0s linear;
+}
+.btn.mp-hold-btn.holding .mp-hold-fill {
+  width: 100%;
+  transition: width var(--mp-hold-ms, 1200ms) linear;
+}
+
+/* Toast with Undo action */
+.mp-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #111827;
+  color: #f9fafb;
+  font-size: 13.5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  animation: mpMenuPop 0.18s ease-out both;
+}
+.mp-undo-toast button {
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #93c5fd;
+  font: 700 12.5px inherit;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mp-undo-toast button:hover { background: rgba(255, 255, 255, 0.24); }
+
+/* Accessibility: respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  body, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
+  .btn.mp-btn-loading::after, .mp-undo-toast {
+    animation: none !important;
+  }
+  .btn, .vp-btn, .stab, .tpl-card, .feed-filter, .mp-glide-pill, .search-box, .search-box input {
+    transition: none !important;
+  }
+}
