@@ -377,6 +377,14 @@
       barActions.prepend(btn);
     }
 
+    // Ensure Desktop / Mobile always exit the HTML code view cleanly
+    for (const id of ['vp-desktop', 'vp-mobile']) {
+      document.getElementById(id)?.addEventListener('click', () => {
+        document.getElementById('code-view')?.classList.remove('visible');
+        document.getElementById('preview-area')?.classList.remove('hidden');
+      });
+    }
+
     // Ask on first open unless the user opted to remember their choice
     // or jumped straight from Templates / AI / Draft with query params
     let saved = '';

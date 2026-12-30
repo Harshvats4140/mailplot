@@ -39,7 +39,9 @@
     if (!document.getElementById('mp-sidebar')) return;
     if (document.body.classList.contains('view-composer')) return;
     if (document.getElementById('mp-saas-footer')) return;
-    const host = document.querySelector('.mp-main') || document.querySelector('.app-body') || document.querySelector('main');
+    const mainEl = document.querySelector('#main-content') || document.querySelector('.mp-main');
+    const appBody = document.querySelector('.app-body');
+    const host = mainEl || (appBody && getComputedStyle(appBody).flexDirection !== 'row' ? appBody : null) || document.querySelector('main') || document.body;
     if (!host) return;
 
     if (!document.getElementById('mp-saas-footer-style')) {

@@ -1761,6 +1761,7 @@ function injectCampaignModal() {
         newCamp.audience_filter = 'selected';
         newCamp.audience_group = '';
         newCamp.audience_selected_ids = [];
+        if (typeof showToast === 'function') showToast('New campaign created! Open Broadcast → Audience to pick members.');
       }
     } else {
       const useAll = await window.mpConfirm({
