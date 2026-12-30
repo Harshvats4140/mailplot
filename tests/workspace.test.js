@@ -302,6 +302,8 @@ test('Broadcast audience options and preflight review work without sending', asy
 });
 
 test('Campaign tools switch all six tabs and save a signup form and segment', async t => {
+  store.assign(user.id, user.id, { action: 'assign', plan: 'campaigns' });
+  t.after(() => store.assign(user.id, user.id, { action: 'assign', plan: 'free' }));
   const { doc, w, settle } = await openPage(t, 'studio');
   const tabs = doc.querySelectorAll('.studio-tabs a');
   assert.equal(tabs.length, 6);

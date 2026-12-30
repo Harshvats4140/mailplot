@@ -27,6 +27,16 @@ function getDesignLimit(store, userId) {
   }
 }
 
+function hasCampaignTools(store, userId) {
+  try {
+    const sub = store.subscription(userId);
+    const planId = String(sub?.current?.plan || 'free').toLowerCase();
+    return ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(planId);
+  } catch {
+    return false;
+  }
+}
+
 function createStudioRouter(store, auth, limiter) {
   const router = express.Router();
   const invites = user => store.items(null,'collaborator').filter(invite => invite.email === verified(user));
@@ -55,7 +65,8 @@ function createStudioRouter(store, auth, limiter) {
     const { limit, planName } = getDesignLimit(store, owner);
     const templates = store.itemsPage(owner,'template',1,0,'updatedAt',true);
     const designCount = resourcePages.design.total + templates.total;
-    res.json({success:true, ...data, shared:sharedPage.data, requests:requestPage.data, pagination, designCount, designLimit: limit, planName});
+    const campaignToolsUnlocked = hasCampaignTools(store, owner);
+    res.json({success:true, ...data, shared:sharedPage.data, requests:requestPage.data, pagination, designCount, designLimit: limit, planName, campaignToolsUnlocked});
   });
 
   router.post('/api/studio', auth, (req,res) => {
@@ -95,6 +106,12 @@ function createStudioRouter(store, auth, limiter) {
       requireValue(previous,'Item unavailable.',404);
       store.removeItem(target,kind,key);
       return res.json({success:true});
+    }
+    if (action !== 'remove' && ['flow', 'signup', 'segment', 'collaborator'].includes(kind) && !hasCampaignTools(store, owner)) {
+      throw Object.assign(
+        new Error('Upgrade to Campaign tools (₹449/mo) or Unlimited (₹999/mo) to unlock automations, signup forms, segments, and team invites.'),
+        { status: 403 }
+      );
     }
     const name = trim(req.body.name);
     const group = trim(req.body.group);

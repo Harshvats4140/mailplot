@@ -14,7 +14,7 @@ const {encrypt}=require('../server/lib/crypto');
 const owner={id:'owner',email:'owner@example.org',email_confirmed_at:'2026-01-01'};
 const editor={id:'editor',email:'editor@example.org',email_confirmed_at:'2026-01-01'};
 async function fixture(t){
- const db=openStore(':memory:');db.identify(owner);db.identify(editor);t.after(()=>db.close());
+ const db=openStore(':memory:');db.identify(owner);db.identify(editor);db.assign(owner.id,owner.id,{action:'assign',plan:'campaigns'});t.after(()=>db.close());
  const app=express();app.use(express.json(),express.urlencoded({extended:false}));
  const auth=(req,res,next)=>{req.user=req.headers.actor==='editor'?editor:owner;next()};
  app.use(createStudioRouter(db,auth,(req,res,next)=>next()),createScheduleRouter(db,auth,false));

@@ -95,13 +95,16 @@
       segments:()=>panel('Saved segments',button('New segment','segment','',true),db.segment.map(s=>row(s.name,
         `${segmentMembers(s).length} eligible · ${s.group || 'All groups'} · ${s.activity} · ${s.days} days`,
         button('Use audience','use',s.id)+remove('segment',s.id))).join('')||empty('Build a list from group, organization and recent engagement.')),
-      team:()=>panel(`Shared designs${typeof db.designLimit==='number'?` (${db.designCount ?? db.design.length}/${db.designLimit})`:''}`,'<a class="btn btn-primary" href="composer.html">Open composer</a>',`<p>Use <strong>Publish design</strong> in Composer to save a design here (Free: 5 · Pro: 10 · Business: 20). Accepted teammates can view or edit published designs. Your contacts and sending account stay private.</p>`+
+      team:()=>panel(`Shared designs${typeof db.designLimit==='number'?` (${db.designCount ?? db.design.length}/${db.designLimit})`:''}`,'<a class="btn btn-primary" href="composer.html">Open composer</a>',`<p>Use <strong>Publish design</strong> in Composer to save a design here (Free: 5 · Campaign tools: 10 · Unlimited: 20). Accepted teammates can view or edit published designs. Your contacts and sending account stay private.</p>`+
         (db.design.map(d=>row(d.name,d.subject,button('Preview','preview',d.id)+button('Edit','edit',d.id)+remove('design',d.id))).join('')||empty('Your published designs will appear here.')))+
         panel('Teammates',button('Invite','invite'),db.collaborator.map(c=>row(c.email,`${c.role} · ${c.accepted?'Joined':'Invited'}`,remove('collaborator',c.id))).join('') || '<p>Invitations appear here when the invited person signs in with their verified address.</p>')+
         db.shared.map(i=>panel('Designs from '+i.by,i.accepted?button('Leave','leave',i.id):button('Accept','accept',i.id,true)+button('Decline','leave',i.id),
           i.designs.map(d=>row(d.name,d.subject,button('Preview','preview',d.id)+(i.role==='editor'?button('Edit','edit',d.id):''))).join('') || `<p>${h(i.role)} access</p>`)).join('')
     };
-    host.innerHTML = views[key]();
+    const lockBanner = db && db.campaignToolsUnlocked === false
+      ? `<div class="request-note" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);"><span><strong>🔒 Campaign tools are locked on the ${h(db.planName || 'Free')} plan.</strong> Upgrade to <strong>Campaign tools (₹449/30 days)</strong> or <strong>Unlimited</strong> to create automations, signup forms, segments, and invite teammates.</span><a class="btn btn-primary btn-sm" href="plans.html">Upgrade plan →</a></div>`
+      : '';
+    host.innerHTML = lockBanner + views[key]();
   }
   async function refresh() {
     const results = await Promise.all(['/api/studio','/api/schedules','/stats','/api/members'].map(path=>workspaceRequest(path)));

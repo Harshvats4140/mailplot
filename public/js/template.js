@@ -316,7 +316,24 @@
             return `background:${c.bg};color:${c.color}`;
         }
 
+        async function loadSubscriptionPlan() {
+            try {
+                const sub = await workspaceRequest('/api/subscription');
+                currentPlanId = String(sub?.current?.plan || 'free').toLowerCase();
+                renderGrid();
+            } catch { /* default to free restrictions */ }
+        }
+        loadSubscriptionPlan();
         // ── RENDER ─────────────────────────────────────────────────
+        const ESSENTIAL_TEMPLATE_IDS = new Set(['tpl_welcome_001', 'tpl_event_001', 'tpl_reminder_001']);
+        let currentPlanId = 'free';
+        function isTemplateLocked(tpl) {
+            if (!tpl || tpl.id.startsWith('custom_')) return false;
+            const unlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(currentPlanId);
+            if (unlocked) return false;
+            return !ESSENTIAL_TEMPLATE_IDS.has(tpl.id);
+        }
+
         function allTemplates() {
             return [...BUILTIN_TEMPLATES, ...customTemplates];
         }
@@ -363,18 +380,19 @@
             let html = list.map(tpl => {
                 const isFav = favorites.has(tpl.id);
                 const isCustom = customTemplates.some(c => c.id === tpl.id);
+                const locked = isTemplateLocked(tpl);
                 const catC = CAT_COLORS[tpl.category] || { color: '#aaa' };
 
                 return `
-    <div class="tpl-card-item ${isList ? 'list-mode' : ''}" data-id="${esc(tpl.id)}">
+    <div class="tpl-card-item ${isList ? 'list-mode' : ''}${locked ? ' is-locked' : ''}" data-id="${esc(tpl.id)}">
       <div class="card-preview-wrap">
-        <div class="tpl-cat-badge" style="${catStyle(tpl.category)}">${esc(tpl.category)}</div>
+        <div class="tpl-cat-badge" style="${catStyle(tpl.category)}">${esc(tpl.category)}${locked ? ' · 🔒 Pro' : ''}</div>
         <div class="card-preview-overlay">
           <button class="btn btn-sm btn-outline" data-action="openPreview">
             <i class="fa-solid fa-eye"></i> Preview
           </button>
-          <button class="btn btn-sm btn-gradient" data-action="useTemplate">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Use
+          <button class="btn btn-sm ${locked ? 'btn-outline' : 'btn-gradient'}" data-action="useTemplate">
+            <i class="fa-solid ${locked ? 'fa-lock' : 'fa-wand-magic-sparkles'}"></i> ${locked ? 'Upgrade' : 'Use'}
           </button>
         </div>
         <div style="background:#e8ecf0;height:100%;overflow:hidden" id="card-preview-${esc(tpl.id)}"></div>
@@ -422,7 +440,7 @@
             const html = tpl.customHtml ? tpl.customHtml : buildEmailHTML(tpl, 'Preview');
 
             const iframe = document.createElement('iframe');
-            iframe.style.cssText = 'width:200%;height:200%;border:none;transform:scale(0.5);transform-origin:top left;pointer-events:none';
+            iframe.style.cssText = 'width:200%;max-width:none;height:200%;border:none;transform:scale(0.5);transform-origin:top left;pointer-events:none;display:block';
             iframe.loading = 'lazy';
             iframe.tabIndex = -1;
             wrap.innerHTML = '';
@@ -463,6 +481,18 @@
         async function useTemplate(id) {
             const tpl = allTemplates().find(t => t.id === id);
             if (!tpl) return;
+            if (isTemplateLocked(tpl)) {
+                const go = typeof window.mpConfirm === 'function'
+                    ? await window.mpConfirm({
+                        title: 'Upgrade to unlock all templates',
+                        message: `"${tpl.name}" is included in Campaign tools (₹449 / 30 days) and Unlimited plans. Your current plan includes the 3 essential templates.`,
+                        confirmText: 'View plans',
+                        cancelText: 'Maybe later'
+                    })
+                    : false;
+                if (go) location.href = 'plans.html';
+                return;
+            }
 
             // For custom imported HTML templates, store raw HTML for the composer
             const existing = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
