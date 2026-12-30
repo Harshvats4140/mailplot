@@ -39,6 +39,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/", "destination": "/landing.html" },
     { "source": "/api/:path*", "destination": "https://mailpilot-studio.onrender.com/api/:path*" },
     { "source": "/send", "destination": "https://mailpilot-studio.onrender.com/send" },
     { "source": "/stats", "destination": "https://mailpilot-studio.onrender.com/stats" },
