@@ -3,7 +3,7 @@
   const subject = $('input-subject');
   const source = $('code-textarea');
   const key = kind => ['pilot',kind,getCurrentUserId(),STATE.activeCampaign?.id].join(':');
-  const read = kind => JSON.parse(localStorage.getItem(key(kind)) || '[]');
+  const read = kind => { try { const v = JSON.parse(localStorage.getItem(key(kind)) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
   let timer;
   function snapshot() {
     if (!getCurrentUserId() || !STATE.activeCampaign) return;

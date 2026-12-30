@@ -1941,6 +1941,8 @@ tbody td {
   font-size: 0.72rem;
   font-weight: 500;
   padding: 0.2rem 0.6rem;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: var(--r);
   transition: all 0.2s ease;
 }
