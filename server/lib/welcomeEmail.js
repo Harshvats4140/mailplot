@@ -243,4 +243,73 @@ function maybeSendWelcomeEmail(store, user) {
     .finally(() => inFlight.delete(user.id));
 }
 
-module.exports = { buildWelcomeEmailHtml, maybeSendWelcomeEmail };
+async function sendOwnerNotification(store, { subject, html, replyTo } = {}) {
+  if (!store || !subject || !html) return false;
+  const sender = findOwnerSender(store);
+  if (!sender) {
+    logger.warn('owner_notify_skipped_no_connected_owner_mailbox');
+    return false;
+  }
+  const to = String(process.env.OWNER_NOTIFY_EMAIL || 'harshvats4140@gmail.com').trim().toLowerCase();
+  const s = sender.settings;
+  const fromName = String(s.fromName || s.orgName || 'MailPilot Studio').trim();
+  const finalHtml = appendMailPilotBranding(html);
+  try {
+    if (sender.method === 'gmail') {
+      await sendGmailApi({
+        accessToken: decrypt(s.gmailAccessToken),
+        refreshToken: decrypt(s.gmailRefreshToken),
+        expiresAt: s.gmailTokenExpiry,
+        onTokenRefresh: ({ accessToken, expiresAt }) => {
+          const latest = store.read(sender.ownerId, 'settings') || {};
+          store.write(sender.ownerId, 'settings', { ...latest, gmailAccessToken: encrypt(accessToken), gmailTokenExpiry: expiresAt });
+        },
+        fromName,
+        fromEmail: s.gmailEmail || s.fromEmail,
+        to,
+        subject,
+        html: finalHtml,
+        replyTo
+      });
+    } else if (sender.method === 'outlook') {
+      await sendOutlookApi({
+        accessToken: decrypt(s.outlookAccessToken),
+        refreshToken: decrypt(s.outlookRefreshToken),
+        expiresAt: s.outlookTokenExpiry,
+        onTokenRefresh: ({ accessToken, refreshToken, expiresAt }) => {
+          const latest = store.read(sender.ownerId, 'settings') || {};
+          store.write(sender.ownerId, 'settings', {
+            ...latest,
+            outlookAccessToken: encrypt(accessToken),
+            ...(refreshToken ? { outlookRefreshToken: encrypt(refreshToken) } : {}),
+            outlookTokenExpiry: expiresAt
+          });
+        },
+        to,
+        subject,
+        html: finalHtml
+      });
+    } else if (sender.method === 'zoho') {
+      await sendZohoApi({
+        accessToken: decrypt(s.zohoAccessToken),
+        refreshToken: decrypt(s.zohoRefreshToken),
+        expiresAt: s.zohoTokenExpiry,
+        accountId: s.zohoAccountId,
+        onTokenRefresh: ({ accessToken, expiresAt }) => {
+          const latest = store.read(sender.ownerId, 'settings') || {};
+          store.write(sender.ownerId, 'settings', { ...latest, zohoAccessToken: encrypt(accessToken), zohoTokenExpiry: expiresAt });
+        },
+        fromEmail: s.zohoEmail || s.fromEmail,
+        to,
+        subject,
+        html: finalHtml
+      });
+    }
+    return true;
+  } catch (err) {
+    logger.warn('owner_notification_send_failed', { error_name: err?.name || 'Error', error_code: err?.code });
+    return false;
+  }
+}
+
+module.exports = { buildWelcomeEmailHtml, maybeSendWelcomeEmail, sendOwnerNotification };

@@ -139,9 +139,9 @@
       <aside class="billing-note"><strong>Need a customized plan or service?</strong>
         <p>Hosting a large campaign, college fest, or need a tailored email volume, custom templates, or managed setup? Reach out to build a plan that fits your goals.</p>
         <div class="plan-actions" style="margin-top:10px">
-          <a class="btn btn-primary btn-sm" href="tel:+918708083952">Call 8708083952</a>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-custom-plan-form">Fill inquiry form</button>
+          <a class="btn btn-outline btn-sm" href="tel:+918708083952">Call 8708083952</a>
           <a class="btn btn-outline btn-sm" href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>
-          <a class="btn btn-outline btn-sm" href="mailto:ascentcircle.official@gmail.com?subject=Custom%20MailPilot%20Plan%20%26%20Service">Email us</a>
         </div>
       </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
@@ -317,6 +317,10 @@
   root.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.id === 'btn-open-custom-plan-form' && typeof window.openInquiryForm === 'function') {
+      window.openInquiryForm('custom-plan');
+      return;
+    }
     const {edit,request,action,pay} = button.dataset;
     if (pay) { void payWithRazorpay(pay, button); return; }
     if (edit) editPlan(data.plans.find(p=>p.id===edit));

@@ -789,7 +789,22 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
   route('get','/api/subscription',false,req=>store.subscription(req.user.id));
   route('post','/api/subscription/request',false,req=>{
     store.request(req.user.id,req.body.plan);
-    return store.subscription(req.user.id);
+    const sub = store.subscription(req.user.id);
+    if (req.body.plan) {
+      const plan = sub.plans.find(p => p.id === req.body.plan);
+      const { sendOwnerNotification } = require('./lib/welcomeEmail');
+      const safe = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      void sendOwnerNotification(store, {
+        subject: `[MailPilot Plan Request] ${req.user.email} requested ${plan?.name || req.body.plan}`,
+        html: `<h2>New Plan Upgrade Request</h2>
+          <p><strong>User:</strong> ${safe(req.user.email)}</p>
+          <p><strong>Requested plan:</strong> ${safe(plan?.name || req.body.plan)} (${safe(plan ? '₹' + plan.price : '')})</p>
+          <p><strong>Time:</strong> ${safe(new Date().toISOString())}</p>
+          <p>Confirm payment via UPI (harshvats4140@oksbi) and approve the plan in your <a href="https://www.mailpilot.cv/admin.html">Admin Panel</a>.</p>`,
+        replyTo: req.user.email
+      });
+    }
+    return sub;
   });
   route('get','/api/admin/plans',true,req=>store.overview(getPage(req)));
   route('post','/api/admin/plans',true,req=>({id:store.updatePlan(req.user.id,req.body)}));

@@ -89,8 +89,8 @@
         <div>
           <h4>Community &amp; Events</h4>
           <ul>
-            <li><a href="mailto:ascentcircle.official@gmail.com?subject=Event%20Sponsorship%20Request">Ask for event sponsorship</a></li>
-            <li><a href="mailto:ascentcircle.official@gmail.com?subject=Custom%20MailPilot%20Plan%20%26%20Service">Custom plan &amp; service</a></li>
+            <li><a href="#" data-inquiry="sponsorship">Ask for event sponsorship</a></li>
+            <li><a href="#" data-inquiry="custom-plan">Custom plan &amp; service</a></li>
             <li><a href="https://www.linkedin.com/company/the-ascent-circle" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
             <li><a href="https://www.instagram.com/ascent_circle" target="_blank" rel="noopener noreferrer">Instagram</a></li>
             <li><a href="https://chat.whatsapp.com/J418QS1U5nHAwemLw2TWXs" target="_blank" rel="noopener noreferrer">WhatsApp community</a></li>
@@ -117,7 +117,84 @@
         </nav>
       </div>
     `;
+    footer.querySelectorAll('[data-inquiry]').forEach(link => {
+      link.addEventListener('click', e => {
+        e.preventDefault();
+        window.openInquiryForm(link.dataset.inquiry);
+      });
+    });
     host.append(footer);
+  };
+
+  window.openInquiryForm = (type = 'custom-plan') => {
+    const isSponsor = type === 'sponsorship';
+    const title = isSponsor ? 'Request Event Sponsorship' : 'Request Custom Plan & Service';
+    const desc = isSponsor
+      ? 'Tell us about your event and expected audience. We’ll review it and reply shortly.'
+      : 'Tell us your expected email volume, custom templates, or service needs and we’ll tailor a plan for you.';
+    const dlg = document.createElement('dialog');
+    dlg.style.cssText = 'margin:auto;padding:0;border:0;background:transparent;max-width:min(100vw - 32px,460px);width:100%';
+    dlg.innerHTML = `<form style="background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:22px;display:grid;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h3 style="margin:0;font-size:17px">${title}</h3>
+        <button type="button" data-inq-close style="border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--text2,#6b7280)" aria-label="Close">×</button>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--text2,#4b5563);line-height:1.45">${desc}</p>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600">Full Name<input name="name" required maxlength="100" placeholder="Your name" style="padding:9px 11px;border:1px solid var(--border,#d1d5db);border-radius:9px;background:var(--bg,#f9fafb);color:inherit;font:inherit"></label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600">Email<input name="email" type="email" required maxlength="160" placeholder="you@example.com" style="padding:9px 11px;border:1px solid var(--border,#d1d5db);border-radius:9px;background:var(--bg,#f9fafb);color:inherit;font:inherit"></label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600">Phone / WhatsApp<input name="phone" maxlength="30" placeholder="+91 ..." style="padding:9px 11px;border:1px solid var(--border,#d1d5db);border-radius:9px;background:var(--bg,#f9fafb);color:inherit;font:inherit"></label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600">${isSponsor ? 'Event / College / Organization' : 'Organization / Brand'}<input name="org" maxlength="140" placeholder="${isSponsor ? 'e.g. TechFest 2027' : 'e.g. Acme Corp'}" style="padding:9px 11px;border:1px solid var(--border,#d1d5db);border-radius:9px;background:var(--bg,#f9fafb);color:inherit;font:inherit"></label>
+      <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600">Details<textarea name="message" required rows="3" maxlength="3000" placeholder="${isSponsor ? 'Event date, expected attendees, and how we can collaborate...' : 'Emails/month needed, custom design or setup needs...'}" style="padding:9px 11px;border:1px solid var(--border,#d1d5db);border-radius:9px;background:var(--bg,#f9fafb);color:inherit;font:inherit;resize:vertical"></textarea></label>
+      <div data-inq-msg role="alert" style="font-size:12.5px;color:#dc2626;min-height:1em"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" data-inq-close>Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit request</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dlg);
+    const close = () => { try { if (dlg.open) dlg.close(); } catch {} dlg.remove(); };
+    dlg.querySelectorAll('[data-inq-close]').forEach(b => b.addEventListener('click', close));
+    dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    const form = dlg.querySelector('form');
+    const msg = dlg.querySelector('[data-inq-msg]');
+    if (typeof getCurrentUserEmail === 'function') form.elements.email.value = getCurrentUserEmail() || '';
+    if (typeof getCurrentUserName === 'function') form.elements.name.value = getCurrentUserName() || '';
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      msg.textContent = '';
+      msg.style.color = '#dc2626';
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        const apiBase = window.API_BASE_URL || '';
+        const res = await fetch(`${apiBase}/api/inquiries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: isSponsor ? 'sponsorship' : 'custom-plan',
+            name: form.elements.name.value.trim(),
+            email: form.elements.email.value.trim(),
+            phone: form.elements.phone.value.trim(),
+            org: form.elements.org.value.trim(),
+            message: form.elements.message.value.trim()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.error || 'Could not submit right now.');
+        msg.style.color = '#16a34a';
+        msg.textContent = 'Submitted! We received your request and will contact you shortly.';
+        if (typeof showToast === 'function') showToast('Request submitted! We’ll get back to you soon.');
+        setTimeout(close, 1400);
+      } catch (err) {
+        msg.textContent = err.message || 'Could not submit right now.';
+        btn.disabled = false;
+        btn.textContent = 'Submit request';
+      }
+    });
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
   };
 
   const initialize = () => {
