@@ -267,6 +267,8 @@
     const activateTab = (stab) => {
       const btn = document.querySelector(`.sidebar-tabs .stab[data-stab="${stab}"]`);
       if (btn) btn.click();
+      const panel = document.getElementById(`stab-${stab}`);
+      if (panel) panel.scrollTop = 0;
       syncButtons();
     };
 
@@ -296,8 +298,9 @@
     const applyMode = (mode) => {
       if (mode === 'html') {
         document.getElementById('vp-code')?.click();
-        // On mobile switch straight to preview/code pane so the HTML editor is visible
-        document.querySelector('.composer-panes button[data-pane="preview"]')?.click();
+        if (window.innerWidth <= 768) {
+          document.querySelector('.composer-panes button[data-pane="preview"]')?.click();
+        }
       } else {
         document.querySelector('.sidebar-tabs .stab[data-stab="content"]')?.click();
         document.getElementById('vp-desktop')?.click();
@@ -364,11 +367,14 @@
     }
 
     // Ask on first open unless the user opted to remember their choice
+    // or jumped straight from Templates / AI / Draft with query params
     let saved = '';
     try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch {}
+    const params = new URLSearchParams(location.search);
+    const hasIntentParam = params.has('template') || params.has('draft') || params.has('ai') || params.has('design');
     if (saved === 'html' || saved === 'visual') {
       applyMode(saved);
-    } else {
+    } else if (!hasIntentParam) {
       setTimeout(showChooser, 180);
     }
   }

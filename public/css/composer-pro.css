@@ -264,10 +264,13 @@
 .view-composer .composer-sidebar {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .view-composer .composer-sidebar .stab-panel.active {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -279,8 +282,7 @@
   padding: 10px 12px;
   border-top: 1px solid var(--border);
   background: var(--bg2);
-  position: sticky;
-  bottom: 0;
+  flex-shrink: 0;
   z-index: 2;
 }
 
