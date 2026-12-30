@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /landing.html
+Allow: /privacy.html
+Allow: /terms.html
+Allow: /ads.txt
+Allow: /sitemap.xml
+Disallow: /admin.html
+Disallow: /broadcast.html
+Disallow: /composer.html
+Disallow: /dashboard.html
+Disallow: /members.html
+Disallow: /profile.html
+Disallow: /setting.html
+Disallow: /stats.html
+Disallow: /studio.html
+Disallow: /template.html
+Disallow: /unsubscribe.html
+Disallow: /api/
+
+Sitemap: https://www.mailpilot.cv/sitemap.xml
