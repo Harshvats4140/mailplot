@@ -123,8 +123,10 @@
       <div class="mp-saas-footer-bottom">
         <span>© ${year} MailPilot Studio · Powered by Ascent Circle</span>
         <nav aria-label="Footer legal">
+          <a href="about.html">About</a>
           <a href="terms.html">Terms of Service</a>
           <a href="privacy.html">Privacy Policy</a>
+          <a href="refund.html">Refund &amp; Cancellation</a>
           <a href="plans.html">Plans</a>
         </nav>
       </div>
@@ -226,11 +228,36 @@
     }
   };
 
+  const showCookieConsent = () => {
+    const KEY = 'mp_cookie_consent';
+    try { if (localStorage.getItem(KEY)) return; } catch { return; }
+    if (document.getElementById('mp-cookie-banner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'mp-cookie-banner';
+    bar.setAttribute('role', 'dialog');
+    bar.setAttribute('aria-label', 'Cookie consent');
+    bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:10002;max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:14px;background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#d1d5db);box-shadow:0 16px 40px rgba(0,0,0,.22);font-size:13px;line-height:1.45;';
+    bar.innerHTML = `
+      <span style="flex:1 1 280px">We use essential cookies to keep you signed in and optional cookies for analytics &amp; ads (Google AdSense). Read our <a href="privacy.html" style="color:var(--accent,#2453dd);text-decoration:underline">Privacy Policy</a>.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" data-cookie="essential">Essential only</button>
+        <button type="button" class="btn btn-primary btn-sm" data-cookie="all">Accept all</button>
+      </div>`;
+    bar.querySelectorAll('[data-cookie]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        try { localStorage.setItem(KEY, btn.dataset.cookie); } catch {}
+        bar.remove();
+      });
+    });
+    document.body.append(bar);
+  };
+
   const initialize = () => {
     loadMotionPolish();
     updateCopyrightYear();
     addAscentCircleLinks();
     setTimeout(addWorkspaceFooter, 0);
+    setTimeout(showCookieConsent, 400);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
   else initialize();
