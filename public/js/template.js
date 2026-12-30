@@ -475,6 +475,13 @@
             iframe.srcdoc = html;
             iframe.style.width = '100%';
 
+            const copyBtn = document.getElementById('btn-preview-copy');
+            if (copyBtn) {
+                const locked = isTemplateLocked(tpl);
+                copyBtn.disabled = locked;
+                copyBtn.title = locked ? 'Upgrade to Campaign tools or Unlimited to copy this template HTML' : 'Copy HTML';
+                copyBtn.style.opacity = locked ? '0.5' : '';
+            }
             document.getElementById('modal-preview').classList.add('open');
         }
 

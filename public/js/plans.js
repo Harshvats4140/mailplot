@@ -130,6 +130,14 @@
           </tbody>
         </table>
       </section>
+      <aside class="billing-note"><strong>Need a customized plan or service?</strong>
+        <p>Hosting a large campaign, college fest, or need a tailored email volume, custom templates, or managed setup? Reach out to build a plan that fits your goals.</p>
+        <div class="plan-actions" style="margin-top:10px">
+          <a class="btn btn-primary btn-sm" href="tel:+918708083952">Call 8708083952</a>
+          <a class="btn btn-outline btn-sm" href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="btn btn-outline btn-sm" href="mailto:ascentcircle.official@gmail.com?subject=Custom%20MailPilot%20Plan%20%26%20Service">Email us</a>
+        </div>
+      </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
         <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;

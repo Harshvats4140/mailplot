@@ -2,7 +2,8 @@
   const socialLinks = [
     { label: 'LinkedIn', href: 'https://www.linkedin.com/company/the-ascent-circle' },
     { label: 'Instagram', href: 'https://www.instagram.com/ascent_circle' },
-    { label: 'WhatsApp community', href: 'https://chat.whatsapp.com/J418QS1U5nHAwemLw2TWXs' }
+    { label: 'WhatsApp community', href: 'https://chat.whatsapp.com/J418QS1U5nHAwemLw2TWXs' },
+    { label: 'Event sponsorship', href: 'mailto:ascentcircle.official@gmail.com?subject=Event%20Sponsorship%20Request' }
   ];
 
   const updateCopyrightYear = () => {
