@@ -44,14 +44,14 @@
           <p>${esc(p.description)}</p>
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
-          ${isPaid && p.active ? `<button class="btn ${featured?'btn-primary':'btn-outline'}" data-pay="${p.id}">Pay ${money.format(p.price)} with Razorpay</button>` : ''}
-          <button class="btn ${isPaid?'btn-outline':featured?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
+          ${isPaid && p.active ? `<button type="button" class="btn btn-outline" disabled title="Razorpay online payments are coming soon">Pay with Razorpay <small>(Coming soon)</small></button>` : ''}
+          <button class="btn ${featured?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
             ${!p.active?'Retired':requested?.id===p.id?'Request pending':label}
           </button>
         </article>`;
       }).join('')}</div>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Pay instantly with Razorpay (UPI, cards, netbanking) to activate right away, or submit a request for manual admin approval. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
+        <p>Online payments via Razorpay are <strong>coming soon</strong>. For now, click <strong>Request</strong> on any plan and an administrator will review and activate it for you. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;
   }
 
