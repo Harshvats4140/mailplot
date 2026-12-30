@@ -3,7 +3,7 @@ services:
     name: mailpilot-studio
     runtime: node
     plan: free
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: commit
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
