@@ -180,6 +180,7 @@ app.get('/sw.js', (req,res) => res.sendFile(path.join(PUBLIC_DIR, 'sw.js')));
 app.get('/ads.txt', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'ads.txt')));
 app.get('/robots.txt', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'robots.txt')));
 app.get('/sitemap.xml', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sitemap.xml')));
+app.get('/63758971564b49ca954647fc012fb083.txt', (req, res) => res.sendFile(path.join(PUBLIC_DIR, '63758971564b49ca954647fc012fb083.txt')));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'landing.html')));
 app.get('/:file', (req, res, next) => {
   if (!FRONTEND_HTML.test(req.params.file)) return next();
