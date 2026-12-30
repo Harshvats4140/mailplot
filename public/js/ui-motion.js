@@ -91,4 +91,64 @@
       showToast(friendly, 'err');
     }
   });
+
+  // 6. Button-to-tick helper
+  window.mpBtnTick = function mpBtnTick(btn, label = 'Done', durationMs = 1500) {
+    if (!btn) return;
+    const prevHtml = btn.innerHTML;
+    btn.classList.add('mp-btn-tick');
+    btn.textContent = `✓ ${label}`;
+    setTimeout(() => {
+      btn.classList.remove('mp-btn-tick');
+      btn.innerHTML = prevHtml;
+    }, durationMs);
+  };
+
+  // 7. Soft shake helper + automatic gentle shake on invalid form submission
+  window.mpSoftShake = function mpSoftShake(el) {
+    if (!el) return;
+    el.classList.remove('mp-soft-shake');
+    void el.offsetWidth;
+    el.classList.add('mp-soft-shake');
+    setTimeout(() => el.classList.remove('mp-soft-shake'), 380);
+  };
+  document.addEventListener('invalid', e => {
+    window.mpSoftShake(e.target);
+  }, true);
+
+  // 8. Shrinking headlines on scroll
+  const h1List = document.querySelectorAll('main h1, .members-page h1, .stats-page h1, .broadcast-page h1, .plan-page h1, .guide-page h1, .support-page h1');
+  if (h1List.length) {
+    const onScroll = () => {
+      const y = window.scrollY || document.querySelector('.app-body')?.scrollTop || 0;
+      const shrunk = y > 36;
+      h1List.forEach(h => h.classList.toggle('mp-heading-shrunk', shrunk));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.querySelector('.app-body')?.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  // 9. Subtle decorative gray shapes layer on workspace pages (skip composer editor)
+  if (!document.body.classList.contains('view-composer') && !document.querySelector('.mp-gray-shapes')) {
+    const shapes = document.createElement('div');
+    shapes.className = 'mp-gray-shapes';
+    shapes.setAttribute('aria-hidden', 'true');
+    document.body.prepend(shapes);
+  }
+
+  // 10. Smooth fade transition between internal HTML pages
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target === '_blank' || a.hasAttribute('download')) return;
+    const raw = a.getAttribute('href') || '';
+    if (!raw || raw.startsWith('#') || /^(mailto:|tel:|upi:|tez:|phonepe:|paytmmp:|javascript:)/i.test(raw)) return;
+    let url;
+    try { url = new URL(a.href, location.href); } catch { return; }
+    if (url.origin !== location.origin || url.pathname === location.pathname) return;
+    if (!/\.html$|^\/$/.test(url.pathname)) return;
+    e.preventDefault();
+    document.body.classList.add('mp-page-leaving');
+    setTimeout(() => { location.href = url.href; }, 140);
+  });
 })();

@@ -155,13 +155,69 @@ details.list-tools[open] > div,
 }
 .mp-undo-toast button:hover { background: rgba(255, 255, 255, 0.24); }
 
+/* Smooth page exit transition */
+body.mp-page-leaving {
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* Shrinking headlines on scroll */
+main h1, .members-page h1, .stats-page h1, .broadcast-page h1, .plan-page h1, .guide-page h1, .support-page h1 {
+  transform-origin: left center;
+  transition: transform 0.2s cubic-bezier(.2,.8,.2,1), opacity 0.2s ease;
+}
+h1.mp-heading-shrunk {
+  transform: scale(0.92);
+  opacity: 0.9;
+}
+
+/* Button to tick confirmation state */
+@keyframes mpTickPop {
+  0%   { transform: scale(0.9); }
+  55%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.btn.mp-btn-tick {
+  background: #16a34a !important;
+  border-color: #16a34a !important;
+  color: #fff !important;
+  animation: mpTickPop 0.28s cubic-bezier(.2,.8,.2,1) both;
+}
+
+/* Soft shake for validation / gentle error feedback */
+@keyframes mpSoftShake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-5px); }
+  40%      { transform: translateX(5px); }
+  60%      { transform: translateX(-3px); }
+  80%      { transform: translateX(3px); }
+}
+.mp-soft-shake {
+  animation: mpSoftShake 0.36s ease-in-out both;
+}
+
+/* Subtle decorative gray shapes background (non-interactive) */
+.mp-gray-shapes {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 8% 18%, rgba(148, 163, 184, 0.08) 0 110px, transparent 111px),
+    radial-gradient(circle at 92% 78%, rgba(148, 163, 184, 0.07) 0 150px, transparent 151px),
+    radial-gradient(circle at 78% 14%, rgba(100, 116, 139, 0.05) 0 70px, transparent 71px);
+}
+
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  body, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
-  .btn.mp-btn-loading::after, .mp-undo-toast {
+  body, body.mp-page-leaving, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
+  .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast {
     animation: none !important;
   }
-  .btn, .vp-btn, .stab, .tpl-card, .feed-filter, .mp-glide-pill, .search-box, .search-box input {
+  .btn, .vp-btn, .stab, .tpl-card, .feed-filter, .mp-glide-pill, .search-box, .search-box input,
+  main h1, .members-page h1, .stats-page h1, .broadcast-page h1, .plan-page h1, .guide-page h1, .support-page h1 {
     transition: none !important;
   }
 }
