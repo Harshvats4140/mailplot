@@ -60,9 +60,9 @@
       const style = document.createElement('style');
       style.id = 'mp-saas-footer-style';
       style.textContent = `
-        .mp-saas-footer{flex:0 0 auto;width:100%;max-width:100%;box-sizing:border-box;overflow-x:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,2.5vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
+        .mp-saas-footer{flex:0 0 auto;width:auto;max-width:100%;box-sizing:border-box;overflow-x:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,2.5vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
         body:not(.view-composer) .app-body > .tab-panel.active{flex:0 0 auto;height:auto}
-        .mp-saas-footer-grid{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:20px 24px;max-width:1360px;margin:0 auto;overflow-wrap:anywhere}
+        .mp-saas-footer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:20px 22px;max-width:100%;margin:0 auto;overflow-wrap:anywhere}
         .mp-saas-footer h4{margin:0 0 10px;font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--text,#111827)}
         .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
         .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none}
