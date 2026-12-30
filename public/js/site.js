@@ -39,14 +39,14 @@
     if (!document.getElementById('mp-sidebar')) return;
     if (document.body.classList.contains('view-composer')) return;
     if (document.getElementById('mp-saas-footer')) return;
-    const host = document.querySelector('.mp-main') || document.querySelector('main') || document.querySelector('.app-body');
+    const host = document.querySelector('.mp-main') || document.querySelector('.app-body') || document.querySelector('main');
     if (!host) return;
 
     if (!document.getElementById('mp-saas-footer-style')) {
       const style = document.createElement('style');
       style.id = 'mp-saas-footer-style';
       style.textContent = `
-        .mp-saas-footer{margin-top:32px;padding:28px clamp(16px,2.5vw,32px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
+        .mp-saas-footer{flex-shrink:0;width:100%;box-sizing:border-box;position:relative;z-index:1;margin-top:32px;padding:28px clamp(16px,2.5vw,32px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
         .mp-saas-footer-grid{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px;max-width:1360px;margin:0 auto}
         .mp-saas-footer h4{margin:0 0 10px;font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--text,#111827)}
         .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}

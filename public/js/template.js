@@ -224,6 +224,110 @@
                 banner: 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?q=80&w=600',
                 createdAt: '2026-05-28',
             },
+            {
+                id: 'tpl_launch_001',
+                name: 'Product Launch',
+                category: 'promotion',
+                tags: ['launch', 'product', 'announcement'],
+                desc: 'A crisp product launch email with a bold headline, concise value pitch, and clear call-to-action button for new releases.',
+                uses: 462,
+                stars: 5,
+                pro: true,
+                accent: '#2453dd',
+                btn: '#2453dd',
+                bg: '#ffffff',
+                font: 'Arial, sans-serif',
+                title: 'Introducing Something Brand New 🚀',
+                greeting: 'Hi {{Name}},',
+                body: "We've been working hard behind the scenes, and today we're excited to share our latest release with you.\n\nExplore what's new and be among the first to try it out.",
+                btnText: 'Explore the Launch',
+                btnUrl: 'https://www.mailpilot.cv',
+                sig: 'Cheers, The Team',
+                footer: "You're receiving this because you subscribed to updates. {{Email}}",
+                org: 'Your Organization',
+                orgUrl: 'https://www.mailpilot.cv',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=600',
+                createdAt: '2026-06-05',
+            },
+            {
+                id: 'tpl_feedback_001',
+                name: 'Feedback Survey',
+                category: 'announcement',
+                tags: ['feedback', 'survey', 'community'],
+                desc: 'A short, friendly survey email to collect member feedback after an event, launch, or campaign.',
+                uses: 318,
+                stars: 4,
+                pro: true,
+                accent: '#0ea5e9',
+                btn: '#0284c7',
+                bg: '#ffffff',
+                font: 'Arial, sans-serif',
+                title: 'We’d Love Your Quick Feedback',
+                greeting: 'Hi {{Name}},',
+                body: "Thanks for being part of our community! Could you spare 60 seconds to tell us what went well and what we can improve next time?\n\nYour thoughts directly shape what we build next.",
+                btnText: 'Share Feedback',
+                btnUrl: 'https://example.com/feedback',
+                sig: 'Thank you, The Team',
+                footer: "You're receiving this email because you subscribed. {{Email}}",
+                org: 'Your Organization',
+                orgUrl: 'https://example.com',
+                showEvent: false,
+                banner: 'none',
+                createdAt: '2026-06-12',
+            },
+            {
+                id: 'tpl_webinar_followup_001',
+                name: 'Webinar Follow-up',
+                category: 'event',
+                tags: ['webinar', 'recap', 'follow-up'],
+                desc: 'Send attendees the replay link, key takeaways, and next steps immediately after an online session or workshop.',
+                uses: 355,
+                stars: 5,
+                pro: true,
+                accent: '#7c3aed',
+                btn: '#7c3aed',
+                bg: '#f8fafc',
+                font: 'Arial, sans-serif',
+                title: 'Thanks for Joining — Here’s Your Replay',
+                greeting: 'Hi {{Name}},',
+                body: "Thank you for attending our live session! If you missed anything or want to share it with a friend, the full recap and resources are ready below.\n\nSee you at the next one!",
+                btnText: 'Watch Replay',
+                btnUrl: 'https://example.com/replay',
+                sig: 'Best regards, The Host Team',
+                footer: "You're receiving this because you registered for the session. {{Email}}",
+                org: 'Your Organization',
+                orgUrl: 'https://example.com',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=600',
+                createdAt: '2026-06-18',
+            },
+            {
+                id: 'tpl_roundup_001',
+                name: 'Monthly Roundup',
+                category: 'newsletter',
+                tags: ['roundup', 'monthly', 'highlights'],
+                desc: 'A clean, editorial monthly roundup designed for sharing top stories, upcoming dates, and community milestones.',
+                uses: 404,
+                stars: 5,
+                pro: true,
+                accent: '#16a34a',
+                btn: '#15803d',
+                bg: '#ffffff',
+                font: 'Georgia, serif',
+                title: 'This Month’s Top Highlights',
+                greeting: 'Hello {{Name}},',
+                body: "Here is a quick look back at our favorite moments, biggest updates, and what's coming up next month.\n\nThank you for reading and staying connected.",
+                btnText: 'Read Full Issue',
+                btnUrl: 'https://example.com/roundup',
+                sig: 'Warmly, Editorial Team',
+                footer: "You're subscribed to our monthly roundup. {{Email}}",
+                org: 'Your Organization',
+                orgUrl: 'https://example.com',
+                showEvent: false,
+                banner: 'https://images.unsplash.com/photo-1495592822108-9e6261896da8?q=80&w=600',
+                createdAt: '2026-06-24',
+            },
         ];
 
         // ── STATE ──────────────────────────────────────────────────
@@ -476,12 +580,18 @@
             iframe.srcdoc = html;
             iframe.style.width = '100%';
 
-            const copyBtn = document.getElementById('btn-preview-copy');
+            const copyBtn = document.getElementById('modal-copy-html');
+            const useBtn = document.getElementById('modal-use-tpl');
+            const locked = isTemplateLocked(tpl);
             if (copyBtn) {
-                const locked = isTemplateLocked(tpl);
                 copyBtn.disabled = locked;
-                copyBtn.title = locked ? 'Upgrade to Campaign tools or Unlimited to copy this template HTML' : 'Copy HTML';
-                copyBtn.style.opacity = locked ? '0.5' : '';
+                copyBtn.title = locked ? 'Upgrade your plan to copy this template HTML' : 'Copy HTML';
+                copyBtn.style.opacity = locked ? '0.45' : '';
+            }
+            if (useBtn) {
+                useBtn.innerHTML = locked
+                    ? '<i class="fa-solid fa-lock"></i> Upgrade to Use'
+                    : '<i class="fa-solid fa-wand-magic-sparkles"></i> Use Template';
             }
             document.getElementById('modal-preview').classList.add('open');
         }
@@ -665,9 +775,12 @@
             document.getElementById('modal-copy-html').addEventListener('click', () => {
                 if (!activeTplId) return;
                 const tpl = allTemplates().find(t => t.id === activeTplId);
-                if (tpl) {
-                    navigator.clipboard.writeText(tpl.customHtml || buildEmailHTML(tpl)).then(() => showToast('HTML copied!'));
+                if (!tpl) return;
+                if (isTemplateLocked(tpl)) {
+                    showToast('Upgrade your plan to copy HTML from locked templates.', 'warn');
+                    return;
                 }
+                navigator.clipboard.writeText(tpl.customHtml || buildEmailHTML(tpl)).then(() => showToast('HTML copied!'));
             });
 
             // Header buttons
