@@ -17,6 +17,7 @@
 
   const addAscentCircleLinks = () => {
     document.querySelectorAll('footer').forEach(footer => {
+      if (footer.closest('#mp-sidebar') || footer.id === 'mp-saas-footer') return;
       if (footer.querySelector('.brand-footer-socials')) return;
       const nav = document.createElement('nav');
       nav.className = 'brand-footer-socials';
