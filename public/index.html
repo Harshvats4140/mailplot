@@ -1,11 +1,9 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="pDazrNzmk4dCAjCQeG-XPza6ePty1_LzkR9tW6pEjtU">
-  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
   <title>MailPilot Studio — AI HTML Email Campaigns &amp; Tracking</title>
   <meta name="description" content="Design responsive HTML emails with AI, connect Gmail, Outlook, or Zoho, schedule campaigns, and track opens and clicks — free to start.">
   <meta name="robots" content="index, follow">
@@ -23,8 +21,57 @@
   <meta name="twitter:description" content="Design responsive HTML email campaigns with AI, send via Gmail, Outlook, or Zoho, and track opens &amp; clicks — free to start.">
   <meta name="twitter:image" content="https://www.mailpilot.cv/assets/icon-512.png">
   <meta name="twitter:image:alt" content="MailPilot Studio logo">
-  <script src="js/redirect.js"></script>
-  <noscript><meta http-equiv="refresh" content="0; url=landing.html"></noscript>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://www.mailpilot.cv/#organization",
+        "name": "Ascent Circle",
+        "url": "https://www.mailpilot.cv/",
+        "logo": "https://www.mailpilot.cv/assets/icon-512.png",
+        "sameAs": [
+          "https://www.linkedin.com/company/the-ascent-circle",
+          "https://www.instagram.com/ascent_circle"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://www.mailpilot.cv/#website",
+        "name": "MailPilot Studio",
+        "alternateName": "MailPilot",
+        "url": "https://www.mailpilot.cv/",
+        "publisher": {
+          "@id": "https://www.mailpilot.cv/#organization"
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://www.mailpilot.cv/#software",
+        "name": "MailPilot Studio",
+        "alternateName": "MailPilot",
+        "url": "https://www.mailpilot.cv/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "Design personalized HTML email campaigns with an AI Agent, connect Gmail, Outlook, or Zoho, schedule sends, and track opens and clicks in one workspace.",
+        "publisher": {
+          "@id": "https://www.mailpilot.cv/#organization"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    ]
+  }
+  </script>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/foundation.css">
+  <link rel="stylesheet" href="css/landing.css">
   <link rel="manifest" href="assets/manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <meta name="theme-color" content="#2453dd">
@@ -35,5 +82,102 @@
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8416446439619300"
     crossorigin="anonymous"></script>
 </head>
-<body><a href="landing.html">Open MailPilot Studio</a></body>
+<body>
+  <header>
+    <div class="lp-wrap lp-nav">
+      <a href="landing.html" class="lp-brand">
+        <img src="assets/mark.svg" width="38" height="38" alt="">
+        <span>MailPilot</span><small>Studio</small>
+      </a>
+      <nav id="site-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a class="mobile-link" href="terms.html">Terms</a>
+        <a class="mobile-link" href="privacy.html">Privacy</a>
+        <a class="mobile-link" id="mobile-start" href="register.html">Get started free</a>
+      </nav>
+      <div class="lp-actions">
+        <a id="lp-login-btn" href="login.html">Sign in</a>
+        <a id="lp-cta-btn" href="register.html" class="btn btn-primary">Get started free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+        <button type="button" id="nav-toggle" aria-expanded="false" aria-label="Toggle navigation" aria-controls="site-links"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#menu"/></svg><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="lp-hero">
+      <div class="lp-wrap">
+        <div class="lp-copy">
+          <h1>Give your<br>emails <em>wings.</em></h1>
+          <p>Design personalized emails, schedule campaigns, and track opens and clicks in one workspace.</p>
+          <div class="lp-cta-row">
+            <a href="register.html" class="btn start-link">Start sending free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+            <a href="sample-email.html" target="_blank" rel="noopener" class="btn preview-link"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#eye"/></svg> Preview sample email</a>
+          </div>
+          <span class="lp-free"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> 500 emails per month on the free plan</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="providers">
+      <div class="lp-wrap">
+        <p>Send from your existing account</p>
+        <span><img src="assets/google.svg" width="26" height="26" loading="lazy" decoding="async" alt="">Gmail</span>
+        <span><i class="microsoft" aria-hidden="true"></i>Outlook</span>
+        <span class="zoho"><b aria-label="Zoho"><i>Z</i><i>O</i><i>H</i><i>O</i></b> Mail</span>
+        <span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg> Custom SMTP</span>
+      </div>
+    </div>
+
+    <section class="lp-wrap lp-section" id="features">
+      <h2>From first draft to inbox</h2>
+      <p class="lp-lead">Create, send, and measure your email campaigns with MailPilot Studio.</p>
+      <div class="lp-grid">
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg></span><h3>Send from your own inbox</h3><p>Connect Gmail, Outlook, or Zoho Mail, or use your own SMTP provider.</p></article>
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg></span><h3>Design with AI</h3><p>Describe the message you want to send. Refine the HTML and preview it on desktop and mobile.</p></article>
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chart-no-axes-combined"/></svg></span><h3>Follow every campaign</h3><p>See deliveries, opens, and link clicks together. Search the delivery log for a specific recipient.</p></article>
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#clock-3"/></svg></span><h3>Send on your schedule</h3><p>Send yourself a test first, then choose a date and time for your broadcast.</p></article>
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg></span><h3>Organize your audience</h3><p>Import a CSV or Excel file, remove duplicates, and group contacts for personalized messages.</p></article>
+        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#shield-check"/></svg></span><h3>Protect subscriber data</h3><p>Keep account credentials encrypted and give subscribers a one-click way to opt out.</p></article>
+      </div>
+    </section>
+    <section id="how">
+      <div class="lp-wrap lp-section">
+        <h2>How it works</h2>
+        <ol class="lp-steps">
+          <li><b>1</b><h3>Connect your email</h3><p>Choose a sending account in Settings.</p></li>
+          <li><b>2</b><h3>Add contacts</h3><p>Import a list or enter addresses individually.</p></li>
+          <li><b>3</b><h3>Design your email</h3><p>Start with a template, use AI, or bring your own HTML.</p></li>
+          <li><b>4</b><h3>Send or schedule</h3><p>Check the preview, test your email, and choose when to send.</p></li>
+        </ol>
+      </div>
+    </section>
+    <section id="faq" class="lp-wrap lp-section">
+      <h2>Frequently asked questions</h2>
+      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 500 emails a month. Your email provider may also have daily sending limits.</p></details>
+      <details><summary>Can I use my own HTML?</summary><p>Yes. Import an HTML file or paste your email into the editor. You can preview your design on desktop and mobile before sending.</p></details>
+      <details><summary>Can I personalize each message?</summary><p>Yes. Add merge tags for details like a member’s name, organization, or group. Select a member to check the result in the preview.</p></details>
+    </section>
+    <section class="lp-wrap">
+      <div class="lp-cta-box">
+        <h2>Ready for takeoff?</h2>
+        <a href="register.html" class="btn start-link">Create free account <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-wrap lp-footer">
+    <span>© <span class="copyright-year">2026</span> MailPilot Studio · Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
+    <nav aria-label="Legal">
+      <a href="landing.html">Home</a>
+      <a href="terms.html">Terms of Service</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
+      <a href="upi://pay?pa=harshvats4140@oksbi&amp;pn=Harsh%20Vats&amp;cu=INR&amp;tn=Coffee%20for%20MailPilot%20Studio">☕ Send me a coffee</a>
+    </nav>
+  </footer>
+  <script src="js/landing.js"></script>
+  <script src="js/install.js"></script>
+</body>
 </html>
