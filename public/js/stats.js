@@ -5,6 +5,7 @@
 let allDeliveryLogs = [];
 let summaryStats = {};
 let currentFilter = 'all';
+let trackingUnlocked = true;
 const FEED_PAGE_SIZE = 50;
 
 // ── FETCH STATS FROM SERVER ────────────────────────────────
@@ -21,6 +22,11 @@ async function fetchStats() {
     if (!response.ok) throw new Error('Server unavailable');
 
     const data = await response.json();
+    try {
+      const sub = await workspaceRequest('/api/subscription');
+      const pid = String(sub?.current?.plan || 'free').toLowerCase();
+      trackingUnlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(pid);
+    } catch { /* keep default */ }
     if (data.success) {
       summaryStats = data.summary || {};
       allDeliveryLogs = (data.logs || []).filter(l => ['sent', 'failed', 'open', 'click'].includes(l.type));
@@ -68,10 +74,24 @@ function updateStatsCards() {
   if (el('stat-failed'))       el('stat-failed').textContent       = failed;
   if (el('stat-total'))        el('stat-total').textContent        = total;
   if (el('stat-success-rate')) el('stat-success-rate').textContent = rate !== null ? rate + '%' : '—';
-  if (el('stat-opens'))        el('stat-opens').textContent        = uniqueOpens;
-  if (el('stat-open-rate'))    el('stat-open-rate').textContent    = sent > 0 ? `${openRate}%` : '—';
-  if (el('stat-clicks'))       el('stat-clicks').textContent       = totalClicks;
-  if (el('stat-click-rate'))   el('stat-click-rate').textContent   = sent > 0 ? `${clickRate}%` : '—';
+  if (el('stat-opens'))        el('stat-opens').textContent        = trackingUnlocked ? uniqueOpens : '—';
+  if (el('stat-open-rate'))    el('stat-open-rate').textContent    = !trackingUnlocked ? '🔒 Locked' : (sent > 0 ? `${openRate}%` : '—');
+  if (el('stat-clicks'))       el('stat-clicks').textContent       = trackingUnlocked ? totalClicks : '—';
+  if (el('stat-click-rate'))   el('stat-click-rate').textContent   = !trackingUnlocked ? '🔒 Locked' : (sent > 0 ? `${clickRate}%` : '—');
+
+  const existingBanner = document.getElementById('stats-tracking-lock-banner');
+  if (!trackingUnlocked && !existingBanner) {
+    const grid = document.querySelector('.stats-grid') || document.querySelector('.stats-page');
+    if (grid) {
+      const banner = document.createElement('div');
+      banner.id = 'stats-tracking-lock-banner';
+      banner.style.cssText = 'grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);font-size:13.5px;color:var(--text);';
+      banner.innerHTML = '<span><strong>🔒 Open &amp; click tracking is locked on your current plan.</strong> Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to unlock live open rates, click rates, and link analytics.</span><a class="btn btn-primary btn-sm" href="plans.html">Upgrade plan →</a>';
+      grid.parentNode.insertBefore(banner, grid);
+    }
+  } else if (trackingUnlocked && existingBanner) {
+    existingBanner.remove();
+  }
 
   // Progress bars
   const sentPct   = total > 0 ? Math.round((sent / total) * 100) : 0;
@@ -129,10 +149,10 @@ function renderCampaignBreakdown() {
     return `<tr>
       <td style="font-weight:600;color:var(--text)">${esc(r.subject)}</td>
       <td data-label="Sent">${r.sent}</td>
-      <td data-label="Unique opens">${r.openEmails.size}</td>
-      <td data-label="Open rate"><span class="badge badge-gold">${openRate}</span></td>
-      <td data-label="Clicks">${r.totalClicks}</td>
-      <td data-label="CTR"><span class="badge badge-blue">${ctr}</span></td>
+      <td data-label="Unique opens">${trackingUnlocked ? r.openEmails.size : '—'}</td>
+      <td data-label="Open rate"><span class="badge badge-gold">${trackingUnlocked ? openRate : '🔒 Locked'}</span></td>
+      <td data-label="Clicks">${trackingUnlocked ? r.totalClicks : '—'}</td>
+      <td data-label="CTR"><span class="badge badge-blue">${trackingUnlocked ? ctr : '🔒 Locked'}</span></td>
       <td data-label="Failed" style="color:${r.failed ? 'var(--red)' : 'var(--text2)'}">${r.failed}</td>
     </tr>`;
   }).join('');
