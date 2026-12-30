@@ -64,6 +64,11 @@ const connectSrc = [
   'https://*.huggingface.co',
   'https://*.hf.co',
   'https://raw.githubusercontent.com',
+  'https://pagead2.googlesyndication.com',
+  'https://googleads.g.doubleclick.net',
+  'https://tpc.googlesyndication.com',
+  'https://ep1.adtrafficquality.google',
+  'https://ep2.adtrafficquality.google',
   ...ALLOWED_ORIGINS
 ];
 const useHttpsUpgrade = NODE_ENV === 'production' && /^https:\/\//i.test(TRACKING_BASE_URL);
@@ -71,14 +76,30 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'],
+      scriptSrc: [
+        "'self'",
+        "'wasm-unsafe-eval'",
+        'https://cdn.jsdelivr.net',
+        'https://pagead2.googlesyndication.com',
+        'https://googleads.g.doubleclick.net',
+        'https://tpc.googlesyndication.com',
+        'https://ep2.adtrafficquality.google'
+      ],
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
       fontSrc: ["'self'", 'data:'],
       workerSrc: ["'self'", 'blob:'],
       connectSrc,
-      frameSrc: ["'self'", 'blob:', 'data:'],
+      frameSrc: [
+        "'self'",
+        'blob:',
+        'data:',
+        'https://googleads.g.doubleclick.net',
+        'https://tpc.googlesyndication.com',
+        'https://www.google.com',
+        'https://ep2.adtrafficquality.google'
+      ],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'self'"],
@@ -156,6 +177,7 @@ app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), { maxAge: '1d
 app.use('/css', express.static(path.join(PUBLIC_DIR, 'css')));
 app.use('/js', express.static(path.join(PUBLIC_DIR, 'js')));
 app.get('/sw.js', (req,res) => res.sendFile(path.join(PUBLIC_DIR, 'sw.js')));
+app.get('/ads.txt', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'ads.txt')));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'landing.html')));
 app.get('/:file', (req, res, next) => {
   if (!FRONTEND_HTML.test(req.params.file)) return next();
