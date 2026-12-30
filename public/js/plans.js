@@ -13,7 +13,7 @@
     const {current,plans,used} = data;
     const plan = plans.find(p=>p.id===current.plan);
     const requested = plans.find(p=>p.id===current.requested);
-    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval. Pay via UPI to harshvats4140@oksbi and contact 8708083952 (Call / WhatsApp) with your screenshot/UTR to activate.' :
+    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval. Pay via UPI to harshvats4140@oksbi, then call 8708083952, WhatsApp, or email ascentcircle.official@gmail.com with your screenshot/UTR to activate.' :
       current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
       current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
     const visiblePlans = plans.filter(p => p.active || p.id === plan.id);
@@ -51,7 +51,7 @@
         </article>`;
       }).join('')}</div>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, and contact <strong><a href="tel:+918708083952">8708083952</a></strong> (<a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>) to confirm your payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
+        <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;
   }
 
@@ -239,7 +239,7 @@
                <code>harshvats4140@oksbi</code>
                <button type="button" class="btn btn-outline btn-sm" id="copy-upi-btn">Copy UPI</button>
              </p>
-             <p>After paying, contact <strong><a href="tel:+918708083952">8708083952</a></strong> (<a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>) with your screenshot/UTR to confirm payment and activate your upgrade.</p>`
+             <p>After paying, call <strong><a href="tel:+918708083952">8708083952</a></strong> directly, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> with your screenshot/UTR to confirm payment and activate your upgrade.</p>`
           : `<p>${money.format(plan.price)} ${period}. Your administrator must approve the change.</p>`;
       const form = ask(request?'Request '+esc(plan.name)+'?':'Cancel request?', body, request?'Submit request':'Cancel request',async()=>{
           await workspaceRequest('/api/subscription/request',{plan:request||null});
