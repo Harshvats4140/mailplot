@@ -98,6 +98,10 @@ function updateStatsCards() {
   const sentPct   = total > 0 ? Math.round((sent / total) * 100) : 0;
   const failedPct = total > 0 ? Math.round((failed / total) * 100) : 0;
 
+  document.querySelectorAll('.feed-filter[data-filter="open"], .feed-filter[data-filter="click"]').forEach(btn => {
+    btn.hidden = !trackingUnlocked;
+  });
+
   if (el('bar-sent'))        el('bar-sent').style.width        = sentPct + '%';
   if (el('bar-failed'))      el('bar-failed').style.width      = failedPct + '%';
   if (el('lbl-sent-pct'))    el('lbl-sent-pct').textContent    = sentPct + '%';
@@ -168,6 +172,7 @@ function renderDeliveryFeed() {
   const searchQuery = (document.getElementById('activity-search')?.value || '').toLowerCase().trim();
 
   const filtered = allDeliveryLogs.filter(log => {
+    if (!trackingUnlocked && (log.type === 'open' || log.type === 'click')) return false;
     if (currentFilter !== 'all' && log.type !== currentFilter) return false;
     if (searchQuery) {
       return (log.email || '').toLowerCase().includes(searchQuery) ||

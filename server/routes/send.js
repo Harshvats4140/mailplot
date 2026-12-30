@@ -63,17 +63,20 @@ function createSendRouter(store, requireAuth, sendLimiter) {
 
   router.get('/stats', requireAuth, (req, res) => {
     const page = getPage(req);
-    const { data: logs, total } = store.logsPage(req.user.id, page.limit, page.offset);
+    const trackingEnabled = hasPaidFeature(store, req.user.id);
+    const { data: rawLogs, total } = store.logsPage(req.user.id, page.limit, page.offset);
+    const logs = trackingEnabled ? rawLogs : rawLogs.filter(l => l.type !== 'open' && l.type !== 'click');
     const counts = store.logSummary(req.user.id);
     const totalSent = counts.totalSent || 0;
-    const totalOpens = counts.totalOpens || 0;
-    const totalClicks = counts.totalClicks || 0;
+    const totalOpens = trackingEnabled ? (counts.totalOpens || 0) : 0;
+    const totalClicks = trackingEnabled ? (counts.totalClicks || 0) : 0;
     const uniqueSent = counts.uniqueSent || totalSent;
-    const uniqueOpens = counts.uniqueOpens || 0;
-    const uniqueClicks = counts.uniqueClicks || 0;
+    const uniqueOpens = trackingEnabled ? (counts.uniqueOpens || 0) : 0;
+    const uniqueClicks = trackingEnabled ? (counts.uniqueClicks || 0) : 0;
 
     res.status(200).json({
       success: true,
+      trackingUnlocked: trackingEnabled,
       summary: {
         totalSent,
         uniqueSent,
@@ -81,11 +84,11 @@ function createSendRouter(store, requireAuth, sendLimiter) {
         uniqueOpens,
         totalClicks,
         uniqueClicks,
-        openRate: (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueOpens / (totalSent || uniqueSent)) * 100)) : 0,
-        clickRate: (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueClicks / (totalSent || uniqueSent)) * 100)) : 0
+        openRate: trackingEnabled && (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueOpens / (totalSent || uniqueSent)) * 100)) : 0,
+        clickRate: trackingEnabled && (totalSent || uniqueSent) > 0 ? Math.min(100, Math.round((uniqueClicks / (totalSent || uniqueSent)) * 100)) : 0
       },
       logs,
-      pagination: pageMeta(total, page)
+      pagination: pageMeta(trackingEnabled ? total : logs.length, page)
     });
   });
 
