@@ -3,9 +3,9 @@ const { logger } = require('../lib/logger');
 const { randomUUID } = require('node:crypto');
 const { SUPABASE_URL } = require('../lib/config');
 const { encrypt, decrypt } = require('../lib/crypto');
-const { isAdminUser } = require('../middleware/auth');
+const { isAdminUser, serviceHeaders } = require('../middleware/auth');
+const { invalidateMemberCache } = require('../lib/cache');
 const { validateSmtpHost, createVerifyTransporter, detectHttpApiProvider, formatSmtpError } = require('../lib/smtp');
-const { serviceHeaders } = require('../middleware/auth');
 
 const { isGmailOAuthConfigured } = require('../lib/gmailApi');
 const { isOutlookOAuthConfigured } = require('../lib/outlookApi');
@@ -219,6 +219,69 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
       if (transporter) {
         try { transporter.close(); } catch { /* ignore */ }
       }
+    }
+  });
+
+  router.post('/api/workspace/erase-all', requireAuth, async (req, res) => {
+    try {
+      const confirm = String(req.body?.confirm || '').trim().toUpperCase();
+      if (confirm !== 'ERASE') {
+        return res.status(400).json({ success: false, error: 'Please type ERASE to confirm.' });
+      }
+      // 1. Delete local SQLite workspace items, contacts, and hide delivery logs (quota usage stays intact!)
+      const localResult = store.eraseUserData(req.user);
+
+      // 2. Delete Supabase legacy directory members owned by this user (best-effort)
+      let legacyDeleted = 0;
+      try {
+        const myEmail = String(req.user.email || '').trim().toLowerCase();
+        if (myEmail) {
+          const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/users?custom->>created_by=eq.${encodeURIComponent(req.user.email)}`,
+            {
+              method: 'DELETE',
+              headers: serviceHeaders({ Prefer: 'return=representation' })
+            }
+          );
+          if (response.ok) {
+            const rows = await response.json().catch(() => []);
+            legacyDeleted = Array.isArray(rows) ? rows.length : 0;
+          } else {
+            // Fall back to soft-delete if FK or policy blocks hard delete
+            await fetch(
+              `${SUPABASE_URL}/rest/v1/users?custom->>created_by=eq.${encodeURIComponent(req.user.email)}`,
+              {
+                method: 'PATCH',
+                headers: serviceHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                body: JSON.stringify({ is_deleted: true })
+              }
+            ).catch(() => {});
+          }
+        }
+      } catch (err) {
+        logger.warn('erase_legacy_members_failed', { error_name: err?.name || 'Error' });
+      }
+
+      await invalidateMemberCache(req.user.id);
+      logger.info('workspace_erased_preserving_quota', {
+        owner_id: req.user.id,
+        workspace_items: localResult.workspaceItems,
+        local_contacts: localResult.localContacts,
+        legacy_deleted: legacyDeleted,
+        events_cleared: localResult.eventsCleared
+      });
+
+      res.json({
+        success: true,
+        message: 'All your members, campaigns, settings, and logs have been erased. Your monthly quota limit is preserved.',
+        erased: {
+          ...localResult,
+          legacyMembers: legacyDeleted
+        }
+      });
+    } catch (error) {
+      logger.error('workspace_erase_failed', { error_name: error?.name || 'Error' });
+      res.status(500).json({ success: false, error: 'Could not erase all data right now. Please try again.' });
     }
   });
 

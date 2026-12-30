@@ -49,9 +49,9 @@ function createSendRouter(store, requireAuth, sendLimiter) {
   });
 
   router.get('/track/click', (req, res) => {
-    const eventId = typeof req.query.event === 'string' ? req.query.event : '';
-    const targetUrl = typeof req.query.url === 'string' ? req.query.url : '';
-    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+    const eventId = typeof req.query.event === 'string' ? req.query.event.trim() : '';
+    const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const sig = typeof req.query.sig === 'string' ? req.query.sig.trim() : '';
     if (!verifyClickUrl(eventId, targetUrl, sig)) {
       return res.status(400).send('Invalid or expired link.');
     }
@@ -284,7 +284,7 @@ function createSendRouter(store, requireAuth, sendLimiter) {
           const parsed = new URL(decoded);
           if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return match;
           const sig = signClickUrl(eventId, decoded);
-          const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`;
+          const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
           return `${prefix}${tracked}${suffix}`;
         } catch {
           return match;

@@ -529,8 +529,27 @@
         document.getElementById('confirm-cancel').addEventListener('click', () => document.getElementById('confirm-modal').classList.remove('open'));
 
         document.getElementById('btn-danger-clear-members').addEventListener('click', () => {
-            openConfirm('Clear all members?', 'This will permanently delete every member from your directory. This cannot be undone.', 'DELETE', () => {
+            openConfirm('Clear all members?', 'This will permanently delete every member from your directory (both locally and on the server). This cannot be undone.', 'DELETE', async () => {
+                try {
+                    const headers = await getAuthHeaders();
+                    const res = await fetchAllPages(`${window.API_BASE_URL}/api/members`, { headers });
+                    if (res.ok) {
+                        const payload = await res.json();
+                        const ids = (payload.data || []).map(m => m.id).filter(Boolean);
+                        if (ids.length) {
+                            await apiFetch(`${window.API_BASE_URL}/api/members/bulk-delete`, {
+                                method: 'POST',
+                                headers: { ...headers, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ ids, scope: 'user' })
+                            });
+                        }
+                    }
+                } catch (err) {
+                    showToast('Could not clear server members right now.', 'err');
+                    return;
+                }
                 localStorage.setItem('mf_members', '[]');
+                if (typeof STATE !== 'undefined') STATE.members = [];
                 refreshDataStats();
                 showToast('All members cleared');
             });
@@ -544,15 +563,33 @@
             });
         });
         document.getElementById('btn-danger-erase-all').addEventListener('click', () => {
-            openConfirm('Erase everything?', 'This deletes ALL members, groups, settings, and logs. This is a full factory reset and cannot be undone.', 'ERASE', () => {
-                localStorage.removeItem('mf_members');
-                localStorage.removeItem('mf_groups');
-                localStorage.removeItem(SETTINGS_KEY);
+            openConfirm('Erase everything?', 'This deletes ALL your members, groups, campaigns, templates, settings, and delivery logs. Your monthly email quota limit will NOT be reset.', 'ERASE', async () => {
+                try {
+                    const headers = await getAuthHeaders();
+                    const res = await apiFetch(`${window.API_BASE_URL}/api/workspace/erase-all`, {
+                        method: 'POST',
+                        headers: { ...headers, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ confirm: 'ERASE' })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        showToast(data.error || 'Could not erase all data. Please try again.', 'err');
+                        return;
+                    }
+                } catch {
+                    showToast('Could not reach the server to erase all data.', 'err');
+                    return;
+                }
+                ['mf_members', 'mf_groups', 'mf_campaigns', 'mf_active_campaign', 'mf_templates', 'mf_drafts', 'mf_composer_state', SETTINGS_KEY].forEach(k => localStorage.removeItem(k));
                 settings = { ...DEFAULTS };
-                persistSettings();
+                if (typeof STATE !== 'undefined') {
+                    STATE.members = [];
+                    STATE.campaigns = [];
+                    STATE.activeCampaign = null;
+                }
                 populateForm();
                 refreshDataStats();
-                showToast('Everything has been erased');
+                showToast('Everything erased. Your monthly quota limit is preserved.');
             });
         });
 

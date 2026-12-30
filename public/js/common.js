@@ -1698,7 +1698,13 @@ function injectCampaignModal() {
     let name = input.value.trim();
     if (!name) {
       const suggested = deriveCampaignName(STATE.activeCampaign || {}, '');
-      const entered = prompt('Enter a name for this campaign:', suggested);
+      const entered = await window.mpPrompt({
+        title: 'Name this campaign',
+        message: 'Give your campaign a clear name so you can find it later.',
+        defaultValue: suggested,
+        placeholder: 'e.g. January Newsletter',
+        confirmText: 'Continue'
+      });
       if (!entered || !entered.trim()) return;
       name = entered.trim();
     }
@@ -1725,10 +1731,37 @@ function injectCampaignModal() {
       newCamp.sent_count = 0;
       newCamp.failed_count = 0;
     }
-    // Each new campaign starts with its own isolated member list (never copies previous campaign's recipients)
-    newCamp.audience_filter = 'selected';
-    newCamp.audience_group = '';
-    newCamp.audience_selected_ids = [];
+
+    // Ask the user whether to reuse the previous campaign's audience or pick different members
+    const prevFilter = STATE.activeCampaign?.audience_filter || 'all';
+    const prevGroup = STATE.activeCampaign?.audience_group || '';
+    const prevSelected = Array.isArray(STATE.activeCampaign?.audience_selected_ids) ? STATE.activeCampaign.audience_selected_ids : [];
+    const hasPrevAudience = Boolean(STATE.activeCampaign) && (
+      prevFilter === 'all' ||
+      (prevFilter === 'group' && prevGroup) ||
+      (prevFilter === 'selected' && prevSelected.length > 0)
+    );
+    if (hasPrevAudience) {
+      const reuseSame = await window.mpConfirm({
+        title: 'Choose members for this campaign',
+        message: 'Would you like to keep the same member selection from your current campaign, or choose different members?',
+        confirmText: 'Use same members',
+        cancelText: 'Choose different members'
+      });
+      if (reuseSame) {
+        newCamp.audience_filter = prevFilter;
+        newCamp.audience_group = prevGroup;
+        newCamp.audience_selected_ids = [...prevSelected];
+      } else {
+        newCamp.audience_filter = 'selected';
+        newCamp.audience_group = '';
+        newCamp.audience_selected_ids = [];
+      }
+    } else {
+      newCamp.audience_filter = 'selected';
+      newCamp.audience_group = '';
+      newCamp.audience_selected_ids = [];
+    }
     
     if (!await saveCampaignRemote(newCamp)) return;
     STATE.campaigns.push(newCamp);
@@ -1799,7 +1832,12 @@ function renderCampaignsList() {
 window.selectCampaignAndReload = selectCampaignAndReload;
 
 window.renameCampaignPrompt = async function(id, currentName) {
-  const newName = prompt('Enter new name for the campaign:', currentName);
+  const newName = await window.mpPrompt({
+    title: 'Rename campaign',
+    message: 'Enter a new name for this campaign.',
+    defaultValue: currentName,
+    confirmText: 'Save name'
+  });
   if (newName && newName.trim()) {
     const c = STATE.campaigns.find(x => x.id === id);
     if (c) {
@@ -1812,7 +1850,13 @@ window.renameCampaignPrompt = async function(id, currentName) {
 };
 
 window.deleteCampaignConfirm = async function(id) {
-  if (confirm('Are you sure you want to delete this campaign? This action cannot be undone.')) {
+  const ok = await window.mpConfirm({
+    title: 'Delete this campaign?',
+    message: 'This campaign will be permanently removed. This action cannot be undone.',
+    confirmText: 'Delete campaign',
+    danger: true
+  });
+  if (ok) {
     try {
       const headers = await getAuthHeaders();
       const response = await fetch(`${window.API_BASE_URL}/api/campaigns/${encodeURIComponent(id)}`, {
@@ -1983,3 +2027,105 @@ document.addEventListener('DOMContentLoaded', () => {
   if (closeMembersBtn && membersModal) closeMembersBtn.addEventListener('click', () => membersModal.classList.remove('open'));
   if (cancelMembersBtn && membersModal) cancelMembersBtn.addEventListener('click', () => membersModal.classList.remove('open'));
 });
+
+// ── FRIENDLY IN-APP DIALOGS (replaces native browser "page says") ──
+function _ensureDialogStyles() {
+  if (document.getElementById('mp-dialog-inline-style')) return;
+  const st = document.createElement('style');
+  st.id = 'mp-dialog-inline-style';
+  st.textContent = `
+    .mp-dialog-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,24,.56);backdrop-filter:blur(4px)}
+    .mp-dialog-card{width:min(100%,420px);background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
+    .mp-dialog-card h3{margin:0 0 8px;font-size:16.5px;font-weight:700}
+    .mp-dialog-card p{margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--text2,#4b5563)}
+    .mp-dialog-input{width:100%;box-sizing:border-box;margin-bottom:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#d1d5db);background:var(--bg,#f9fafb);color:var(--text,#111827);font:inherit}
+    .mp-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+    @media(max-width:600px){.mp-dialog-actions{flex-direction:column-reverse}.mp-dialog-actions .btn{width:100%;justify-content:center;min-height:42px}}
+  `;
+  document.head.appendChild(st);
+}
+
+window.mpConfirm = function(opts = {}) {
+  _ensureDialogStyles();
+  const o = typeof opts === 'string' ? { message: opts } : opts;
+  return new Promise(resolve => {
+    const bd = document.createElement('div');
+    bd.className = 'mp-dialog-backdrop';
+    bd.setAttribute('role', 'dialog');
+    bd.setAttribute('aria-modal', 'true');
+    bd.innerHTML = `<div class="mp-dialog-card">
+      <h3>${esc(o.title || 'Please confirm')}</h3>
+      <p>${esc(o.message || '')}</p>
+      <div class="mp-dialog-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-mp-act="cancel">${esc(o.cancelText || 'Cancel')}</button>
+        <button type="button" class="btn ${o.danger ? 'btn-danger' : 'btn-primary'} btn-sm" data-mp-act="ok">${esc(o.confirmText || 'Confirm')}</button>
+      </div>
+    </div>`;
+    const done = val => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
+    const onKey = e => { if (e.key === 'Escape') done(false); };
+    bd.addEventListener('click', e => { if (e.target === bd) done(false); });
+    bd.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => done(false));
+    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', () => done(true));
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(bd);
+    bd.querySelector('[data-mp-act="ok"]').focus();
+  });
+};
+
+window.mpPrompt = function(opts = {}) {
+  _ensureDialogStyles();
+  const o = typeof opts === 'string' ? { message: opts } : opts;
+  return new Promise(resolve => {
+    const bd = document.createElement('div');
+    bd.className = 'mp-dialog-backdrop';
+    bd.setAttribute('role', 'dialog');
+    bd.setAttribute('aria-modal', 'true');
+    bd.innerHTML = `<div class="mp-dialog-card">
+      <h3>${esc(o.title || 'Enter details')}</h3>
+      ${o.message ? `<p>${esc(o.message)}</p>` : ''}
+      <input type="text" class="mp-dialog-input" value="${esc(o.defaultValue || '')}" placeholder="${esc(o.placeholder || '')}">
+      <div class="mp-dialog-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-mp-act="cancel">${esc(o.cancelText || 'Cancel')}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-mp-act="ok">${esc(o.confirmText || 'Save')}</button>
+      </div>
+    </div>`;
+    const input = bd.querySelector('.mp-dialog-input');
+    const done = val => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
+    const onKey = e => {
+      if (e.key === 'Escape') done(null);
+      if (e.key === 'Enter') done(input.value);
+    };
+    bd.addEventListener('click', e => { if (e.target === bd) done(null); });
+    bd.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => done(null));
+    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', () => done(input.value));
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(bd);
+    input.focus();
+    input.select();
+  });
+};
+
+window.mpAlert = function(opts = {}) {
+  _ensureDialogStyles();
+  const o = typeof opts === 'string' ? { message: opts } : opts;
+  return new Promise(resolve => {
+    const bd = document.createElement('div');
+    bd.className = 'mp-dialog-backdrop';
+    bd.setAttribute('role', 'alertdialog');
+    bd.setAttribute('aria-modal', 'true');
+    bd.innerHTML = `<div class="mp-dialog-card">
+      <h3>${esc(o.title || 'Heads up')}</h3>
+      <p>${esc(o.message || '')}</p>
+      <div class="mp-dialog-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-mp-act="ok">${esc(o.okText || 'Got it')}</button>
+      </div>
+    </div>`;
+    const done = () => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(); };
+    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') done(); };
+    bd.addEventListener('click', e => { if (e.target === bd) done(); });
+    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', done);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(bd);
+    bd.querySelector('[data-mp-act="ok"]').focus();
+  });
+};

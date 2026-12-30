@@ -89,7 +89,8 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
           try {
             const decoded = raw.replace(/&amp;/g, '&');
             const sig = signClickUrl(eventId, decoded);
-            return `${p}${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}${s}`;
+            const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
+            return `${p}${tracked}${s}`;
           } catch { return m; }
         });
         if (settings.requireUnsubscribe !== false && !html.includes('/unsubscribe.html')) {

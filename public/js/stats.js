@@ -5,6 +5,7 @@
 let allDeliveryLogs = [];
 let summaryStats = {};
 let currentFilter = 'all';
+const FEED_PAGE_SIZE = 50;
 
 // ── FETCH STATS FROM SERVER ────────────────────────────────
 async function fetchStats() {
@@ -52,15 +53,25 @@ function updateStatsCards() {
   const total  = sent + failed;
   const rate   = total > 0 ? Math.round((sent / total) * 100) : null;
 
+  const sentLogs   = allDeliveryLogs.filter(l => l.type === 'sent');
+  const openLogs   = allDeliveryLogs.filter(l => l.type === 'open');
+  const clickLogs  = allDeliveryLogs.filter(l => l.type === 'click');
+  const uniqueSent   = Number(summaryStats.uniqueSent) || new Set(sentLogs.map(l => String(l.email || '').toLowerCase()).filter(Boolean)).size || sent;
+  const uniqueOpens  = Math.max(Number(summaryStats.uniqueOpens) || 0, new Set(openLogs.map(l => String(l.email || '').toLowerCase()).filter(Boolean)).size);
+  const uniqueClicks = Math.max(Number(summaryStats.uniqueClicks) || 0, new Set(clickLogs.map(l => String(l.email || '').toLowerCase()).filter(Boolean)).size);
+  const totalClicks  = Math.max(Number(summaryStats.totalClicks) || 0, clickLogs.length);
+  const openRate     = uniqueSent > 0 ? Math.min(100, Math.round((uniqueOpens / uniqueSent) * 100)) : 0;
+  const clickRate    = uniqueSent > 0 ? Math.min(100, Math.round((uniqueClicks / uniqueSent) * 100)) : 0;
+
   const el = id => document.getElementById(id);
   if (el('stat-sent'))         el('stat-sent').textContent         = sent;
   if (el('stat-failed'))       el('stat-failed').textContent       = failed;
   if (el('stat-total'))        el('stat-total').textContent        = total;
   if (el('stat-success-rate')) el('stat-success-rate').textContent = rate !== null ? rate + '%' : '—';
-  if (el('stat-opens'))        el('stat-opens').textContent        = summaryStats.uniqueOpens ?? 0;
-  if (el('stat-open-rate'))    el('stat-open-rate').textContent    = sent > 0 ? `${summaryStats.openRate ?? 0}%` : '—';
-  if (el('stat-clicks'))       el('stat-clicks').textContent       = summaryStats.totalClicks ?? allDeliveryLogs.filter(l => l.type === 'click').length;
-  if (el('stat-click-rate'))   el('stat-click-rate').textContent   = sent > 0 ? `${summaryStats.clickRate ?? 0}%` : '—';
+  if (el('stat-opens'))        el('stat-opens').textContent        = uniqueOpens;
+  if (el('stat-open-rate'))    el('stat-open-rate').textContent    = sent > 0 ? `${openRate}%` : '—';
+  if (el('stat-clicks'))       el('stat-clicks').textContent       = totalClicks;
+  if (el('stat-click-rate'))   el('stat-click-rate').textContent   = sent > 0 ? `${clickRate}%` : '—';
 
   // Progress bars
   const sentPct   = total > 0 ? Math.round((sent / total) * 100) : 0;
@@ -80,8 +91,9 @@ function renderCampaignBreakdown() {
   const map = new Map();
   for (const log of allDeliveryLogs) {
     const subj = (log.subject || '').trim() || '(No subject)';
-    if (!map.has(subj)) {
-      map.set(subj, {
+    const key = log.campaign ? 'campaign:' + log.campaign : 'subject:' + subj;
+    if (!map.has(key)) {
+      map.set(key, {
         subject: subj,
         sent: 0,
         failed: 0,
@@ -92,7 +104,7 @@ function renderCampaignBreakdown() {
         latest: ''
       });
     }
-    const row = map.get(subj);
+    const row = map.get(key);
     const em = String(log.email || '').toLowerCase();
     if (log.timestamp && log.timestamp > row.latest) row.latest = log.timestamp;
     if (log.type === 'sent') {
@@ -116,12 +128,12 @@ function renderCampaignBreakdown() {
     const ctr = denom > 0 ? Math.min(100, Math.round((r.clickEmails.size / denom) * 100)) + '%' : '—';
     return `<tr>
       <td style="font-weight:600;color:var(--text)">${esc(r.subject)}</td>
-      <td>${r.sent}</td>
-      <td>${r.openEmails.size}</td>
-      <td><span class="badge badge-gold">${openRate}</span></td>
-      <td>${r.totalClicks}</td>
-      <td><span class="badge badge-blue">${ctr}</span></td>
-      <td style="color:${r.failed ? 'var(--red)' : 'var(--text2)'}">${r.failed}</td>
+      <td data-label="Sent">${r.sent}</td>
+      <td data-label="Unique opens">${r.openEmails.size}</td>
+      <td data-label="Open rate"><span class="badge badge-gold">${openRate}</span></td>
+      <td data-label="Clicks">${r.totalClicks}</td>
+      <td data-label="CTR"><span class="badge badge-blue">${ctr}</span></td>
+      <td data-label="Failed" style="color:${r.failed ? 'var(--red)' : 'var(--text2)'}">${r.failed}</td>
     </tr>`;
   }).join('');
 }
@@ -143,6 +155,9 @@ function renderDeliveryFeed() {
     return true;
   });
 
+  const more = document.getElementById('feed-more');
+  more.hidden = filtered.length <= FEED_PAGE_SIZE;
+  more.onclick = null;
   if (filtered.length === 0) {
     const title = allDeliveryLogs.length ? 'No deliveries match these filters' : 'No delivery activity yet';
     const message = allDeliveryLogs.length ? 'Try changing the search or event filter.' : 'Your broadcast attempts will appear here.';
@@ -150,7 +165,7 @@ function renderDeliveryFeed() {
     return;
   }
 
-  tbody.innerHTML = filtered.map(log => {
+  function eventRow(log) {
     const badge = log.type === 'sent'
       ? '<span class="badge badge-green"><i class="fa-solid fa-paper-plane"></i> Sent</span>'
       : log.type === 'open'
@@ -171,12 +186,29 @@ function renderDeliveryFeed() {
         <td style="color:var(--text2);font-size:0.82rem">${detail}</td>
         <td style="color:var(--text2);font-size:0.8rem">${dateStr}</td>
       </tr>`;
-  }).join('');
+  }
+  let shown = 0;
+  function showMore() {
+    const rows = filtered.slice(shown, shown + FEED_PAGE_SIZE);
+    tbody.insertAdjacentHTML('beforeend', rows.map(eventRow).join(''));
+    shown += rows.length;
+    more.hidden = shown >= filtered.length;
+    more.textContent = `Show more (${shown.toLocaleString()} of ${filtered.length.toLocaleString()})`;
+  }
+  tbody.replaceChildren();
+  more.onclick = showMore;
+  showMore();
 }
 
 // ── CLEAR STATS ────────────────────────────────────────────
 async function clearAllStats() {
-  if (!confirm('Clear all delivery statistics? This cannot be undone.')) return;
+  const ok = await window.mpConfirm({
+    title: 'Clear delivery statistics?',
+    message: 'This clears your delivery logs, open rates, and click rates. Your monthly email quota limit will remain unchanged.',
+    confirmText: 'Clear stats',
+    danger: true
+  });
+  if (!ok) return;
 
   try {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -207,9 +239,12 @@ function initStats() {
   document.getElementById('btn-clear-stats')?.addEventListener('click', clearAllStats);
 
   document.querySelectorAll('.feed-filter').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.feed-filter').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('.feed-filter').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
       currentFilter = btn.dataset.filter;
       renderDeliveryFeed();
     });
