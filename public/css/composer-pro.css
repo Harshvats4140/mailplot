@@ -256,6 +256,38 @@
   display: none !important;
 }
 
+.view-composer #panel-composer.cp-rsidebar-hidden .composer-workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.view-composer .composer-sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.view-composer .composer-sidebar .stab-panel.active {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.cp-step-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.cp-step-footer #cp-step-next {
+  margin-left: auto;
+}
+
 .view-composer .workspace-bar {
   gap: 8px;
   padding: 8px 12px;

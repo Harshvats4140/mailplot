@@ -33,21 +33,23 @@
       <span aria-current="page">Composer</span>
     </div>
     <div class="topbar-right">
-      <button type="button" class="btn btn-outline" id="btn-ai-agent" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Pilot AI Writer</span></button>
-      <button type="button" class="btn btn-outline" id="pilot-publish" title="Publish this design for automations, A/B tests &amp; team sharing"><i class="fa-solid fa-cloud-arrow-up"></i><span>Publish design</span></button>
+      <button type="button" class="btn btn-outline" id="btn-ai-agent" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Writer</span></button>
       <details class="list-tools composer-tools">
         <summary class="btn btn-outline" aria-label="More composer actions" title="More actions">
           <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#ellipsis"/></svg>
         </summary>
         <div>
+          <button type="button" id="pilot-publish"><i class="fa-solid fa-cloud-arrow-up"></i>Publish design</button>
           <button type="button" id="pilot-subject"><i class="fa-solid fa-wand-magic-sparkles"></i>Subject ideas</button>
           <button type="button" id="pilot-history"><i class="fa-solid fa-clock"></i>Version history</button>
           <button type="button" id="pilot-dark"><i class="fa-solid fa-moon"></i>Dark preview</button>
+          <button type="button" id="btn-open-sig-editor"><i class="fa-solid fa-signature"></i>Edit signature</button>
           <button type="button" id="btn-composer-test-send"><i class="fa-solid fa-flask"></i>Send test email</button>
+          <button type="button" id="btn-download-html"><i class="fa-solid fa-download"></i>Download HTML</button>
           <button type="button" id="btn-export-csv"><i class="fa-solid fa-download"></i>Export members</button>
         </div>
       </details>
-      <button type="button" class="btn btn-primary" id="btn-quick-send" title="Quick broadcast"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Quick broadcast</span></button>
+      <button type="button" class="btn btn-primary" id="btn-quick-send" title="Review and send your campaign"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Send</span></button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
@@ -62,14 +64,14 @@
       <button type="button" data-pane="preview" aria-pressed="false">Preview</button>
       <button type="button" data-pane="members" aria-pressed="false">Members</button>
     </div>
-    <div class="tab-panel active" id="panel-composer" data-current="editor">
+    <div class="tab-panel active cp-rsidebar-hidden" id="panel-composer" data-current="editor">
 
       <!-- LEFT SIDEBAR -->
       <aside class="composer-sidebar">
         <div class="sidebar-tabs">
-          <button type="button" class="stab active" data-stab="content">Write</button>
-          <button type="button" class="stab" data-stab="design">Design</button>
-          <button type="button" class="stab" data-stab="style">Style</button>
+          <button type="button" class="stab active" data-stab="content">1. Write</button>
+          <button type="button" class="stab" data-stab="design">2. Design</button>
+          <button type="button" class="stab" data-stab="style">3. Style</button>
         </div>
 
         <!-- DESIGN TAB -->
@@ -121,17 +123,17 @@
           <div class="sec-head">Your Email</div>
           <div class="field">
             <label>Subject Line</label>
-            <input type="text" id="input-subject" value="You're Invited! 🎉 {{Name}}, check this out">
+            <input type="text" id="input-subject" value="Quick update for you, {{Name}}" placeholder="e.g. Monthly update from our team">
           </div>
           <div class="field">
             <label>Headline</label>
-            <input type="text" id="input-title" value="You're Invited to Something Special">
+            <input type="text" id="input-title" value="Write a headline that grabs attention" placeholder="Short, clear email title">
           </div>
           <div class="field">
             <label>Message Body</label>
-            <textarea id="input-body" rows="5">We're thrilled to invite you to an exclusive event. Join us for an unforgettable experience filled with learning, networking, and innovation.
+            <textarea id="input-body" rows="5" placeholder="Write your main message here...">Share your main message here in a few short sentences.
 
-This is a unique opportunity to connect with like-minded individuals and grow together.</textarea>
+Use {{Name}} to personalize the email for each recipient and keep your call to action clear.</textarea>
           </div>
 
           <details class="cp-fold">
@@ -143,7 +145,7 @@ This is a unique opportunity to connect with like-minded individuals and grow to
               </div>
               <div class="field">
                 <label>Preheader Text <span style="color:var(--text2);font-weight:400">(inbox snippet)</span></label>
-                <input type="text" id="input-preheader" value="An exclusive opportunity just for you — don't miss it!">
+                <input type="text" id="input-preheader" value="Here's the latest news and updates — take a look.">
               </div>
             </div>
           </details>
@@ -151,8 +153,8 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           <details class="cp-fold">
             <summary>Optional: Button (CTA)</summary>
             <div class="cp-fold-body">
-              <div class="field"><label>Button Text</label><input type="text" id="input-btn-text" value="Reserve Your Spot Now"></div>
-              <div class="field"><label>Button URL</label><input type="text" id="input-btn-url" value="https://ascentcircle.in"></div>
+              <div class="field"><label>Button Text</label><input type="text" id="input-btn-text" value="Learn More"></div>
+              <div class="field"><label>Button URL</label><input type="text" id="input-btn-url" value="https://example.com"></div>
             </div>
           </details>
 
@@ -160,14 +162,14 @@ This is a unique opportunity to connect with like-minded individuals and grow to
             <summary>Optional: Event Details Block</summary>
             <div class="cp-fold-body">
               <div class="toggle-row">
-                <label><input type="checkbox" id="toggle-event-details" checked> Show event details block</label>
+                <label><input type="checkbox" id="toggle-event-details"> Show event details block</label>
               </div>
               <div id="event-details-fields">
                 <div class="field-row">
                   <div class="field"><label>Date</label><input type="text" id="input-event-date" value="Saturday, June 14, 2026"></div>
                   <div class="field"><label>Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM"></div>
                 </div>
-                <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location" value="Main Hall, City Convention Centre"></div>
+                <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location" value="Your Venue or Meeting Link"></div>
                 <div class="field">
                   <label>Agenda (one per line)</label>
                   <textarea id="input-event-agenda" rows="3">6:00 PM — Doors Open & Registration
@@ -180,9 +182,9 @@ This is a unique opportunity to connect with like-minded individuals and grow to
 
           <div class="sec-head">Signature</div>
           <div class="field"><label>Closing Line</label><input type="text" id="input-signature"
-              value="With excitement, Ascent Circle Team" placeholder="Best regards, Your Name"></div>
+              value="Best regards, Your Name" placeholder="Best regards, Your Name"></div>
           <div class="toggle-row" style="margin-bottom:0.5rem">
-            <label><input type="checkbox" id="toggle-org-signature" checked> Include signature card</label>
+            <label><input type="checkbox" id="toggle-org-signature"> Include signature card</label>
           </div>
           <details id="composer-sig-editor" class="cp-fold">
             <summary style="color:var(--accent)"><i class="fa-solid fa-signature" style="margin-right:0.35rem"></i> Customize Signature Here</summary>
@@ -196,14 +198,14 @@ This is a unique opportunity to connect with like-minded individuals and grow to
                 </select>
               </div>
               <div class="field-row" style="margin:0">
-                <div class="field" style="margin:0"><label>Full Name</label><input type="text" id="csig-name" placeholder="Harsh Vats"></div>
-                <div class="field" style="margin:0"><label>Role / Title</label><input type="text" id="csig-role" placeholder="Founder"></div>
+                <div class="field" style="margin:0"><label>Full Name</label><input type="text" id="csig-name" placeholder="Your Name"></div>
+                <div class="field" style="margin:0"><label>Role / Title</label><input type="text" id="csig-role" placeholder="Your Role"></div>
               </div>
               <div class="field-row" style="margin:0">
-                <div class="field" style="margin:0"><label>Phone</label><input type="text" id="csig-phone" placeholder="+91 98765 43210"></div>
+                <div class="field" style="margin:0"><label>Phone</label><input type="text" id="csig-phone" placeholder="+1 555 0100"></div>
                 <div class="field" style="margin:0"><label>Email</label><input type="email" id="csig-email" placeholder="you@domain.com"></div>
               </div>
-              <div class="field" style="margin:0"><label>Website</label><input type="text" id="csig-website" placeholder="https://ascentcircle.in"></div>
+              <div class="field" style="margin:0"><label>Website</label><input type="text" id="csig-website" placeholder="https://example.com"></div>
               <div class="field" style="margin:0"><label>Accent Color</label><input type="color" id="csig-color" value="#1f6feb" style="height:34px;width:56px;padding:2px;border-radius:8px;cursor:pointer"></div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.2rem">
                 <button type="button" class="btn btn-primary btn-sm" id="btn-save-csig" style="flex:1"><i class="fa-solid fa-floppy-disk"></i> Save as Default</button>
@@ -215,9 +217,9 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           <details class="cp-fold">
             <summary>Optional: Footer Note &amp; Organization</summary>
             <div class="cp-fold-body">
-              <div class="field"><label>Footer Note</label><textarea id="input-footer-text" rows="2">You're receiving this because you're part of our community. {{Email}}</textarea></div>
-              <div class="field"><label>Organization Name</label><input type="text" id="input-org-name" value="Ascent Circle"></div>
-              <div class="field"><label>Website URL</label><input type="text" id="input-org-url" value="https://ascentcircle.in"></div>
+              <div class="field"><label>Footer Note</label><textarea id="input-footer-text" rows="2">You're receiving this email because you subscribed. {{Email}}</textarea></div>
+              <div class="field"><label>Organization Name</label><input type="text" id="input-org-name" value="Your Organization"></div>
+              <div class="field"><label>Website URL</label><input type="text" id="input-org-url" value="https://example.com"></div>
             </div>
           </details>
         </div>
@@ -273,6 +275,10 @@ This is a unique opportunity to connect with like-minded individuals and grow to
             <label class="radio-opt" data-width="680"><input type="radio" name="width"> Wide</label>
           </div>
         </div>
+        <div class="cp-step-footer" id="cp-step-footer">
+          <button type="button" class="btn btn-outline btn-sm" id="cp-step-prev" hidden>← Back</button>
+          <button type="button" class="btn btn-primary btn-sm" id="cp-step-next">Next: Design →</button>
+        </div>
       </aside>
 
       <!-- CENTER WORKSPACE -->
@@ -291,10 +297,8 @@ This is a unique opportunity to connect with like-minded individuals and grow to
           <div class="saved-badge" id="saved-badge"><i class="fa-solid fa-check"></i> Saved</div>
 
           <div style="display:flex;gap:0.35rem;margin-left:auto;flex-wrap:wrap;align-items:center">
-            <button class="btn btn-sm btn-outline" id="btn-open-sig-editor" type="button" title="Add or customize your email signature"><i class="fa-solid fa-signature"></i> Signature</button>
-            <button class="btn btn-sm btn-outline" id="btn-toggle-rsidebar" type="button" title="Show or hide member preview list"><i class="fa-solid fa-users"></i></button>
+            <button class="btn btn-sm btn-outline" id="btn-toggle-rsidebar" type="button" title="Preview as a member"><i class="fa-solid fa-users"></i> Members</button>
             <button type="button" class="btn btn-sm btn-outline" id="btn-copy-html" title="Copy HTML"><i class="fa-solid fa-copy"></i> Copy</button>
-            <button type="button" class="btn btn-sm btn-outline" id="btn-download-html" title="Download HTML"><i class="fa-solid fa-download"></i></button>
           </div>
         </div>
 

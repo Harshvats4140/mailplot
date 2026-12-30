@@ -240,11 +240,63 @@
     });
   }
 
+  function initStepFlow() {
+    const order = ['content', 'design', 'style'];
+    const labels = { content: 'Write', design: 'Design', style: 'Style' };
+    const prevBtn = document.getElementById('cp-step-prev');
+    const nextBtn = document.getElementById('cp-step-next');
+    if (!prevBtn || !nextBtn) return;
+
+    const getCurrent = () => {
+      const active = document.querySelector('.sidebar-tabs .stab.active');
+      const id = active?.dataset?.stab || 'content';
+      return Math.max(0, order.indexOf(id));
+    };
+
+    const syncButtons = () => {
+      const idx = getCurrent();
+      prevBtn.hidden = idx === 0;
+      if (idx > 0) prevBtn.textContent = `← ${labels[order[idx - 1]]}`;
+      if (idx < order.length - 1) {
+        nextBtn.textContent = `Next: ${labels[order[idx + 1]]} →`;
+      } else {
+        nextBtn.textContent = 'Next: Send →';
+      }
+    };
+
+    const activateTab = (stab) => {
+      const btn = document.querySelector(`.sidebar-tabs .stab[data-stab="${stab}"]`);
+      if (btn) btn.click();
+      syncButtons();
+    };
+
+    prevBtn.addEventListener('click', () => {
+      const idx = getCurrent();
+      if (idx > 0) activateTab(order[idx - 1]);
+    });
+
+    nextBtn.addEventListener('click', () => {
+      const idx = getCurrent();
+      if (idx < order.length - 1) {
+        activateTab(order[idx + 1]);
+      } else {
+        document.getElementById('btn-quick-send')?.click();
+      }
+    });
+
+    document.querySelectorAll('.sidebar-tabs .stab').forEach(btn => {
+      btn.addEventListener('click', () => setTimeout(syncButtons, 0));
+    });
+
+    syncButtons();
+  }
+
   window.applyThemeToCustomHtml = applyThemeToCustomHtml;
 
   document.addEventListener('DOMContentLoaded', () => {
     injectThemePresets();
     injectCountersAndAiNudge();
     initCalmLayout();
+    initStepFlow();
   });
 })();
