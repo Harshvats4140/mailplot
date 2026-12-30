@@ -1737,8 +1737,8 @@ function injectCampaignModal() {
       newCamp.failed_count = 0;
     }
 
-    // Ask the user whether to reuse the previous campaign's audience or pick different members
-    const prevFilter = STATE.activeCampaign?.audience_filter || 'all';
+    // Always ask the user which members to include when creating a new campaign
+    const prevFilter = STATE.activeCampaign?.audience_filter || '';
     const prevGroup = STATE.activeCampaign?.audience_group || '';
     const prevSelected = Array.isArray(STATE.activeCampaign?.audience_selected_ids) ? STATE.activeCampaign.audience_selected_ids : [];
     const hasPrevAudience = Boolean(STATE.activeCampaign) && (
@@ -1763,7 +1763,13 @@ function injectCampaignModal() {
         newCamp.audience_selected_ids = [];
       }
     } else {
-      newCamp.audience_filter = 'selected';
+      const useAll = await window.mpConfirm({
+        title: 'Choose members for this campaign',
+        message: 'Who should receive this campaign? You can include all active members now, or pick specific members in Broadcast.',
+        confirmText: 'All active members',
+        cancelText: 'Choose specific members'
+      });
+      newCamp.audience_filter = useAll ? 'all' : 'selected';
       newCamp.audience_group = '';
       newCamp.audience_selected_ids = [];
     }
