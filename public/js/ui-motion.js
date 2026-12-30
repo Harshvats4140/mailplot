@@ -128,15 +128,7 @@
     document.querySelector('.app-body')?.addEventListener('scroll', onScroll, { passive: true });
   }
 
-  // 9. Subtle decorative gray shapes layer on workspace pages (skip composer editor)
-  if (!document.body.classList.contains('view-composer') && !document.querySelector('.mp-gray-shapes')) {
-    const shapes = document.createElement('div');
-    shapes.className = 'mp-gray-shapes';
-    shapes.setAttribute('aria-hidden', 'true');
-    document.body.prepend(shapes);
-  }
-
-  // 10. Smooth fade transition between internal HTML pages (+ bfcache restore fix)
+  // 9. Smooth fade transition between internal HTML pages (+ bfcache restore fix)
   window.addEventListener('pageshow', () => {
     document.body.classList.remove('mp-page-leaving');
   });

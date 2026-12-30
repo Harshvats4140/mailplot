@@ -201,19 +201,6 @@ h1.mp-heading-shrunk {
   animation: mpSoftShake 0.36s ease-in-out both;
 }
 
-/* Subtle decorative gray shapes background (non-interactive) */
-.mp-gray-shapes {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background-image:
-    radial-gradient(circle at 8% 18%, rgba(148, 163, 184, 0.08) 0 110px, transparent 111px),
-    radial-gradient(circle at 92% 78%, rgba(148, 163, 184, 0.07) 0 150px, transparent 151px),
-    radial-gradient(circle at 78% 14%, rgba(100, 116, 139, 0.05) 0 70px, transparent 71px);
-}
-
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   body, body.mp-page-leaving, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
