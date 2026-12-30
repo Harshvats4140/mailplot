@@ -165,7 +165,7 @@ test('Dashboard opens campaign manager and creates a draft with an empty audienc
   doc.getElementById('new-campaign-name').value = 'Spring newsletter';
   doc.getElementById('btn-create-campaign').click();
   await settle();
-  const chooseDifferent = doc.querySelector('.mp-dialog-backdrop [data-mp-act="cancel"]');
+  const chooseDifferent = doc.querySelector('.mp-native-dialog [data-mp-act="cancel"]');
   if (chooseDifferent) { chooseDifferent.click(); await settle(); }
   const saved = store.campaigns(user.id).find(c => c.name === 'Spring newsletter');
   assert.equal(saved.audience_filter, 'selected');

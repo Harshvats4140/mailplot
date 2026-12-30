@@ -2039,8 +2039,11 @@ function _ensureDialogStyles() {
   const st = document.createElement('style');
   st.id = 'mp-dialog-inline-style';
   st.textContent = `
-    .mp-dialog-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,24,.30);backdrop-filter:blur(2px)}
-    .mp-dialog-card{width:min(100%,420px);background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.22)}
+    #campaign-manager-modal{max-height:82vh;overflow-y:auto}
+    dialog.mp-native-dialog{margin:auto;padding:0;border:0;background:transparent;max-width:min(100vw - 32px,420px);width:100%;overflow:visible}
+    dialog.mp-native-dialog::backdrop{background:rgba(10,14,24,.35);backdrop-filter:blur(2px)}
+    .mp-dialog-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,24,.35);backdrop-filter:blur(2px)}
+    .mp-dialog-card{width:100%;background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.24)}
     .mp-dialog-card h3{margin:0 0 8px;font-size:16.5px;font-weight:700}
     .mp-dialog-card p{margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--text2,#4b5563)}
     .mp-dialog-input{width:100%;box-sizing:border-box;margin-bottom:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#d1d5db);background:var(--bg,#f9fafb);color:var(--text,#111827);font:inherit}
@@ -2052,30 +2055,41 @@ function _ensureDialogStyles() {
   document.head.appendChild(st);
 }
 
+function _openTopDialog(html, onCloseVal) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'mp-native-dialog';
+  dlg.innerHTML = html;
+  document.body.appendChild(dlg);
+  let settled = false;
+  const finish = val => {
+    if (settled) return;
+    settled = true;
+    try { if (dlg.open) dlg.close(); } catch {}
+    dlg.remove();
+    onCloseVal(val);
+  };
+  dlg.addEventListener('cancel', e => { e.preventDefault(); finish(null); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) finish(null); });
+  if (typeof dlg.showModal === 'function') dlg.showModal();
+  else dlg.setAttribute('open', '');
+  return { dlg, finish };
+}
+
 window.mpConfirm = function(opts = {}) {
   _ensureDialogStyles();
   const o = typeof opts === 'string' ? { message: opts } : opts;
   return new Promise(resolve => {
-    const bd = document.createElement('div');
-    bd.className = 'mp-dialog-backdrop';
-    bd.setAttribute('role', 'dialog');
-    bd.setAttribute('aria-modal', 'true');
-    bd.innerHTML = `<div class="mp-dialog-card">
+    const { dlg, finish } = _openTopDialog(`<div class="mp-dialog-card">
       <h3>${esc(o.title || 'Please confirm')}</h3>
       <p>${esc(o.message || '')}</p>
       <div class="mp-dialog-actions">
         <button type="button" class="btn btn-outline btn-sm" data-mp-act="cancel">${esc(o.cancelText || 'Cancel')}</button>
         <button type="button" class="btn ${o.danger ? 'btn-danger' : 'btn-primary'} btn-sm" data-mp-act="ok">${esc(o.confirmText || 'Confirm')}</button>
       </div>
-    </div>`;
-    const done = val => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
-    const onKey = e => { if (e.key === 'Escape') done(false); };
-    bd.addEventListener('click', e => { if (e.target === bd) done(false); });
-    bd.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => done(false));
-    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', () => done(true));
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(bd);
-    bd.querySelector('[data-mp-act="ok"]').focus();
+    </div>`, val => resolve(val === true));
+    dlg.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => finish(false));
+    dlg.querySelector('[data-mp-act="ok"]').addEventListener('click', () => finish(true));
+    dlg.querySelector('[data-mp-act="ok"]').focus();
   });
 };
 
@@ -2083,11 +2097,7 @@ window.mpPrompt = function(opts = {}) {
   _ensureDialogStyles();
   const o = typeof opts === 'string' ? { message: opts } : opts;
   return new Promise(resolve => {
-    const bd = document.createElement('div');
-    bd.className = 'mp-dialog-backdrop';
-    bd.setAttribute('role', 'dialog');
-    bd.setAttribute('aria-modal', 'true');
-    bd.innerHTML = `<div class="mp-dialog-card">
+    const { dlg, finish } = _openTopDialog(`<div class="mp-dialog-card">
       <h3>${esc(o.title || 'Enter details')}</h3>
       ${o.message ? `<p>${esc(o.message)}</p>` : ''}
       <input type="text" class="mp-dialog-input" value="${esc(o.defaultValue || '')}" placeholder="${esc(o.placeholder || '')}">
@@ -2095,18 +2105,11 @@ window.mpPrompt = function(opts = {}) {
         <button type="button" class="btn btn-outline btn-sm" data-mp-act="cancel">${esc(o.cancelText || 'Cancel')}</button>
         <button type="button" class="btn btn-primary btn-sm" data-mp-act="ok">${esc(o.confirmText || 'Save')}</button>
       </div>
-    </div>`;
-    const input = bd.querySelector('.mp-dialog-input');
-    const done = val => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
-    const onKey = e => {
-      if (e.key === 'Escape') done(null);
-      if (e.key === 'Enter') done(input.value);
-    };
-    bd.addEventListener('click', e => { if (e.target === bd) done(null); });
-    bd.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => done(null));
-    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', () => done(input.value));
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(bd);
+    </div>`, val => resolve(val));
+    const input = dlg.querySelector('.mp-dialog-input');
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(input.value); } });
+    dlg.querySelector('[data-mp-act="cancel"]').addEventListener('click', () => finish(null));
+    dlg.querySelector('[data-mp-act="ok"]').addEventListener('click', () => finish(input.value));
     input.focus();
     input.select();
   });
@@ -2116,23 +2119,14 @@ window.mpAlert = function(opts = {}) {
   _ensureDialogStyles();
   const o = typeof opts === 'string' ? { message: opts } : opts;
   return new Promise(resolve => {
-    const bd = document.createElement('div');
-    bd.className = 'mp-dialog-backdrop';
-    bd.setAttribute('role', 'alertdialog');
-    bd.setAttribute('aria-modal', 'true');
-    bd.innerHTML = `<div class="mp-dialog-card">
+    const { dlg, finish } = _openTopDialog(`<div class="mp-dialog-card">
       <h3>${esc(o.title || 'Heads up')}</h3>
       <p>${esc(o.message || '')}</p>
       <div class="mp-dialog-actions">
         <button type="button" class="btn btn-primary btn-sm" data-mp-act="ok">${esc(o.okText || 'Got it')}</button>
       </div>
-    </div>`;
-    const done = () => { bd.remove(); document.removeEventListener('keydown', onKey); resolve(); };
-    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') done(); };
-    bd.addEventListener('click', e => { if (e.target === bd) done(); });
-    bd.querySelector('[data-mp-act="ok"]').addEventListener('click', done);
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(bd);
-    bd.querySelector('[data-mp-act="ok"]').focus();
+    </div>`, () => resolve());
+    dlg.querySelector('[data-mp-act="ok"]').addEventListener('click', () => finish(true));
+    dlg.querySelector('[data-mp-act="ok"]').focus();
   });
 };
