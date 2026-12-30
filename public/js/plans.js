@@ -7,6 +7,58 @@
   const status = document.getElementById('plan-status');
   let data;
 
+  const PLAN_BENEFITS = {
+    free: [
+      '20 emails per month',
+      'Essential templates',
+      'Visual & HTML Composer',
+      'Open & click tracking'
+    ],
+    mail100: [
+      '100 emails for 30 days',
+      'Essential templates',
+      'AI Writer & live preview',
+      'Open & click tracking',
+      '5 saved designs'
+    ],
+    campaigns: [
+      '1,000 emails for 30 days',
+      'All templates unlocked',
+      'Campaign tools & scheduling',
+      'Team invitations',
+      '10 saved designs',
+      'Priority email support'
+    ],
+    'unlimited-month': [
+      'Unlimited emails (30 days)',
+      'Everything unlocked',
+      'All templates & campaign tools',
+      'Team invitations',
+      '20 saved designs',
+      'Priority support'
+    ],
+    'unlimited-year': [
+      'Unlimited emails (1 full year)',
+      'Save ~17% vs monthly',
+      'Everything unlocked',
+      'All templates & campaign tools',
+      'Team invitations',
+      '20 saved designs',
+      'Priority support'
+    ]
+  };
+
+  function upiParams(plan) {
+    const q = new URLSearchParams({
+      pa: 'harshvats4140@oksbi',
+      pn: 'MailPilot Studio',
+      am: String(plan.price),
+      cu: 'INR',
+      tn: `MailPilot ${plan.name}`
+    });
+    return q.toString();
+  }
+
   function renderCustomer() {
     root.removeAttribute('aria-busy');
     root.classList.remove('skeleton-stack');
@@ -39,11 +91,13 @@
         const isPaid = p.id!=='free' && p.price>0;
         const label = active ? p.id==='free' ? 'Current plan' : 'Renew' :
           p.id==='free' ? 'Request downgrade' : 'Request '+esc(p.name);
+        const benefits = PLAN_BENEFITS[p.id] || [quotaLabel(p.quota)];
         return `<article class="plan-card ${featured?'featured':''}">
           <h2>${esc(p.name)}${active?'<small>Current</small>':featured?'<small>Popular</small>':''}</h2>
           <p>${esc(p.description)}</p>
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
+          <ul class="plan-benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
           ${isPaid && p.active ? `<button type="button" class="btn btn-outline" disabled title="Razorpay online payments are coming soon">Pay with Razorpay <small>(Coming soon)</small></button>` : ''}
           <button class="btn ${featured?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
             ${!p.active?'Retired':requested?.id===p.id?'Request pending':label}
@@ -233,26 +287,23 @@
       const body = !request
         ? '<p>Your current subscription will stay unchanged.</p>'
         : isPaid
-          ? `<p><strong>${money.format(plan.price)} ${period}.</strong></p>
-             <p>To upgrade, pay here via UPI:</p>
-             <p style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-               <code>harshvats4140@oksbi</code>
-               <button type="button" class="btn btn-outline btn-sm" id="copy-upi-btn">Copy UPI</button>
-             </p>
-             <p>After paying, call <strong><a href="tel:+918708083952">8708083952</a></strong> directly, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> with your screenshot/UTR to confirm payment and activate your upgrade.</p>`
+          ? (() => {
+              const qp = upiParams(plan);
+              return `<p><strong>${money.format(plan.price)} ${period}.</strong> Choose your payment app below (pre-filled with amount):</p>
+              <div class="upi-pay-grid">
+                <a class="btn btn-primary" href="upi://pay?${qp}">Pay with UPI App</a>
+                <a class="btn btn-outline" href="tez://upi/pay?${qp}">Google Pay</a>
+                <a class="btn btn-outline" href="phonepe://pay?${qp}">PhonePe</a>
+                <a class="btn btn-outline" href="paytmmp://pay?${qp}">Paytm</a>
+              </div>
+              <p class="upi-id-note">UPI ID (if paying on another device): <code>harshvats4140@oksbi</code></p>
+              <p>After paying, call <strong><a href="tel:+918708083952">8708083952</a></strong> directly, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> with your screenshot/UTR to confirm payment and activate your upgrade.</p>`;
+            })()
           : `<p>${money.format(plan.price)} ${period}. Your administrator must approve the change.</p>`;
-      const form = ask(request?'Request '+esc(plan.name)+'?':'Cancel request?', body, request?'Submit request':'Cancel request',async()=>{
+      ask(request?'Request '+esc(plan.name)+'?':'Cancel request?', body, request?'Submit request':'Cancel request',async()=>{
           await workspaceRequest('/api/subscription/request',{plan:request||null});
-          return request?'Request submitted! Contact 8708083952 to confirm payment and upgrade.':'Request cancelled.';
+          return request?'Request submitted! Contact 8708083952 or ascentcircle.official@gmail.com to confirm payment and upgrade.':'Request cancelled.';
         });
-      form.querySelector('#copy-upi-btn')?.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText('harshvats4140@oksbi');
-          if (typeof showToast === 'function') showToast('UPI ID copied: harshvats4140@oksbi');
-        } catch {
-          if (typeof window.mpPrompt === 'function') window.mpPrompt({ title: 'Copy UPI ID', defaultValue: 'harshvats4140@oksbi', confirmText: 'Done' });
-        }
-      });
     }
     if (action) {
       const account = data.accounts[button.closest('tr').dataset.account];
