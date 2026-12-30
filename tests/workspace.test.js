@@ -331,10 +331,10 @@ test('Support request and subscription request lifecycle stay local', async t =>
   await support.settle();
   assert.match(support.doc.getElementById('support-tickets-list').textContent, /Sample request/);
   const plans = await openPage(t, 'plans');
-  plans.doc.querySelector('[data-request="premium"]').click();
+  plans.doc.querySelector('[data-request="campaigns"]').click();
   plans.doc.querySelector('dialog[open] form').dispatchEvent(new plans.w.Event('submit', { bubbles: true, cancelable: true }));
   await plans.settle();
-  assert.equal(store.subscription(user.id).current.requested, 'premium');
+  assert.equal(store.subscription(user.id).current.requested, 'campaigns');
   plans.doc.querySelector('[data-request=""]').click();
   plans.doc.querySelector('dialog[open] form').dispatchEvent(new plans.w.Event('submit', { bubbles: true, cancelable: true }));
   await plans.settle();

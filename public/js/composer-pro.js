@@ -373,6 +373,47 @@
     }
   }
 
+  function initDeliverabilityCheck() {
+    const bodyField = document.getElementById('input-body');
+    const subjectField = document.getElementById('input-subject');
+    const contentTab = document.getElementById('stab-content');
+    if (!bodyField || !subjectField || !contentTab || document.getElementById('cp-check-bar')) return;
+
+    const SPAM_WORDS = [
+      'free money', 'act now', 'urgent', 'limited time', '100% free', 'guarantee',
+      'winner', 'click here', 'buy now', 'no obligation', 'risk-free', 'cash bonus',
+      'make money', 'extra income', 'credit card', 'congratulations'
+    ];
+
+    const bar = document.createElement('div');
+    bar.id = 'cp-check-bar';
+    bar.className = 'cp-check-bar';
+    bar.setAttribute('aria-live', 'polite');
+    bodyField.closest('.field')?.after(bar);
+
+    const refresh = () => {
+      const subject = subjectField.value || '';
+      const body = bodyField.value || '';
+      const combined = `${subject} ${body}`.toLowerCase();
+      const hits = SPAM_WORDS.filter(w => combined.includes(w));
+      const allCaps = subject.length >= 12 && subject === subject.toUpperCase() && /[A-Z]/.test(subject);
+
+      const pills = [];
+      if (hits.length === 0 && !allCaps) {
+        pills.push('<span class="cp-check-pill ok">✓ Looks clean</span>');
+      } else {
+        if (hits.length) pills.push(`<span class="cp-check-pill warn">⚠ Spam trigger${hits.length > 1 ? 's' : ''}: ${hits.slice(0, 3).join(', ')}</span>`);
+        if (allCaps) pills.push('<span class="cp-check-pill warn">⚠ Avoid all-caps subject</span>');
+      }
+      pills.push('<span class="cp-check-pill ok">✓ Unsubscribe link auto-added</span>');
+      bar.innerHTML = pills.join('');
+    };
+
+    subjectField.addEventListener('input', refresh);
+    bodyField.addEventListener('input', refresh);
+    refresh();
+  }
+
   window.applyThemeToCustomHtml = applyThemeToCustomHtml;
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -380,6 +421,7 @@
     injectCountersAndAiNudge();
     initCalmLayout();
     initStepFlow();
+    initDeliverabilityCheck();
     initModeChooser();
   });
 })();

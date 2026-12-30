@@ -19,8 +19,8 @@ function getDesignLimit(store, userId) {
     const planId = String(sub?.current?.plan || 'free').toLowerCase();
     const plan = (sub?.plans || []).find(p => String(p.id).toLowerCase() === planId);
     const key = `${planId} ${String(plan?.name || '').toLowerCase()}`;
-    if (key.includes('business') || key.includes('enterprise')) return { limit: 20, planName: plan?.name || 'Business' };
-    if (key.includes('pro') || key.includes('premium')) return { limit: 10, planName: plan?.name || 'Premium' };
+    if (key.includes('unlimited') || key.includes('business') || key.includes('enterprise')) return { limit: 20, planName: plan?.name || 'Unlimited' };
+    if (key.includes('campaigns') || key.includes('pro') || key.includes('premium')) return { limit: 10, planName: plan?.name || 'Campaign tools' };
     return { limit: 5, planName: plan?.name || 'Free' };
   } catch {
     return { limit: 5, planName: 'Free' };

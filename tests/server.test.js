@@ -600,11 +600,11 @@ test('studio: getDesignLimit enforces 5 free, 10 pro, and 20 business saved desi
     // Default Free plan -> 5 designs
     assert.equal(getDesignLimit(store, user.id).limit, 5);
 
-    // Seeded Premium (Pro tier) -> 10 designs, Business -> 20 designs
-    store.assign(admin.id, user.id, { action: 'assign', plan: 'premium' });
+    // Campaign tools (449) -> 10 designs, Unlimited (999/9999) -> 20 designs
+    store.assign(admin.id, user.id, { action: 'assign', plan: 'campaigns' });
     assert.equal(getDesignLimit(store, user.id).limit, 10);
 
-    store.assign(admin.id, user.id, { action: 'assign', plan: 'business' });
+    store.assign(admin.id, user.id, { action: 'assign', plan: 'unlimited-month' });
     assert.equal(getDesignLimit(store, user.id).limit, 20);
   } finally {
     store.close();
