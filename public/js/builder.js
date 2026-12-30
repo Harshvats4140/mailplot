@@ -47,11 +47,11 @@
     showToast(active?'Simulated dark mode. Email clients may render colors differently.':'Light preview');
   };
   $('pilot-publish').onclick=async()=>{
-    let quotaNote='Saved design limits: Free 5 · Pro 10 · Business 20.';
+    let quotaNote='Saved design limits: Free / 100 emails: 5 · Campaign tools: 10 · Unlimited: 20.';
     try{
       const info=await workspaceRequest('/api/studio');
       if(info && typeof info.designLimit==='number'){
-        quotaNote=`Saved designs: ${info.designCount} / ${info.designLimit} on ${info.planName||'Free'} plan (Free: 5 · Pro: 10 · Business: 20).`;
+        quotaNote=`Saved designs: ${info.designCount} / ${info.designLimit} on ${info.planName||'Free'} plan (Free / 100 emails: 5 · Campaign tools: 10 · Unlimited: 20).`;
       }
     }catch{}
     const el=modal('Publish design',`<form class="pilot-stack">

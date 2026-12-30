@@ -735,7 +735,24 @@
     fill('ai-event-loc', document.getElementById('input-event-location')?.value || '');
   }
 
-  function openAiAgent() {
+  async function openAiAgent() {
+    try {
+      const sub = await workspaceRequest('/api/subscription');
+      const pid = String(sub?.current?.plan || 'free').toLowerCase();
+      const unlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(pid);
+      if (!unlocked) {
+        const go = typeof window.mpConfirm === 'function'
+          ? await window.mpConfirm({
+              title: '🔒 AI Writer is locked',
+              message: 'AI email generation is included in Campaign tools (₹449 / 30 days) and Unlimited plans. Upgrade to unlock AI Writer.',
+              confirmText: 'View plans',
+              cancelText: 'Close'
+            })
+          : false;
+        if (go) location.href = 'plans.html';
+        return;
+      }
+    } catch { /* fall through to modal; server still enforces 403 */ }
     createModal();
     setAlert('');
     prefillDetailsFromComposer();
