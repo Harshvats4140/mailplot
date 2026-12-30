@@ -626,8 +626,8 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     eraseUserData(user) {
       const ownerId = String(user.id || '');
       const ownerEmail = String(user.email || '').trim().toLowerCase();
-      const wsRows = all('SELECT kind,id FROM workspace WHERE owner=?', ownerId);
-      run('DELETE FROM workspace WHERE owner=?', ownerId);
+      const wsRows = all("SELECT kind,id FROM workspace WHERE owner=? AND kind<>'welcome_sent'", ownerId);
+      run("DELETE FROM workspace WHERE owner=? AND kind<>'welcome_sent'", ownerId);
       for (const r of wsRows) syncKvDelete(ownerId, r.kind, r.id);
       // Permanently remove local contacts owned by this user
       const contactRows = all('SELECT id FROM directory WHERE owner=? OR LOWER(creator)=?', ownerId, ownerEmail);
