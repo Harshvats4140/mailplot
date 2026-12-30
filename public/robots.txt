@@ -1,9 +1,5 @@
 User-agent: *
-Allow: /landing.html
-Allow: /privacy.html
-Allow: /terms.html
-Allow: /ads.txt
-Allow: /sitemap.xml
+Allow: /
 Disallow: /admin.html
 Disallow: /broadcast.html
 Disallow: /composer.html
