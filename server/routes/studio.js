@@ -128,7 +128,7 @@ function createStudioRouter(store, auth, limiter) {
           const count = store.items(target, 'design').length + store.items(target, 'template').length;
           if (count >= limit) {
             throw Object.assign(
-              new Error(`Design limit reached (${count}/${limit} on ${planName} plan — Free: 5, Pro: 10, Business: 20). Remove an old design or upgrade your plan.`),
+              new Error(`Design limit reached (${count}/${limit} on ${planName} plan — Free / 100 emails: 5, Campaign tools: 10, Unlimited: 20). Remove an old design or upgrade your plan.`),
               { status: 403 }
             );
           }

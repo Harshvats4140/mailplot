@@ -104,6 +104,32 @@
           </button>
         </article>`;
       }).join('')}</div>
+      <section class="plan-compare" aria-label="Plan comparison">
+        <h3>Compare all plans</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Free<br><small>₹0</small></th>
+              <th>100 emails<br><small>₹49 / 30d</small></th>
+              <th>Campaign tools<br><small>₹449 / 30d</small></th>
+              <th>Unlimited monthly<br><small>₹999 / 30d</small></th>
+              <th>Unlimited annual<br><small>₹9,999 / yr</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Email limit</td><td>20 / mo</td><td>100 / 30d</td><td>1,000 / 30d</td><td>Unlimited</td><td>Unlimited</td></tr>
+            <tr><td>Built-in templates</td><td>3 essential</td><td>3 essential</td><td>All unlocked</td><td>All unlocked</td><td>All unlocked</td></tr>
+            <tr><td>Saved designs &amp; templates</td><td>5</td><td>5</td><td>10</td><td>20</td><td>20</td></tr>
+            <tr><td>Visual &amp; HTML Composer + AI Writer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Open &amp; click tracking</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Campaign tools &amp; scheduling</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Automations, forms &amp; segments</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Team invitations</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Priority support</td><td>—</td><td>—</td><td>Email</td><td>Priority</td><td>Priority</td></tr>
+          </tbody>
+        </table>
+      </section>
       <aside class="billing-note"><strong>How subscriptions work</strong>
         <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;

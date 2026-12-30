@@ -44,7 +44,7 @@ function createTemplatesRouter(store, requireAuth) {
         if (count >= limit) {
           return res.status(403).json({
             success: false,
-            error: `Design limit reached (${count}/${limit} on ${planName} plan — Free: 5, Pro: 10, Business: 20). Remove an old design or upgrade your plan.`
+            error: `Design limit reached (${count}/${limit} on ${planName} plan — Free / 100 emails: 5, Campaign tools: 10, Unlimited: 20). Remove an old design or upgrade your plan.`
           });
         }
       }
