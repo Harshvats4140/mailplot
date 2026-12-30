@@ -51,7 +51,7 @@
         </article>`;
       }).join('')}</div>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Online payments via Razorpay are <strong>coming soon</strong>. For now, click <strong>Request</strong> on any plan and an administrator will review and activate it for you. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
+        <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, and contact <strong><a href="tel:+918708083952">8708083952</a></strong> (<a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>) to confirm your payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;
   }
 
@@ -228,12 +228,31 @@
     if (edit) editPlan(data.plans.find(p=>p.id===edit));
     if (request !== undefined) {
       const plan = data.plans.find(p=>p.id===request);
-      ask(request?'Request '+esc(plan.name)+'?':'Cancel request?',request ?
-        `<p>${money.format(plan.price)} per 30 days. Your administrator must approve the change. No payment will be taken here.</p>` :
-        '<p>Your current subscription will stay unchanged.</p>',request?'Submit request':'Cancel request',async()=>{
+      const period = request === 'unlimited-year' ? 'per year' : 'per 30 days';
+      const isPaid = request && plan && plan.price > 0;
+      const body = !request
+        ? '<p>Your current subscription will stay unchanged.</p>'
+        : isPaid
+          ? `<p><strong>${money.format(plan.price)} ${period}.</strong></p>
+             <p>To upgrade, pay here via UPI:</p>
+             <p style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+               <code>harshvats4140@oksbi</code>
+               <button type="button" class="btn btn-outline btn-sm" id="copy-upi-btn">Copy UPI</button>
+             </p>
+             <p>After paying, contact <strong><a href="tel:+918708083952">8708083952</a></strong> (<a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>) with your screenshot/UTR to confirm payment and activate your upgrade.</p>`
+          : `<p>${money.format(plan.price)} ${period}. Your administrator must approve the change.</p>`;
+      const form = ask(request?'Request '+esc(plan.name)+'?':'Cancel request?', body, request?'Submit request':'Cancel request',async()=>{
           await workspaceRequest('/api/subscription/request',{plan:request||null});
-          return request?'Request submitted.':'Request cancelled.';
+          return request?'Request submitted! Contact 8708083952 to confirm payment and upgrade.':'Request cancelled.';
         });
+      form.querySelector('#copy-upi-btn')?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText('harshvats4140@oksbi');
+          if (typeof showToast === 'function') showToast('UPI ID copied: harshvats4140@oksbi');
+        } catch {
+          if (typeof window.mpPrompt === 'function') window.mpPrompt({ title: 'Copy UPI ID', defaultValue: 'harshvats4140@oksbi', confirmText: 'Done' });
+        }
+      });
     }
     if (action) {
       const account = data.accounts[button.closest('tr').dataset.account];
