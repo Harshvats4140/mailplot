@@ -297,13 +297,24 @@
     const STORAGE_KEY = 'mp_composer_mode';
     const applyMode = (mode) => {
       if (mode === 'html') {
-        document.getElementById('vp-code')?.click();
+        const previewArea = document.getElementById('preview-area');
+        const codeView = document.getElementById('code-view');
+        const codeArea = document.getElementById('code-textarea');
+        if (typeof setViewport === 'function') setViewport('code');
+        else document.getElementById('vp-code')?.click();
+        previewArea?.classList.add('hidden');
+        codeView?.classList.add('visible');
+        if (codeArea) {
+          codeArea.placeholder = 'Paste your HTML email code here, or click AI Write above to generate one…';
+          setTimeout(() => { codeArea.focus(); }, 60);
+        }
         if (window.innerWidth <= 768) {
           document.querySelector('.composer-panes button[data-pane="preview"]')?.click();
         }
       } else {
         document.querySelector('.sidebar-tabs .stab[data-stab="content"]')?.click();
-        document.getElementById('vp-desktop')?.click();
+        if (typeof setViewport === 'function') setViewport('desktop');
+        else document.getElementById('vp-desktop')?.click();
         if (window.innerWidth <= 768) {
           document.querySelector('.composer-panes button[data-pane="editor"]')?.click();
         }

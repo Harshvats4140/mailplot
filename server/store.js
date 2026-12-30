@@ -89,14 +89,23 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       db.exec('ALTER TABLE mail_events ADD COLUMN ' + column + ' TEXT');
     }
   }
-  // Keep the published starter tiers accurate on existing installations.
-  for (const plan of [
+  // Keep the published tiers accurate on existing installations (even after Supabase hydration).
+  const CANONICAL_PLANS = [
     {id:'free',name:'Free',price:0,quota:20,description:'20 emails each month. Essential templates.',active:1},
     {id:'mail100',name:'100 emails',price:49,quota:100,description:'100 emails for 30 days. Essential templates.',active:1},
     {id:'campaigns',name:'Campaign tools',price:449,quota:1000,description:'1,000 emails, every template, campaign tools, and team invitations for 30 days.',active:1},
     {id:'unlimited-month',name:'Unlimited monthly',price:999,quota:100000000,description:'Unlimited email, every template and campaign tool for 30 days.',active:1},
     {id:'unlimited-year',name:'Unlimited annual',price:9999,quota:100000000,description:'Unlimited email, every template and campaign tool for one year.',active:1}
-  ]) db.prepare('UPDATE plans SET name=?,price=?,quota=?,description=?,active=? WHERE id=?').run(plan.name,plan.price,plan.quota,plan.description,plan.active,plan.id);
+  ];
+  function ensureCanonicalPlans() {
+    for (const plan of CANONICAL_PLANS) {
+      db.prepare(`INSERT INTO plans(id,name,price,quota,description,active) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET name=excluded.name,price=excluded.price,quota=excluded.quota,description=excluded.description,active=excluded.active`)
+        .run(plan.id,plan.name,plan.price,plan.quota,plan.description,plan.active);
+    }
+    db.prepare("UPDATE plans SET active=0 WHERE id IN ('premium','business')").run();
+  }
+  ensureCanonicalPlans();
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
 
@@ -721,6 +730,7 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
           if (rows.length < pageSize) break;
           offset += pageSize;
         }
+        ensureCanonicalPlans();
         if (kvEnabled) kvState = 'ok';
         return total;
       } catch (error) {

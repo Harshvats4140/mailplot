@@ -16,6 +16,9 @@
     const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval.' :
       current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
       current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
+    const visiblePlans = plans.filter(p => p.active || p.id === plan.id);
+    const quotaLabel = q => q >= 100000000 ? 'Unlimited emails' : `${q.toLocaleString()} emails per month`;
+    const periodLabel = id => id === 'unlimited-year' ? '/ year' : '/ 30 days';
     root.innerHTML = `
       <section class="usage-card">
         <div>
@@ -24,28 +27,31 @@
           <p>${current.expires ? 'Expires '+date(current.expires) : 'No expiry'}</p>
         </div>
         <div>
-          <strong>${used.toLocaleString()} / ${plan.quota.toLocaleString()} emails</strong>
-          <progress max="${plan.quota}" value="${used}"></progress>
+          <strong>${used.toLocaleString()} / ${plan.quota >= 100000000 ? 'Unlimited' : plan.quota.toLocaleString()+' emails'}</strong>
+          <progress max="${plan.quota >= 100000000 ? Math.max(used, 1) : plan.quota}" value="${used}"></progress>
           <p>Usage resets on the first of each month at 00:00 UTC.</p>
         </div>
       </section>
       ${note ? `<div class="request-note">${esc(note)}${requested ? '<button class="btn btn-outline" data-request="">Cancel request</button>' : ''}</div>` : ''}
-      <div class="plan-grid">${plans.map(p=>{
+      <div class="plan-grid">${visiblePlans.map(p=>{
         const active = p.id===plan.id;
-        const label = active ? p.id==='free' ? 'Current plan' : 'Request renewal' :
+        const featured = p.id==='campaigns';
+        const isPaid = p.id!=='free' && p.price>0;
+        const label = active ? p.id==='free' ? 'Current plan' : 'Renew' :
           p.id==='free' ? 'Request downgrade' : 'Request '+esc(p.name);
-        return `<article class="plan-card ${p.id==='premium'?'featured':''}">
-          <h2>${esc(p.name)}${active?'<small>Current</small>':''}</h2>
+        return `<article class="plan-card ${featured?'featured':''}">
+          <h2>${esc(p.name)}${active?'<small>Current</small>':featured?'<small>Popular</small>':''}</h2>
           <p>${esc(p.description)}</p>
-          <div class="plan-price">${money.format(p.price)} <span>/ 30 days</span></div>
-          <strong>${uiIcon('send')}${p.quota.toLocaleString()} emails per month</strong>
-          <button class="btn ${p.id==='premium'?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
+          <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
+          <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
+          ${isPaid && p.active ? `<button class="btn ${featured?'btn-primary':'btn-outline'}" data-pay="${p.id}">Pay ${money.format(p.price)} with Razorpay</button>` : ''}
+          <button class="btn ${isPaid?'btn-outline':featured?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
             ${!p.active?'Retired':requested?.id===p.id?'Request pending':label}
           </button>
         </article>`;
       }).join('')}</div>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Administrators review requests and arrange payment separately. Requesting a plan does not charge you. Paid access lasts 30 days from approval and returns to the free plan at expiry. Renewals add 30 days. Switching plans replaces your current term.</p>
+        <p>Pay instantly with Razorpay (UPI, cards, netbanking) to activate right away, or submit a request for manual admin approval. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;
   }
 
@@ -152,10 +158,73 @@
     form.elements.active.checked=Boolean(plan.active);
   }
 
+  let rzpLoading;
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve();
+    if (rzpLoading) return rzpLoading;
+    rzpLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { rzpLoading = null; reject(new Error('Could not load Razorpay checkout.')); };
+      document.head.appendChild(s);
+    });
+    return rzpLoading;
+  }
+
+  async function payWithRazorpay(planId, button) {
+    const prevText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Opening checkout…';
+    status.textContent = '';
+    try {
+      const order = await workspaceRequest('/api/subscription/razorpay/order', { plan: planId });
+      await loadRazorpay();
+      const userEmail = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
+      const userName = typeof getCurrentUserName === 'function' ? getCurrentUserName() : '';
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        name: 'MailPilot Studio',
+        description: order.plan?.name || 'Subscription',
+        order_id: order.orderId,
+        prefill: { name: userName, email: userEmail },
+        theme: { color: '#2453dd' },
+        handler: async response => {
+          try {
+            status.textContent = 'Verifying payment…';
+            await workspaceRequest('/api/subscription/razorpay/verify', {
+              plan: planId,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+            await reload('Payment verified! Your new plan is now active.');
+          } catch (err) {
+            status.textContent = err.message || 'Payment verification failed.';
+          }
+        }
+      });
+      rzp.on('payment.failed', resp => {
+        status.textContent = resp?.error?.description || 'Payment failed or was cancelled.';
+      });
+      rzp.open();
+    } catch (error) {
+      status.textContent = error.message || 'Online checkout is unavailable — use Request plan instead.';
+      if (typeof showToast === 'function') showToast(status.textContent, 'warn');
+    } finally {
+      button.disabled = false;
+      button.textContent = prevText;
+    }
+  }
+
   root.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button) return;
-    const {edit,request,action} = button.dataset;
+    const {edit,request,action,pay} = button.dataset;
+    if (pay) { void payWithRazorpay(pay, button); return; }
     if (edit) editPlan(data.plans.find(p=>p.id===edit));
     if (request !== undefined) {
       const plan = data.plans.find(p=>p.id===request);

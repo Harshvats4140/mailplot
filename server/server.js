@@ -69,6 +69,8 @@ const connectSrc = [
   'https://tpc.googlesyndication.com',
   'https://ep1.adtrafficquality.google',
   'https://ep2.adtrafficquality.google',
+  'https://checkout.razorpay.com',
+  'https://api.razorpay.com',
   ...ALLOWED_ORIGINS
 ];
 const useHttpsUpgrade = NODE_ENV === 'production' && /^https:\/\//i.test(TRACKING_BASE_URL);
@@ -83,7 +85,8 @@ app.use(helmet({
         'https://pagead2.googlesyndication.com',
         'https://googleads.g.doubleclick.net',
         'https://tpc.googlesyndication.com',
-        'https://ep2.adtrafficquality.google'
+        'https://ep2.adtrafficquality.google',
+        'https://checkout.razorpay.com'
       ],
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
@@ -98,7 +101,9 @@ app.use(helmet({
         'https://googleads.g.doubleclick.net',
         'https://tpc.googlesyndication.com',
         'https://www.google.com',
-        'https://ep2.adtrafficquality.google'
+        'https://ep2.adtrafficquality.google',
+        'https://checkout.razorpay.com',
+        'https://api.razorpay.com'
       ],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
