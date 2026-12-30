@@ -530,11 +530,21 @@
                 customHtml: tpl.customHtml || '',
                 codeEdited: !!tpl.customHtml,
             };
-            const draft = mapMetaToCampaign(updated,{
-              id:uid(), name:tpl.name, status:'draft', sent_count:0, failed_count:0, progress_index:0
-            });
+            // Reuse an existing draft with the same template name instead of creating duplicates
+            const existingDraft = (STATE.campaigns || []).find(c =>
+              c && c.status === 'draft' && String(c.name || '').trim().toLowerCase() === String(tpl.name || '').trim().toLowerCase()
+            );
+            const draft = mapMetaToCampaign(updated, existingDraft
+              ? { ...existingDraft, name: tpl.name, status: 'draft', updated_at: new Date().toISOString() }
+              : { id: uid(), name: tpl.name, status: 'draft', sent_count: 0, failed_count: 0, progress_index: 0 }
+            );
             if (!await saveCampaignRemote(draft)) return;
-            STATE.campaigns.unshift(draft);
+            if (existingDraft) {
+              const idx = STATE.campaigns.findIndex(c => c.id === existingDraft.id);
+              if (idx >= 0) STATE.campaigns[idx] = draft;
+            } else {
+              STATE.campaigns.unshift(draft);
+            }
             saveCampaignsToLocalStorage();
             localStorage.setItem('mf_active_campaign_id',draft.id);
             saveComposerMeta(updated);
