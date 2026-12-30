@@ -45,7 +45,7 @@
           <h1>Send your first campaign</h1>
           <p>Connect your email, add contacts, design a message, and send it. MailPilot saves your progress as you go.</p>
           <div class="guide-hero-actions">
-            <a href="setting.html" class="btn btn-primary" id="guide-start-btn">
+            <a href="setting.html#smtp" class="btn btn-primary" id="guide-start-btn">
               <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Start Step 1: Connect email
             </a>
             <button type="button" class="btn btn-outline" id="guide-restart-wizard">Restart setup guide</button>
@@ -56,10 +56,9 @@
             <span>Setup progress</span>
             <span id="guide-progress-label">0% complete</span>
           </div>
-          <progress id="guide-progress-bar" max="4" value="0"></progress>
+          <progress id="guide-progress-bar" aria-label="Setup progress" max="4" value="0"></progress>
           <div class="guide-progress-meta">
-            <span id="guide-progress-count">0 of 4 steps done</span>
-            <button type="button" class="copy-btn" id="reset-checklist">Reset</button>
+            <span id="guide-progress-count" role="status">0 of 4 steps done</span>
           </div>
         </aside>
       </section>
@@ -147,9 +146,8 @@
 
       <!-- ══ COLLAPSIBLE REFERENCE: WHAT YOU CAN DO ══ -->
       <details class="guide-section guide-ref-details" id="what-you-can-do">
-        <summary style="cursor:pointer;list-style:none;font:700 18px/1.3 var(--font-d);display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <span style="display:flex;align-items:center;gap:10px;"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg> What you can do in MailPilot Studio</span>
-          <span style="font-size:13px;font-weight:600;color:var(--text2);">Expand ▾</span>
+        <summary>
+          <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#layout-dashboard"/></svg> What you can do in MailPilot Studio
         </summary>
         <p class="guide-lead" style="margin-top:12px;">Everything you need to manage your mailing list, design HTML emails, and run tracked campaigns in one place.</p>
         <div class="feature-grid">
@@ -206,9 +204,8 @@
 
       <!-- ══ COLLAPSIBLE REFERENCE: DETAILED PROCEDURE ══ -->
       <details class="guide-section guide-ref-details" id="procedure">
-        <summary style="cursor:pointer;list-style:none;font:700 18px/1.3 var(--font-d);display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <span style="display:flex;align-items:center;gap:10px;"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Detailed walkthrough (optional reference)</span>
-          <span style="font-size:13px;font-weight:600;color:var(--text2);">Expand ▾</span>
+        <summary>
+          <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg> Detailed walkthrough
         </summary>
         <p class="guide-lead" style="margin-top:12px;">Recommended workflow from your very first sign-in to sending a successful campaign.</p>
         <div class="steps-list">
@@ -216,7 +213,7 @@
             <div class="step-num">1</div>
             <div>
               <h3>Sign up &amp; confirm your email</h3>
-              <p>Register using a real email address, click the confirmation link sent to your inbox, and sign in. Your workspace starts on the <strong>Free plan</strong> (500 emails/month) with your own private member list, campaigns, and encrypted settings.</p>
+              <p>Register using a real email address, click the confirmation link sent to your inbox, and sign in. Your workspace starts on the <strong>Free plan</strong> (20 emails/month) with your own private member list, campaigns, and encrypted settings.</p>
             </div>
           </div>
           <div class="step-row">
@@ -272,9 +269,8 @@
 
       <!-- ══ OPTIONAL: MANUAL SMTP & APP PASSWORD SETUP ══ -->
       <details class="guide-section guide-ref-details" id="app-password">
-        <summary style="cursor:pointer;list-style:none;font:700 18px/1.3 var(--font-d);display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <span style="display:flex;align-items:center;gap:10px;"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg> Advanced: Manual SMTP &amp; App Passwords (optional)</span>
-          <span style="font-size:13px;font-weight:600;color:var(--text2);">Expand ▾</span>
+        <summary>
+          <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#lock-keyhole"/></svg> Manual SMTP and app passwords
         </summary>
         <p class="guide-lead" style="margin-top:12px;">Most users should use <strong>1-click Connect Gmail</strong> instead. Only use this section if connecting Outlook, Zoho, SendGrid, Mailgun, Mailercloud, or AWS SES manually.</p>
 
@@ -330,7 +326,8 @@
           <div class="smtp-grid">
             <div class="smtp-kv"><div><small>SMTP Host (Global)</small><strong>smtp.zoho.com</strong></div><button type="button" class="copy-btn" data-copy="smtp.zoho.com">Copy</button></div>
             <div class="smtp-kv"><div><small>SMTP Host (India)</small><strong>smtp.zoho.in</strong></div><button type="button" class="copy-btn" data-copy="smtp.zoho.in">Copy</button></div>
-            <div class="smtp-kv"><div><small>Port (SSL / TLS)</small><strong>465 / 587</strong></div><button type="button" class="copy-btn" data-copy="465">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (SSL)</small><strong>465</strong></div><button type="button" class="copy-btn" data-copy="465">Copy</button></div>
+            <div class="smtp-kv"><div><small>Port (TLS)</small><strong>587</strong></div><button type="button" class="copy-btn" data-copy="587">Copy</button></div>
             <div class="smtp-kv"><div><small>Username</small><strong>Full Zoho email address</strong></div></div>
           </div>
           <ol class="provider-steps">

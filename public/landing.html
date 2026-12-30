@@ -83,6 +83,7 @@
     crossorigin="anonymous"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <div class="lp-wrap lp-nav">
       <a href="landing.html" class="lp-brand">
@@ -105,7 +106,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section class="lp-hero">
       <div class="lp-wrap">
         <div class="lp-copy">
@@ -113,9 +114,9 @@
           <p>Design personalized emails, schedule campaigns, and track opens and clicks in one workspace.</p>
           <div class="lp-cta-row">
             <a href="register.html" class="btn start-link">Start sending free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
-            <a href="sample-email.html" target="_blank" rel="noopener" class="btn preview-link"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#eye"/></svg> Preview sample email</a>
+            <a href="sample-email.html" target="_blank" rel="noopener" class="btn preview-link" aria-label="View sample email (opens in a new tab)"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#eye"/></svg> View sample email</a>
           </div>
-          <span class="lp-free"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> 500 emails per month on the free plan</span>
+          <span class="lp-free"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#circle-check"/></svg> 20 emails per month on the free plan</span>
         </div>
       </div>
     </section>
@@ -125,7 +126,7 @@
         <p>Send from your existing account</p>
         <span><img src="assets/google.svg" width="26" height="26" loading="lazy" decoding="async" alt="">Gmail</span>
         <span><i class="microsoft" aria-hidden="true"></i>Outlook</span>
-        <span class="zoho"><b aria-label="Zoho"><i>Z</i><i>O</i><i>H</i><i>O</i></b> Mail</span>
+        <span class="zoho"><b role="img" aria-label="Zoho"><i>Z</i><i>O</i><i>H</i><i>O</i></b> Mail</span>
         <span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg> Custom SMTP</span>
       </div>
     </div>
@@ -155,7 +156,7 @@
     </section>
     <section id="faq" class="lp-wrap lp-section">
       <h2>Frequently asked questions</h2>
-      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 500 emails a month. Your email provider may also have daily sending limits.</p></details>
+      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 20 emails a month. Paid plans start at ₹49 for 100 emails, ₹449 for 1,000 emails with all tools, and ₹999/mo or ₹9,999/yr unlimited. Your email provider may also have daily sending limits.</p></details>
       <details><summary>Can I use my own HTML?</summary><p>Yes. Import an HTML file or paste your email into the editor. You can preview your design on desktop and mobile before sending.</p></details>
       <details><summary>Can I personalize each message?</summary><p>Yes. Add merge tags for details like a member’s name, organization, or group. Select a member to check the result in the preview.</p></details>
     </section>
