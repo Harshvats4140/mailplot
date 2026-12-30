@@ -374,19 +374,52 @@ function createIdempotencyKey() {
   return `mp-${Date.now().toString(36)}-${random}-${random}`;
 }
 window.createIdempotencyKey = createIdempotencyKey;
+function friendlyError(err, fallback = 'Something went wrong. Please try again in a moment.') {
+  const raw = String(err?.message || err || '').trim();
+  if (!raw) return fallback;
+  if (/Unexpected token|<!DOCTYPE|not valid JSON/i.test(raw)) {
+    return 'Our server is updating right now. Please wait a moment and try again.';
+  }
+  if (/Failed to fetch|NetworkError|ERR_NETWORK|Load failed|fetch failed/i.test(raw)) {
+    return 'We could not reach the server. Please check your internet connection and try again.';
+  }
+  if (/timeout|timed out|AbortError|\b(502|503|504)\b/i.test(raw)) {
+    return 'The server is taking a moment to wake up. Please try again in a few seconds.';
+  }
+  if (/HTTP 401|Unauthorized|valid authentication session/i.test(raw)) {
+    return 'Your session expired. Please sign in again.';
+  }
+  if (/HTTP 429|Too many requests|rate limit/i.test(raw)) {
+    return 'Too many requests right now. Please wait a minute and try again.';
+  }
+  if (/Cannot read properties|Cannot set properties|is not a function|is not defined|ReferenceError|TypeError|SyntaxError|SQLITE_|ECONNREFUSED|ENOTFOUND|stack trace|HTTP 500/i.test(raw)) {
+    return fallback;
+  }
+  return raw;
+}
+window.friendlyError = friendlyError;
+
 async function workspaceRequest(path,body,idempotencyKey = '') {
   const headers = await getAuthHeaders({'Content-Type':'application/json'});
   if (body) headers['Idempotency-Key'] = idempotencyKey || createIdempotencyKey();
   const request = { headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined };
   const url = window.API_BASE_URL + path;
-  const response = body ? await fetch(url, request) : await fetchAllPages(url, request);
+  let response;
+  try {
+    response = body ? await fetch(url, request) : await fetchAllPages(url, request);
+  } catch (err) {
+    throw new Error(friendlyError(err));
+  }
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
-    if (response.status === 404) throw new Error('This feature is not live on the backend yet. Please redeploy Render to activate it.');
-    throw new Error(`Server returned an unexpected response (HTTP ${response.status}). Please try again shortly.`);
+    if (response.status === 404) throw new Error('This feature is not available yet. Please try again shortly.');
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new Error('The server is taking a moment to wake up. Please try again in a few seconds.');
+    }
+    throw new Error('Our server is updating right now. Please wait a moment and try again.');
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.success) throw new Error(data.error || 'Request failed. Try again.');
+  if (!response.ok || !data.success) throw new Error(friendlyError(data.error || `HTTP ${response.status}`));
   return data;
 }
 function updateSubscription(data) {
