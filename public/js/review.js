@@ -46,6 +46,10 @@ async function reviewCampaign(mode) {
     ]);
     const left=usage.plans.find(p=>p.id===usage.current.plan).quota-usage.used;
     const designs=Array.isArray(studio.design)?studio.design:[];
+    if(schedule && studio.campaignToolsUnlocked === false){
+      el.querySelector('.pilot-content').innerHTML=`<p><strong>🔒 Scheduled broadcasts &amp; A/B testing are locked on your current plan.</strong></p><p>Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to schedule emails and run A/B tests.</p><a class="btn btn-primary" href="plans.html">View plans &amp; upgrade →</a>`;
+      return;
+    }
     if(audience.length>left)problems.push(['warn',`Only ${Math.max(0,left)} sends left this month. Delivery stops when your quota runs out.`]);
     const checks=entries=>entries.map(([level,msg])=>`<li data-${level}>${level==='ok'?'✓':'!'} ${h(msg)}</li>`).join('');
     const blocked=problems.some(([level])=>level==='stop');

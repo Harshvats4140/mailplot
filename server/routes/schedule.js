@@ -211,6 +211,13 @@ function createScheduleRouter(store, requireAuth, startTimer = true) {
   });
 
   router.post('/api/schedules', requireAuth, idempotency, (req, res) => {
+    if (!hasPaidFeature(store, req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        code: 'PLAN_REQUIRED',
+        error: 'Scheduled broadcasts and A/B testing require Campaign tools (₹449/30 days) or Unlimited.'
+      });
+    }
     const subject = String(req.body?.subject || '').trim().slice(0, 180);
     const html = String(req.body?.html || '');
     const sendAtRaw = String(req.body?.sendAt || '');
@@ -262,6 +269,13 @@ function createScheduleRouter(store, requireAuth, startTimer = true) {
   });
 
   router.post('/api/schedules/:id', requireAuth, idempotency, (req,res) => {
+    if (!hasPaidFeature(store, req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        code: 'PLAN_REQUIRED',
+        error: 'Scheduled broadcasts require Campaign tools (₹449/30 days) or Unlimited.'
+      });
+    }
     const item = store.read(req.user.id,'schedule',req.params.id);
     if (item?.status !== 'scheduled') return res.status(409).json({success:false,error:'Only pending schedules can be changed.'});
     const at = Date.parse(req.body.sendAt);

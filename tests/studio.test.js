@@ -64,7 +64,7 @@ test('Schedules verify current consent, personalize A/B variants and preserve at
   recipients:[...contacts,contacts[0]],sendAt:new Date(Date.now()+3600000).toISOString()};
  const {schedule}=await request(body,'owner',200,'/api/schedules');assert.equal(schedule.recipientCount,4);
  const route='/api/schedules/'+schedule.id;
- await request({sendAt:body.sendAt},'editor',409,route);
+ await request({sendAt:body.sendAt},'editor',403,route);
  await request({sendAt:'invalid'},'owner',400,route);
  await request({sendAt:new Date(Date.now()+500000).toISOString()},'owner',200,route);
  const job=db.read(owner.id,'schedule',schedule.id);

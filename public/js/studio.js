@@ -101,10 +101,21 @@
         db.shared.map(i=>panel('Designs from '+i.by,i.accepted?button('Leave','leave',i.id):button('Accept','accept',i.id,true)+button('Decline','leave',i.id),
           i.designs.map(d=>row(d.name,d.subject,button('Preview','preview',d.id)+(i.role==='editor'?button('Edit','edit',d.id):''))).join('') || `<p>${h(i.role)} access</p>`)).join('')
     };
-    const lockBanner = db && db.campaignToolsUnlocked === false
+    const locked = db && db.campaignToolsUnlocked === false;
+    const lockBanner = locked
       ? `<div class="request-note" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);"><span><strong>🔒 Campaign tools are locked on the ${h(db.planName || 'Free')} plan.</strong> Upgrade to <strong>Campaign tools (₹449/30 days)</strong> or <strong>Unlimited</strong> to create automations, signup forms, segments, and invite teammates.</span><a class="btn btn-primary btn-sm" href="plans.html">Upgrade plan →</a></div>`
       : '';
     host.innerHTML = lockBanner + views[key]();
+    if (locked) {
+      for (const action of ['flow','signup','segment','invite','move','cancel']) {
+        host.querySelectorAll(`[data-do="${action}"]`).forEach(btn => {
+          btn.disabled = true;
+          btn.title = 'Upgrade to Campaign tools (₹449/30 days) or Unlimited to unlock';
+          btn.style.opacity = '0.5';
+          btn.style.cursor = 'not-allowed';
+        });
+      }
+    }
   }
   async function refresh() {
     const results = await Promise.all(['/api/studio','/api/schedules','/stats','/api/members'].map(path=>workspaceRequest(path)));
