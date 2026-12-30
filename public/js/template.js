@@ -329,9 +329,10 @@
         let currentPlanId = 'free';
         function isTemplateLocked(tpl) {
             if (!tpl || tpl.id.startsWith('custom_')) return false;
-            const unlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(currentPlanId);
-            if (unlocked) return false;
-            return !ESSENTIAL_TEMPLATE_IDS.has(tpl.id);
+            const allUnlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(currentPlanId);
+            if (allUnlocked) return false;
+            if (currentPlanId === 'mail100') return !ESSENTIAL_TEMPLATE_IDS.has(tpl.id);
+            return true; // Free plan has no built-in template access
         }
 
         function allTemplates() {
@@ -491,8 +492,10 @@
             if (isTemplateLocked(tpl)) {
                 const go = typeof window.mpConfirm === 'function'
                     ? await window.mpConfirm({
-                        title: 'Upgrade to unlock all templates',
-                        message: `"${tpl.name}" is included in Campaign tools (₹449 / 30 days) and Unlimited plans. Your current plan includes the 3 essential templates.`,
+                        title: currentPlanId === 'free' ? 'Upgrade to unlock templates' : 'Upgrade to unlock all templates',
+                        message: currentPlanId === 'free'
+                            ? `"${tpl.name}" is locked on the Free plan. Upgrade to ₹49 (3 essential templates), Campaign tools (₹449), or Unlimited to unlock templates.`
+                            : `"${tpl.name}" is included in Campaign tools (₹449 / 30 days) and Unlimited plans. Your current plan includes the 3 essential templates.`,
                         confirmText: 'View plans',
                         cancelText: 'Maybe later'
                     })

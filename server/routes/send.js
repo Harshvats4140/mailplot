@@ -1,5 +1,5 @@
 const express = require('express');
-const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl, appendMailPilotBranding } = require('../lib/config');
+const { SUPABASE_URL, LOCAL_CAMPAIGNS, resolvePublicBaseUrl, isLocalUrl, appendMailPilotBranding, hasPaidFeature, ensureEmailCompatibility } = require('../lib/config');
 const { encrypt, decrypt, createPreferenceToken, signClickUrl, verifyClickUrl } = require('../lib/crypto');
 const { sendGmailApi } = require('../lib/gmailApi');
 const { sendOutlookApi } = require('../lib/outlookApi');
@@ -274,23 +274,26 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       .replace(/\{\{unsubscribe_url\}\}/gi, () => optOut)
       .replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/unsubscribe\.html(?:\?[^"'\s<>]*)?/gi, () => optOut);
 
-    // Rewrite outbound http(s) anchor links through HMAC-signed click tracker (skip unsubscribe & already-tracked links)
-    trackedHtml = trackedHtml.replace(
-      /(<a\b[^>]*\bhref\s*=\s*["'])(https?:\/\/[^"']+)(["'])/gi,
-      (match, prefix, rawHref, suffix) => {
-        if (/\/unsubscribe\.html|\/track\/click|\/track\/open/i.test(rawHref)) return match;
-        try {
-          const decoded = rawHref.replace(/&amp;/g, '&');
-          const parsed = new URL(decoded);
-          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return match;
-          const sig = signClickUrl(eventId, decoded);
-          const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
-          return `${prefix}${tracked}${suffix}`;
-        } catch {
-          return match;
+    const trackingEnabled = hasPaidFeature(store, req.user.id);
+    // Rewrite outbound http(s) anchor links through HMAC-signed click tracker (paid plans only)
+    if (trackingEnabled) {
+      trackedHtml = trackedHtml.replace(
+        /(<a\b[^>]*\bhref\s*=\s*["'])(https?:\/\/[^"']+)(["'])/gi,
+        (match, prefix, rawHref, suffix) => {
+          if (/\/unsubscribe\.html|\/track\/click|\/track\/open/i.test(rawHref)) return match;
+          try {
+            const decoded = rawHref.replace(/&amp;/g, '&');
+            const parsed = new URL(decoded);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return match;
+            const sig = signClickUrl(eventId, decoded);
+            const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
+            return `${prefix}${tracked}${suffix}`;
+          } catch {
+            return match;
+          }
         }
-      }
-    );
+      );
+    }
 
     // Compliance: auto-append an unsubscribe footer when enabled and missing
     if (settings.requireUnsubscribe !== false && !trackedHtml.includes('/unsubscribe.html')) {
@@ -305,11 +308,14 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     // Always include subtle MailPilot Studio · Powered by Ascent Circle footer branding
     trackedHtml = appendMailPilotBranding(trackedHtml);
 
-    if (trackedHtml.includes('</body>')) {
-      trackedHtml = trackedHtml.replace('</body>', `${trackingPixelTag}</body>`);
-    } else {
-      trackedHtml += trackingPixelTag;
+    if (trackingEnabled) {
+      if (trackedHtml.includes('</body>')) {
+        trackedHtml = trackedHtml.replace('</body>', `${trackingPixelTag}</body>`);
+      } else {
+        trackedHtml += trackingPixelTag;
+      }
     }
+    trackedHtml = ensureEmailCompatibility(trackedHtml);
 
     const realUserName = String(
       fromNameVal ||

@@ -3,6 +3,7 @@ const { encrypt, decrypt } = require('../lib/crypto');
 const { isAdminUser } = require('../middleware/auth');
 const { generateLocalEmailHtml } = require('../lib/localHtmlAgent');
 const { logger } = require('../lib/logger');
+const { hasPaidFeature } = require('../lib/config');
 
 const SYSTEM_OWNER = '__system__';
 const SYSTEM_AI_KIND = 'ai';
@@ -233,6 +234,13 @@ function createAiRouter(store, requireAuth, sendLimiter) {
   });
 
   router.post('/api/ai/generate-html', requireAuth, sendLimiter, async (req, res) => {
+    if (!hasPaidFeature(store, req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        code: 'PLAN_REQUIRED',
+        error: 'AI Writer is included in Campaign tools (₹449/30 days) and Unlimited plans. Upgrade to unlock AI email generation.'
+      });
+    }
     const {
       prompt,
       currentHtml = '',

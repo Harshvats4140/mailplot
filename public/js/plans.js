@@ -10,20 +10,24 @@
   const PLAN_BENEFITS = {
     free: [
       '20 emails per month',
-      'Essential templates',
       'Visual & HTML Composer',
-      'Open & click tracking'
+      'Mobile, iOS, Gmail, Zoho & Outlook ready',
+      'No built-in templates',
+      'No open/click tracking or AI Writer'
     ],
     mail100: [
       '100 emails for 30 days',
-      'Essential templates',
-      'AI Writer & live preview',
-      'Open & click tracking',
+      '3 essential templates',
+      'Visual & HTML Composer',
+      'Mobile, iOS, Gmail, Zoho & Outlook ready',
+      'No open/click tracking or AI Writer',
       '5 saved designs'
     ],
     campaigns: [
       '1,000 emails for 30 days',
       'All templates unlocked',
+      'AI Writer unlocked',
+      'Open & click tracking',
       'Campaign tools & scheduling',
       'Team invitations',
       '10 saved designs',
@@ -31,8 +35,8 @@
     ],
     'unlimited-month': [
       'Unlimited emails (30 days)',
-      'Everything unlocked',
-      'All templates & campaign tools',
+      'Everything unlocked (AI, tracking, templates)',
+      'Campaign tools & scheduling',
       'Team invitations',
       '20 saved designs',
       'Priority support'
@@ -40,8 +44,8 @@
     'unlimited-year': [
       'Unlimited emails (1 full year)',
       'Save ~17% vs monthly',
-      'Everything unlocked',
-      'All templates & campaign tools',
+      'Everything unlocked (AI, tracking, templates)',
+      'Campaign tools & scheduling',
       'Team invitations',
       '20 saved designs',
       'Priority support'
@@ -119,10 +123,12 @@
           </thead>
           <tbody>
             <tr><td>Email limit</td><td>20 / mo</td><td>100 / 30d</td><td>1,000 / 30d</td><td>Unlimited</td><td>Unlimited</td></tr>
-            <tr><td>Built-in templates</td><td>3 essential</td><td>3 essential</td><td>All unlocked</td><td>All unlocked</td><td>All unlocked</td></tr>
+            <tr><td>Built-in templates</td><td>—</td><td>3 essential</td><td>All unlocked</td><td>All unlocked</td><td>All unlocked</td></tr>
             <tr><td>Saved designs &amp; templates</td><td>5</td><td>5</td><td>10</td><td>20</td><td>20</td></tr>
-            <tr><td>Visual &amp; HTML Composer + AI Writer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-            <tr><td>Open &amp; click tracking</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Visual &amp; HTML Composer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>iOS / Android / Zoho / Outlook ready</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>AI Writer</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Open &amp; click tracking</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
             <tr><td>Campaign tools &amp; scheduling</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
             <tr><td>Automations, forms &amp; segments</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
             <tr><td>Team invitations</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>

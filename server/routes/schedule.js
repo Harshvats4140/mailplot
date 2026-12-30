@@ -3,7 +3,7 @@ const { getPage, pageMeta } = require('../lib/pagination');
 const crypto = require('node:crypto');
 const { currentRecipient, divideAudience, enqueueFlows, enqueueSupabaseFlows } = require('../lib/automation');
 const { encrypt, decrypt, createPreferenceToken, signClickUrl } = require('../lib/crypto');
-const { resolvePublicBaseUrl, appendMailPilotBranding } = require('../lib/config');
+const { resolvePublicBaseUrl, appendMailPilotBranding, hasPaidFeature, ensureEmailCompatibility } = require('../lib/config');
 const { sendGmailApi } = require('../lib/gmailApi');
 const { sendOutlookApi } = require('../lib/outlookApi');
 const { sendZohoApi } = require('../lib/zohoApi');
@@ -84,22 +84,28 @@ function createScheduleRunner(store, providers = { sendGmailApi, sendOutlookApi,
         })}`;
         const subject = personalize(design.subject, recipient, optOut);
         let html = personalize(design.html, recipient, optOut, true);
-        html = html.replace(/(<a\b[^>]*\bhref\s*=\s*["'])(https?:\/\/[^"']+)(["'])/gi, (m, p, raw, s) => {
-          if (/\/unsubscribe\.html|\/track\/click|\/track\/open/i.test(raw)) return m;
-          try {
-            const decoded = raw.replace(/&amp;/g, '&');
-            const sig = signClickUrl(eventId, decoded);
-            const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
-            return `${p}${tracked}${s}`;
-          } catch { return m; }
-        });
+        const trackingEnabled = hasPaidFeature(store, owner);
+        if (trackingEnabled) {
+          html = html.replace(/(<a\b[^>]*\bhref\s*=\s*["'])(https?:\/\/[^"']+)(["'])/gi, (m, p, raw, s) => {
+            if (/\/unsubscribe\.html|\/track\/click|\/track\/open/i.test(raw)) return m;
+            try {
+              const decoded = raw.replace(/&amp;/g, '&');
+              const sig = signClickUrl(eventId, decoded);
+              const tracked = `${baseUrl}/track/click?event=${encodeURIComponent(eventId)}&url=${encodeURIComponent(decoded)}&sig=${encodeURIComponent(sig)}`.replace(/&/g, '&amp;');
+              return `${p}${tracked}${s}`;
+            } catch { return m; }
+          });
+        }
         if (settings.requireUnsubscribe !== false && !html.includes('/unsubscribe.html')) {
           const footer = `<div style="margin:24px auto 0;max-width:600px;padding:14px 16px;text-align:center;font-family:Arial,sans-serif;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb;">Don't want to receive these emails? <a href="${optOut}" style="color:#4b5563;text-decoration:underline;">Unsubscribe</a></div>`;
           html = html.includes('</body>') ? html.replace('</body>', `${footer}</body>`) : html + footer;
         }
         html = appendMailPilotBranding(html);
-        const pixel = `<img src="${baseUrl}/track/open?event=${eventId}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="" />`;
-        html = html.includes('</body>') ? html.replace('</body>', `${pixel}</body>`) : html + pixel;
+        if (trackingEnabled) {
+          const pixel = `<img src="${baseUrl}/track/open?event=${eventId}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="" />`;
+          html = html.includes('</body>') ? html.replace('</body>', `${pixel}</body>`) : html + pixel;
+        }
+        html = ensureEmailCompatibility(html);
 
         const available = {'gmail-oauth':hasGmail,'outlook-oauth':hasOutlook,'zoho-oauth':hasZoho};
         const method = available[settings.sendMethod] ? settings.sendMethod : Object.keys(available).find(key => available[key]);

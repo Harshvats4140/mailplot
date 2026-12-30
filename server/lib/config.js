@@ -151,6 +151,42 @@ function appendMailPilotBranding(html) {
   return /<\/body>/i.test(input) ? input.replace(/<\/body>/i, `${badge}\n</body>`) : `${input}\n${badge}`;
 }
 
+function hasPaidFeature(store, userId) {
+  try {
+    const sub = store.subscription(userId);
+    const planId = String(sub?.current?.plan || 'free').toLowerCase();
+    return ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(planId);
+  } catch {
+    return false;
+  }
+}
+
+function ensureEmailCompatibility(html) {
+  let out = String(html || '').trim();
+  const compatMeta = [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<meta http-equiv="X-UA-Compatible" content="IE=edge">',
+    '<meta name="x-apple-disable-message-reformatting">',
+    '<meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no">',
+    '<meta name="color-scheme" content="light dark">',
+    '<meta name="supported-color-schemes" content="light dark">',
+    '<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->',
+    '<style data-mp-compat="1">',
+    'table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse}',
+    'img{-ms-interpolation-mode:bicubic;border:0;height:auto;line-height:100%;outline:none;text-decoration:none;max-width:100%}',
+    'body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}',
+    'a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}',
+    '@media only screen and (max-width:620px){table[width="600"],table[width="680"],table[width="520"],.mp-container{width:100%!important;max-width:100%!important}td{padding-left:16px!important;padding-right:16px!important}img{width:auto!important;max-width:100%!important;height:auto!important}a.mp-btn{display:block!important;width:100%!important;box-sizing:border-box!important;text-align:center!important}}',
+    '</style>'
+  ].join('');
+  if (/data-mp-compat="1"/.test(out)) return out;
+  if (/<\/head>/i.test(out)) {
+    return out.replace(/<\/head>/i, `${compatMeta}\n</head>`);
+  }
+  return `<!DOCTYPE html><html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>${compatMeta}</head><body>${out}</body></html>`;
+}
+
 module.exports = {
   ROOT_DIR,
   PUBLIC_DIR,
@@ -173,5 +209,7 @@ module.exports = {
   isLocalUrl,
   resolvePublicBaseUrl,
   appendMailPilotBranding,
+  hasPaidFeature,
+  ensureEmailCompatibility,
   assertRequiredEnv
 };
