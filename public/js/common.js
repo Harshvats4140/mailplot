@@ -1583,7 +1583,8 @@ async function flushCampaign() {
   clearTimeout(saveCampaignDebounceTimer);
   saveCampaignDebounceTimer = null;
   if (!STATE.activeCampaign) return true;
-  const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  let meta = {};
+  try { meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { meta = {}; }
   mapMetaToCampaign(meta, STATE.activeCampaign);
   const idx = STATE.campaigns.findIndex(c => c.id === STATE.activeCampaign.id);
   if (idx !== -1) STATE.campaigns[idx] = STATE.activeCampaign;

@@ -17,7 +17,8 @@ function saveComposerState() {
     return el ? el.checked : fallback;
   };
 
-  const currentMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  let currentMeta = {};
+  try { currentMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { currentMeta = {}; }
 
   const meta = {
     ...currentMeta,
@@ -314,13 +315,15 @@ function loadInlineSignatureInputs() {
 }
 
 function saveInlineSignatureDefaults() {
+  const btn = document.getElementById('btn-save-csig');
   try {
     const stored = typeof window.loadStoredOrgSettings === 'function' ? window.loadStoredOrgSettings() : {};
     const next = { ...stored, ...readInlineSignatureOverrides(), sigEnabled: true };
     localStorage.setItem('mf_settings', JSON.stringify(next));
+    if (btn && typeof window.mpBtnTick === 'function') window.mpBtnTick(btn, 'Saved');
     if (typeof showToast === 'function') showToast('Default signature saved!');
   } catch {
-    if (typeof showToast === 'function') showToast('Could not save signature.', 'err');
+    if (typeof showToast === 'function') showToast('Could not save signature right now. Please try again.', 'err');
   }
 }
 
@@ -825,13 +828,29 @@ function initComposer() {
   }, 160));
 
   for (const id of ['btn-open-broadcast-from-composer','btn-quick-send']) {
-    document.getElementById(id)?.addEventListener('click', async event => {
+    const sendBtn = document.getElementById(id);
+    if (!sendBtn || sendBtn.dataset.mpSendBound) continue;
+    sendBtn.dataset.mpSendBound = '1';
+    sendBtn.addEventListener('click', async event => {
       event.preventDefault();
-      if (await flushCampaign()) {
+      if (sendBtn.disabled) return;
+      sendBtn.disabled = true;
+      sendBtn.classList.add('mp-btn-loading');
+      try {
+        try {
+          if (typeof saveComposerState === 'function') saveComposerState();
+        } catch {}
+        const synced = await flushCampaign().catch(() => false);
         if (typeof window.completeSetupStep === 'function') {
           window.completeSetupStep('email', { autoNavigate: false });
         }
+        if (!synced && typeof showToast === 'function') {
+          showToast('Saved locally — opening Broadcast.', 'warn');
+        }
         location.href = 'broadcast.html';
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.classList.remove('mp-btn-loading');
       }
     });
   }

@@ -195,7 +195,7 @@ test('Members can be added, filtered, edited, unsubscribed, removed and imported
   doc.querySelector('.status-pill').click();
   await settle();
   assert.equal(store.contacts(user, false)[0].custom.unsubscribed, true);
-  w.confirm = () => true;
+  w.mpConfirm = async () => true;
   doc.querySelector('[data-action="deleteMember"]').click();
   await settle();
   assert.equal(store.contacts(user, false).length, 0);
@@ -367,7 +367,7 @@ test('Settings can add, apply and remove an encrypted app password without expor
   assert.equal(byId('set-smtp-pass').value, '••••••••');
   assert.equal(byId('set-smtp-host').value, 'smtp.gmail.com');
   assert.deepEqual({ ...w.portableSettings({ smtpPass: secret, supabaseKey: secret, orgName: 'Demo' }) }, { orgName: 'Demo' });
-  w.confirm = () => true;
+  w.mpConfirm = async () => true;
   byId('app-passwords-list').querySelector('.btn-danger-outline').click();
   await settle();
   assert.equal(store.read(user.id, 'settings').smtpPass, '');

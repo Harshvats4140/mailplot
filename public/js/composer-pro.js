@@ -245,7 +245,8 @@
     const labels = { content: 'Write', design: 'Design', style: 'Style' };
     const prevBtn = document.getElementById('cp-step-prev');
     const nextBtn = document.getElementById('cp-step-next');
-    if (!prevBtn || !nextBtn) return;
+    if (!prevBtn || !nextBtn || nextBtn.dataset.cpBound) return;
+    nextBtn.dataset.cpBound = '1';
 
     const getCurrent = () => {
       const active = document.querySelector('.sidebar-tabs .stab.active');
@@ -265,8 +266,12 @@
     };
 
     const activateTab = (stab) => {
-      const btn = document.querySelector(`.sidebar-tabs .stab[data-stab="${stab}"]`);
-      if (btn) btn.click();
+      document.querySelectorAll('.sidebar-tabs .stab').forEach(s => {
+        s.classList.toggle('active', s.dataset.stab === stab);
+      });
+      document.querySelectorAll('.stab-panel').forEach(p => {
+        p.classList.toggle('active', p.id === `stab-${stab}`);
+      });
       const panel = document.getElementById(`stab-${stab}`);
       if (panel) panel.scrollTop = 0;
       syncButtons();
