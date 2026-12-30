@@ -13,7 +13,7 @@
     const {current,plans,used} = data;
     const plan = plans.find(p=>p.id===current.plan);
     const requested = plans.find(p=>p.id===current.requested);
-    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval.' :
+    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval. Pay via UPI to harshvats4140@oksbi and contact 8708083952 (Call / WhatsApp) with your screenshot/UTR to activate.' :
       current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
       current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
     const visiblePlans = plans.filter(p => p.active || p.id === plan.id);
