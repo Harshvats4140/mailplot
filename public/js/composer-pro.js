@@ -291,6 +291,88 @@
     syncButtons();
   }
 
+  function initModeChooser() {
+    const STORAGE_KEY = 'mp_composer_mode';
+    const applyMode = (mode) => {
+      if (mode === 'html') {
+        document.getElementById('vp-code')?.click();
+        // On mobile switch straight to preview/code pane so the HTML editor is visible
+        document.querySelector('.composer-panes button[data-pane="preview"]')?.click();
+      } else {
+        document.querySelector('.sidebar-tabs .stab[data-stab="content"]')?.click();
+        document.getElementById('vp-desktop')?.click();
+        if (window.innerWidth <= 768) {
+          document.querySelector('.composer-panes button[data-pane="editor"]')?.click();
+        }
+      }
+    };
+
+    const showChooser = () => {
+      if (document.getElementById('cp-mode-dialog')) return;
+      const bd = document.createElement('div');
+      bd.id = 'cp-mode-dialog';
+      bd.className = 'mp-dialog-backdrop';
+      bd.setAttribute('role', 'dialog');
+      bd.setAttribute('aria-modal', 'true');
+      bd.innerHTML = `<div class="mp-dialog-card cp-mode-card">
+        <h3>How would you like to build this email?</h3>
+        <p>Choose a starting mode — you can switch anytime from the toolbar.</p>
+        <div class="cp-mode-grid">
+          <button type="button" class="cp-mode-opt" data-mode="visual">
+            <i class="fa-solid fa-sliders"></i>
+            <strong>Customize visually</strong>
+            <span>Fill in headline, body, button, colors &amp; templates with live preview.</span>
+          </button>
+          <button type="button" class="cp-mode-opt" data-mode="html">
+            <i class="fa-solid fa-code"></i>
+            <strong>HTML code</strong>
+            <span>Paste or edit custom HTML directly, or generate HTML with AI Writer.</span>
+          </button>
+        </div>
+        <label class="cp-mode-remember">
+          <input type="checkbox" id="cp-mode-remember"> Remember my choice next time
+        </label>
+      </div>`;
+      const close = () => { bd.remove(); document.removeEventListener('keydown', onKey); };
+      const onKey = e => { if (e.key === 'Escape') close(); };
+      bd.addEventListener('click', e => { if (e.target === bd) close(); });
+      bd.querySelectorAll('[data-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.mode;
+          if (bd.querySelector('#cp-mode-remember')?.checked) {
+            try { localStorage.setItem(STORAGE_KEY, mode); } catch {}
+          }
+          applyMode(mode);
+          close();
+        });
+      });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(bd);
+    };
+
+    // Add a subtle "Mode" button in the workspace bar so users can switch anytime
+    const barActions = document.querySelector('.workspace-bar > div:last-child');
+    if (barActions && !document.getElementById('btn-composer-mode')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-composer-mode';
+      btn.className = 'btn btn-sm btn-outline';
+      btn.title = 'Switch between visual customize and HTML mode';
+      btn.innerHTML = '<i class="fa-solid fa-layer-group"></i> Mode';
+      btn.addEventListener('click', showChooser);
+      barActions.prepend(btn);
+    }
+
+    // Ask on first open unless the user opted to remember their choice
+    let saved = '';
+    try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch {}
+    if (saved === 'html' || saved === 'visual') {
+      applyMode(saved);
+    } else {
+      setTimeout(showChooser, 180);
+    }
+  }
+
   window.applyThemeToCustomHtml = applyThemeToCustomHtml;
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -298,5 +380,6 @@
     injectCountersAndAiNudge();
     initCalmLayout();
     initStepFlow();
+    initModeChooser();
   });
 })();
