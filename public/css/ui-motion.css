@@ -2,6 +2,10 @@
    Uses shared design tokens and respects prefers-reduced-motion. */
 
 @view-transition { navigation: auto; }
+::view-transition-old(root) { animation: mpViewFadeOut 0.16s ease-out both; }
+::view-transition-new(root) { animation: mpViewFadeIn 0.2s ease-out both; }
+@keyframes mpViewFadeOut { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes mpViewFadeIn { from { opacity: 0; transform: translateY(4px); } }
 
 /* Smooth page enter transition */
 @keyframes mpPageFadeIn {
@@ -213,7 +217,8 @@ h1.mp-heading-shrunk {
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   body, body.mp-page-leaving, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
-  .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast {
+  .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast,
+  ::view-transition-old(root), ::view-transition-new(root) {
     animation: none !important;
   }
   .btn, .vp-btn, .stab, .tpl-card, .feed-filter, .mp-glide-pill, .search-box, .search-box input,

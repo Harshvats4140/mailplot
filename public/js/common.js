@@ -392,7 +392,13 @@ function friendlyError(err, fallback = 'Something went wrong. Please try again i
   if (/HTTP 429|Too many requests|rate limit/i.test(raw)) {
     return 'Too many requests right now. Please wait a minute and try again.';
   }
-  if (/Cannot read properties|Cannot set properties|is not a function|is not defined|ReferenceError|TypeError|SyntaxError|SQLITE_|ECONNREFUSED|ENOTFOUND|stack trace|HTTP 500/i.test(raw)) {
+  if (/HTTP 403|Forbidden/i.test(raw)) {
+    return 'This action is locked or unavailable on your current plan.';
+  }
+  if (/HTTP 404|Not Found/i.test(raw)) {
+    return 'We could not find that item. Please refresh and try again.';
+  }
+  if (/Cannot read properties|Cannot set properties|is not a function|is not defined|ReferenceError|TypeError|SyntaxError|JSON\.parse|SQLITE_|ECONNREFUSED|ENOTFOUND|EPERM|ENOENT|CORS|SUPABASE|REDIS|stack trace|HTTP 500/i.test(raw)) {
     return fallback;
   }
   return raw;
@@ -1144,7 +1150,8 @@ function safeEmailHref(raw) {
 function showToast(msg, type = 'ok', action = null) {
   const t = document.getElementById('toast');
   if (!t) return;
-  t.querySelector('#toast-msg').textContent = msg;
+  const displayMsg = type === 'err' ? friendlyError(msg) : String(msg ?? '').trim() || 'Done!';
+  t.querySelector('#toast-msg').textContent = displayMsg;
   t.setAttribute('role', type === 'err' ? 'alert' : 'status');
   t.setAttribute('aria-live', type === 'err' ? 'assertive' : 'polite');
   t.setAttribute('aria-atomic', 'true');
@@ -1168,14 +1175,15 @@ function showToast(msg, type = 'ok', action = null) {
       clearTimeout(t._t);
       t.className = 'toast';
       try { await action.onClick(); }
-      catch (error) { showToast(error.message || 'Could not undo this change.', 'err'); }
+      catch (error) { showToast(friendlyError(error, 'Could not undo this change. Please try again.'), 'err'); }
     };
   } else {
     actionButton?.remove();
     actionButton = null;
   }
   t.className = `toast show ${type}`;
-  clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, actionButton ? 8000 : 3000);
+  if (type === 'err' && typeof window.mpSoftShake === 'function') window.mpSoftShake(t);
+  clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, actionButton ? 8000 : (type === 'err' ? 4200 : 3000));
 }
 
 function renderRetryState(container, { title = 'Could not load this data', message = 'Check your connection and retry.', onRetry, colSpan = 1 } = {}) {

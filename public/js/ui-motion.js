@@ -136,7 +136,10 @@
     document.body.prepend(shapes);
   }
 
-  // 10. Smooth fade transition between internal HTML pages
+  // 10. Smooth fade transition between internal HTML pages (+ bfcache restore fix)
+  window.addEventListener('pageshow', () => {
+    document.body.classList.remove('mp-page-leaving');
+  });
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href]');
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
