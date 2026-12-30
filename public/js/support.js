@@ -68,7 +68,7 @@
 
       listEl.querySelectorAll('[data-resolve-ticket]').forEach(btn => {
         btn.addEventListener('click', async () => {
-          const reply = prompt('Optional reply to the user (leave blank to just mark resolved):', '');
+          const reply = await window.mpPrompt({ title: 'Resolve ticket', message: 'Optional reply to the user (leave blank to just mark resolved):', defaultValue: '', placeholder: 'Type a friendly reply...', confirmText: 'Mark resolved' });
           if (reply === null) return;
           const h = await getAuthHeaders({ 'Content-Type': 'application/json' });
           const ticket = btn.closest('.ticket-row');
@@ -164,7 +164,7 @@
         await navigator.clipboard.writeText('harshvats4140@oksbi');
         showToast('UPI ID copied: harshvats4140@oksbi');
       } catch {
-        prompt('Copy UPI ID:', 'harshvats4140@oksbi');
+        await window.mpPrompt({ title: 'Copy UPI ID', message: 'Select and copy the UPI ID below to pay via your preferred app:', defaultValue: 'harshvats4140@oksbi', confirmText: 'Done' });
       }
     });
     setTimeout(loadTickets, 600);

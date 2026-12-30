@@ -314,7 +314,7 @@
         };
 
         window.deleteCampaignFromAdmin = async function(id) {
-            if (!confirm('Are you sure you want to delete this campaign? This cannot be undone.')) return;
+            if (!(await window.mpConfirm({ title: 'Delete this campaign?', message: 'Are you sure you want to delete this campaign? This cannot be undone.', confirmText: 'Delete campaign', danger: true }))) return;
             try {
                 const headers = await getAuthHeaders();
                 const response = await fetch(`${window.API_BASE_URL}/api/campaigns/${encodeURIComponent(id)}`, {
@@ -482,7 +482,7 @@
                 });
                 savedGrid.querySelectorAll('[data-admin-del-tpl]').forEach(btn => {
                     btn.addEventListener('click', async () => {
-                        if (!confirm('Delete this saved template?')) return;
+                        if (!(await window.mpConfirm({ title: 'Delete saved template?', message: 'This saved template will be permanently removed.', confirmText: 'Delete template', danger: true }))) return;
                         const h = await getAuthHeaders();
                         await fetch(`${window.API_BASE_URL}/api/templates/${encodeURIComponent(btn.dataset.adminDelTpl)}`, { method: 'DELETE', headers: h });
                         showToast('Template deleted.');

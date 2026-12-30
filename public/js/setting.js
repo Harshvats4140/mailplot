@@ -1037,8 +1037,8 @@
                     <button type="button" class="btn btn-danger-outline btn-sm">Remove</button>`;
                 const [apply, remove] = row.querySelectorAll('button');
                 apply.onclick = () => updateAppPasswords({ action: 'apply', id: entry.id });
-                remove.onclick = () => {
-                    if (entry.active && !confirm('Removing this app password also clears the current SMTP password. Continue?')) return;
+                remove.onclick = async () => {
+                    if (entry.active && !(await window.mpConfirm({ title: 'Remove active app password?', message: 'Removing this app password also clears your current SMTP password. Continue?', confirmText: 'Remove password', danger: true }))) return;
                     updateAppPasswords({ action: 'remove', id: entry.id });
                 };
                 container.append(row);
@@ -1229,7 +1229,7 @@
         });
 
         document.getElementById('btn-disconnect-zoho')?.addEventListener('click', async () => {
-            if (!confirm('Disconnect your Zoho Mail account from MailPilot?')) return;
+            if (!(await window.mpConfirm({ title: 'Disconnect Zoho Mail?', message: 'Your Zoho Mail account will be disconnected from MailPilot.', confirmText: 'Disconnect', danger: true }))) return;
             try {
                 const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
                 const res = await fetch(`${window.API_BASE_URL}/api/zoho/disconnect`, { method: 'POST', headers });
@@ -1268,7 +1268,7 @@
         });
 
         document.getElementById('btn-disconnect-outlook')?.addEventListener('click', async () => {
-            if (!confirm('Disconnect your Outlook account from MailPilot?')) return;
+            if (!(await window.mpConfirm({ title: 'Disconnect Outlook?', message: 'Your Outlook account will be disconnected from MailPilot.', confirmText: 'Disconnect', danger: true }))) return;
             try {
                 const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
                 const res = await fetch(`${window.API_BASE_URL}/api/outlook/disconnect`, { method: 'POST', headers });
@@ -1312,7 +1312,7 @@
         });
 
         document.getElementById('btn-disconnect-gmail')?.addEventListener('click', async () => {
-            if (!confirm('Disconnect your Gmail account from MailPilot?')) return;
+            if (!(await window.mpConfirm({ title: 'Disconnect Gmail?', message: 'Your Gmail account will be disconnected from MailPilot.', confirmText: 'Disconnect', danger: true }))) return;
             try {
                 const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
                 const res = await fetch(`${window.API_BASE_URL}/api/gmail/disconnect`, { method: 'POST', headers });

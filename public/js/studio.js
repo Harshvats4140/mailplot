@@ -197,7 +197,7 @@
   }
   async function act(action,id) {
     if(action.startsWith('remove-')) {
-      if(confirm('Remove this item?')) await change({kind:action.slice(7),action:'remove',id});
+      if (await window.mpConfirm({ title: 'Remove this item?', message: 'This item will be permanently removed.', confirmText: 'Remove', danger: true })) await change({kind:action.slice(7),action:'remove',id});
       return;
     }
     switch(action) {
@@ -215,7 +215,7 @@
         break;
       }
       case 'cancel': {
-        if (!confirm('Cancel this scheduled send?')) return;
+        if (!(await window.mpConfirm({ title: 'Cancel scheduled send?', message: 'This scheduled email campaign will not be sent.', confirmText: 'Cancel send', danger: true }))) return;
         const res = await fetch(API_BASE_URL+'/api/schedules/'+id,{method:'DELETE',headers:await getAuthHeaders()});
         if(!res.ok) throw new Error('Could not cancel this send. Refresh the calendar.');
         await refresh();break;

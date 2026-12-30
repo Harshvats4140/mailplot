@@ -131,7 +131,7 @@ function initMembers() {
   document.getElementById('btn-clear-all-members')?.addEventListener('click', async () => {
     const active = STATE.members.filter(m => !m.is_deleted && !m.custom?.user_hidden);
     if (!active.length) { showToast('No members to clear', 'warn'); return; }
-    if (!confirm(`Remove all ${active.length.toLocaleString()} members from your list?`)) return;
+    if (!(await window.mpConfirm({ title: 'Clear all members?', message: `Remove all ${active.length.toLocaleString()} members from your list?`, confirmText: 'Remove all', danger: true }))) return;
     const ids = active.map(m => String(m.id)).filter(Boolean);
     try {
       const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -163,7 +163,7 @@ function initMembers() {
       else seen.add(email);
     }
     if (!toRemove.length) { showToast('List is already clean! No issues found.', 'ok'); return; }
-    if (!confirm(`Remove ${toRemove.length} invalid/duplicate member(s) from your list?`)) return;
+    if (!(await window.mpConfirm({ title: 'Clean up member list?', message: `Remove ${toRemove.length} invalid or duplicate member(s) from your list?`, confirmText: 'Remove them', danger: true }))) return;
     const ids = toRemove.map(m => String(m.id)).filter(Boolean);
     try {
       const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -351,7 +351,7 @@ async function bulkDeleteSelectedMembers() {
   const msg = hardMode
     ? `Permanently delete ${ids.length.toLocaleString()} selected member(s)? This cannot be undone.`
     : `Delete ${ids.length.toLocaleString()} selected member(s)?`;
-  if (!confirm(msg)) return;
+  if (!(await window.mpConfirm({ title: hardMode ? 'Permanently delete members?' : 'Delete selected members?', message: msg, confirmText: hardMode ? 'Delete permanently' : 'Delete selected', danger: true }))) return;
 
   const delBtn = document.getElementById('btn-delete-selected');
   if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting…'; }
@@ -579,7 +579,7 @@ window.editMember = function(id) {
 };
 
 window.deleteMember = async function(id) {
-  if (!confirm('Remove this member from your list?')) return;
+  if (!(await window.mpConfirm({ title: 'Remove this member?', message: 'This member will be removed from your list.', confirmText: 'Remove member', danger: true }))) return;
   const before = STATE.members;
   const previousIndex = before.findIndex(member => String(member.id) === String(id));
   const removed = before.find(member => String(member.id) === String(id));
@@ -686,7 +686,7 @@ window.toggleMemberSubscription = async function(id) {
 };
 
 window.adminDeleteMemberPermanent = async function(id) {
-  if (!confirm('Permanently delete this member? This action cannot be undone.')) return;
+  if (!(await window.mpConfirm({ title: 'Permanently delete member?', message: 'This action cannot be undone.', confirmText: 'Delete permanently', danger: true }))) return;
   const before = STATE.members;
   STATE.members = before.filter(m => String(m.id) !== String(id));
   refreshAll();

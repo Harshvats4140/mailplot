@@ -678,8 +678,8 @@
         }
 
         // ── DELETE CUSTOM ──────────────────────────────────────────
-        function deleteCustomTemplate(id) {
-            if (!confirm('Delete this custom template?')) return;
+        async function deleteCustomTemplate(id) {
+            if (!(await window.mpConfirm({ title: 'Delete custom template?', message: 'This custom template will be removed from your library.', confirmText: 'Delete template', danger: true }))) return;
             customTemplates = customTemplates.filter(t => t.id !== id);
             localStorage.setItem(templateStorageKey('mf_custom_templates'), JSON.stringify(customTemplates));
             showToast('Template deleted.', 'warn');
@@ -874,8 +874,8 @@
             });
 
             // Profile clear
-            document.getElementById('pd-clear')?.addEventListener('click', () => {
-                if (confirm('Clear all MailPilot data?')) { localStorage.clear(); location.reload(); }
+            document.getElementById('pd-clear')?.addEventListener('click', async () => {
+                if (await window.mpConfirm({ title: 'Clear browser data?', message: 'This clears locally cached MailPilot data in this browser and reloads the page.', confirmText: 'Clear & reload', danger: true })) { localStorage.clear(); location.reload(); }
             });
         });
 
@@ -927,7 +927,7 @@ async function loadServerSavedTemplates() {
         });
         grid.querySelectorAll('[data-del-saved]').forEach(btn => {
             btn.addEventListener('click', async () => {
-                if (!confirm('Delete this saved template?')) return;
+                if (!(await window.mpConfirm({ title: 'Delete saved template?', message: 'This saved template will be permanently removed.', confirmText: 'Delete template', danger: true }))) return;
                 const card = btn.closest('.tpl-card-item');
                 const next = card?.nextSibling;
                 card?.remove();
