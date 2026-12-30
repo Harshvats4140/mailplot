@@ -380,7 +380,12 @@ async function workspaceRequest(path,body,idempotencyKey = '') {
   const request = { headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined };
   const url = window.API_BASE_URL + path;
   const response = body ? await fetch(url, request) : await fetchAllPages(url, request);
-  const data = await response.json();
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    if (response.status === 404) throw new Error('This feature is not live on the backend yet. Please redeploy Render to activate it.');
+    throw new Error(`Server returned an unexpected response (HTTP ${response.status}). Please try again shortly.`);
+  }
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.success) throw new Error(data.error || 'Request failed. Try again.');
   return data;
 }
