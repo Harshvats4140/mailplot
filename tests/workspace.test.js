@@ -137,7 +137,7 @@ test('Local navigation, assets and script policy are consistent across the site'
   for (const file of filenames) {
     const html = readFileSync(path.join(root, file), 'utf8');
     const doc = new JSDOM(html, { url: origin + '/' + file }).window.document;
-    assert.equal(doc.querySelectorAll('script:not([src])').length, 0, file);
+    assert.equal(doc.querySelectorAll('script:not([src]):not([type="application/ld+json"])').length, 0, file);
     assert.doesNotMatch(html, /\son\w+\s*=\s*["']/i, file);
     for (const el of doc.querySelectorAll('a[href], link[href], script[src], img[src]')) {
       const url = new URL(el.href || el.src);
@@ -165,6 +165,8 @@ test('Dashboard opens campaign manager and creates a draft with an empty audienc
   doc.getElementById('new-campaign-name').value = 'Spring newsletter';
   doc.getElementById('btn-create-campaign').click();
   await settle();
+  const chooseDifferent = doc.querySelector('.mp-dialog-backdrop [data-mp-act="cancel"]');
+  if (chooseDifferent) { chooseDifferent.click(); await settle(); }
   const saved = store.campaigns(user.id).find(c => c.name === 'Spring newsletter');
   assert.equal(saved.audience_filter, 'selected');
   assert.deepEqual(saved.audience_selected_ids, []);

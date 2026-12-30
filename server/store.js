@@ -1,5 +1,6 @@
 const { DatabaseSync, backup } = require('node:sqlite');
 const { randomUUID } = require('node:crypto');
+const { createHmac, timingSafeEqual } = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const { getPage, pageMeta } = require('./lib/pagination');
@@ -29,12 +30,15 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       quota INTEGER NOT NULL, description TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1
     );
     INSERT OR IGNORE INTO plans (id,name,price,quota,description) VALUES
-      ('free','Free',0,500,'For your first mailing list.'),
-      ('premium','Premium',499,10000,'For regular newsletters and growing audiences.'),
-      ('business','Business',1499,50000,'For high-volume campaigns.');
+      ('free','Free',0,20,'20 emails each month. Essential templates.'),
+      ('mail100','100 emails',49,100,'100 emails for 30 days. Essential templates.'),
+      ('campaigns','Campaign tools',449,1000,'1,000 emails, every template, campaign tools, and team invitations for 30 days.'),
+      ('unlimited-month','Unlimited monthly',999,100000000,'Unlimited email, every template and campaign tool for 30 days.'),
+      ('unlimited-year','Unlimited annual',9999,100000000,'Unlimited email, every template and campaign tool for one year.');
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY, email TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'free' REFERENCES plans(id),
-      expires INTEGER, requested TEXT REFERENCES plans(id), requestedAt INTEGER, decision TEXT
+      expires INTEGER, requested TEXT REFERENCES plans(id), requestedAt INTEGER, decision TEXT,
+      pending_order TEXT, organization TEXT, organization_verified INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS accounts_requested_timestamp_email ON accounts(requestedAt DESC,email);
     CREATE TABLE IF NOT EXISTS plan_changes (
@@ -74,6 +78,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     );
     CREATE INDEX IF NOT EXISTS oauth_handoffs_expiry ON oauth_handoffs(expires_at);
   `);
+  const accountColumns = db.prepare('PRAGMA table_info(accounts)').all().map(column => column.name);
+  if (!accountColumns.includes('pending_order')) db.exec('ALTER TABLE accounts ADD COLUMN pending_order TEXT');
+  if (!accountColumns.includes('organization')) db.exec('ALTER TABLE accounts ADD COLUMN organization TEXT');
+  if (!accountColumns.includes('organization_verified')) db.exec('ALTER TABLE accounts ADD COLUMN organization_verified INTEGER NOT NULL DEFAULT 0');
   // Migration for existing SQLite files missing the click URL column
   try { db.exec('ALTER TABLE mail_events ADD COLUMN url TEXT'); } catch { /* already exists */ }
   for (const column of ['campaign', 'variant']) {
@@ -81,6 +89,14 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       db.exec('ALTER TABLE mail_events ADD COLUMN ' + column + ' TEXT');
     }
   }
+  // Keep the published starter tiers accurate on existing installations.
+  for (const plan of [
+    {id:'free',name:'Free',price:0,quota:20,description:'20 emails each month. Essential templates.',active:1},
+    {id:'mail100',name:'100 emails',price:49,quota:100,description:'100 emails for 30 days. Essential templates.',active:1},
+    {id:'campaigns',name:'Campaign tools',price:449,quota:1000,description:'1,000 emails, every template, campaign tools, and team invitations for 30 days.',active:1},
+    {id:'unlimited-month',name:'Unlimited monthly',price:999,quota:100000000,description:'Unlimited email, every template and campaign tool for 30 days.',active:1},
+    {id:'unlimited-year',name:'Unlimited annual',price:9999,quota:100000000,description:'Unlimited email, every template and campaign tool for one year.',active:1}
+  ]) db.prepare('UPDATE plans SET name=?,price=?,quota=?,description=?,active=? WHERE id=?').run(plan.name,plan.price,plan.quota,plan.description,plan.active,plan.id);
   // Any rows left 'pending' when the server restarts were interrupted before send completion.
   db.prepare("UPDATE mail_events SET kind='failed' WHERE kind='pending'").run();
 
@@ -214,6 +230,17 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     const current = account(id);
     const plans = all('SELECT * FROM plans WHERE active=1 OR id=? ORDER BY price,quota',current.plan);
     return { current, plans, used: usage(id) };
+  }
+  const configuredPlans = [
+    ['free','Free',0,20,'20 emails each month. Essential templates.'],
+    ['mail100','100 emails',49,100,'100 emails for 30 days. Essential templates.'],
+    ['campaigns','Campaign tools',449,1000,'1,000 emails, all templates, campaign tools, and team invitations for 30 days.'],
+    ['unlimited-month','Unlimited monthly',999,100000000,'Unlimited email and all tools for 30 days.'],
+    ['unlimited-year','Unlimited annual',9999,100000000,'Unlimited email and all tools for one year.']
+  ];
+  for (const [id,name,price,quota,description] of configuredPlans) {
+    run('UPDATE plans SET name=?,price=?,quota=?,description=?,active=1 WHERE id=?',name,price,quota,description,id);
+    if (!get('SELECT id FROM plans WHERE id=?',id)) run('INSERT INTO plans(id,name,price,quota,description,active) VALUES(?,?,?,?,?,1)',id,name,price,quota,description);
   }
   function change(actor, id, action) {
     run('INSERT INTO plan_changes(actor,account,action,changed) VALUES(?,?,?,?)',actor,id,action,Date.now());
@@ -390,6 +417,26 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       const res = run(`INSERT INTO accounts(id,email) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email
            WHERE email<>excluded.email`,id,email);
       if (res.changes) syncAccount(id);
+    },
+    activatePaidPlan(id, planId, orderId, paymentId) {
+      return atomic(() => {
+        const current = account(id);
+        const plan = available(planId);
+        if (!orderId || current.pending_order !== orderId) problem('Payment order is expired or already used.',409);
+        const duration = planId === 'unlimited-year' ? 365 : 30;
+        const expires = Date.now() + duration * 86400000;
+        run("UPDATE accounts SET plan=?,expires=?,requested=NULL,requestedAt=NULL,decision='active',pending_order=NULL WHERE id=?",planId,expires,id);
+        change(id,id,'Razorpay payment '+paymentId+' activated '+planId);
+        syncAccount(id);
+        return subscription(id);
+      });
+    },
+    setPendingOrder(id, orderId) {
+      run('UPDATE accounts SET pending_order=? WHERE id=?',orderId,id);
+    },
+    setOrganizationVerified(id, verified) {
+      run('UPDATE accounts SET organization_verified=? WHERE id=?',Number(verified),id);
+      syncAccount(id);
     },
     subscription,
     overview(page = { limit: 100, offset: 0 }) {
@@ -693,6 +740,29 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
 }
 
 function registerSubscriptions(app,store,requireAuth,isAdminUser) {
+  app.post('/api/subscription/razorpay/order',requireAuth,async(req,res)=>{
+    const key=process.env.RAZORPAY_KEY_ID, secret=process.env.RAZORPAY_KEY_SECRET;
+    if(!key||!secret)return res.status(503).json({success:false,error:'Online payments are not configured yet.'});
+    try {
+      const sub=store.subscription(req.user.id);
+      const plan=sub.plans.find(item=>item.id===req.body?.plan);
+      if(!plan||plan.id==='free')return res.status(400).json({success:false,error:'Choose an available paid plan.'});
+      const response=await fetch('https://api.razorpay.com/v1/orders',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/json'},body:JSON.stringify({amount:plan.price*100,currency:'INR',receipt:randomUUID(),notes:{userId:req.user.id,planId:plan.id}}),signal:AbortSignal.timeout(15000)});
+      const order=await response.json();
+      if(!response.ok||!order.id)throw new Error('Razorpay could not create the order.');
+      store.setPendingOrder(req.user.id,order.id);
+      res.json({success:true,keyId:key,orderId:order.id,amount:order.amount,currency:order.currency,plan:{id:plan.id,name:plan.name}});
+    }catch(error){res.status(502).json({success:false,error:error.message||'Could not start checkout.'});}
+  });
+  app.post('/api/subscription/razorpay/verify',requireAuth,(req,res)=>{
+    const secret=process.env.RAZORPAY_KEY_SECRET;
+    const {plan,razorpay_order_id:order,razorpay_payment_id:payment,razorpay_signature:signature}=req.body||{};
+    if(!secret)return res.status(503).json({success:false,error:'Online payments are not configured yet.'});
+    const expected=createHmac('sha256',secret).update(String(order)+'|'+String(payment)).digest();
+    let actual;try{actual=Buffer.from(String(signature),'hex')}catch{return res.status(400).json({success:false,error:'Invalid payment signature.'})}
+    if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(400).json({success:false,error:'Payment verification failed.'});
+    try{res.json({success:true,...store.activatePaidPlan(req.user.id,plan,order,payment)});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}
+  });
   const route = (method,path,admin,operation) => {
     app[method](path,requireAuth,async (req,res) => {
       try {

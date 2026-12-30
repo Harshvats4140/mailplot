@@ -1113,7 +1113,13 @@ async function confirmBroadcastStart() {
   
   const remaining = audience.length - STATE.broadcastIndex;
   if (remaining <= 0) {
-    if (confirm('Campaign already completed. Would you like to restart from the beginning?')) {
+    const restart = await window.mpConfirm({
+      title: 'Campaign already completed',
+      message: 'Every member in this audience has already been processed. Would you like to restart from the beginning?',
+      confirmText: 'Restart campaign',
+      cancelText: 'Cancel'
+    });
+    if (restart) {
       STATE.broadcastIndex = 0;
       const devEl = document.getElementById('bc-delivered');
       if (devEl) devEl.textContent = '0';
@@ -1453,7 +1459,13 @@ async function loadScheduledBroadcasts() {
     }).join('');
     body.querySelectorAll('[data-cancel-schedule]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Cancel this scheduled broadcast?')) return;
+        const ok = await window.mpConfirm({
+          title: 'Cancel scheduled broadcast?',
+          message: 'This broadcast will not be sent at the scheduled time.',
+          confirmText: 'Cancel broadcast',
+          danger: true
+        });
+        if (!ok) return;
         const h = await getAuthHeaders();
         const res = await fetch(`${window.API_BASE_URL}/api/schedules/${encodeURIComponent(btn.dataset.cancelSchedule)}`, { method: 'DELETE', headers: h }).catch(()=>null);
         if(!res?.ok) return showToast('Could not cancel this schedule. Refresh the list.','err');
@@ -1492,7 +1504,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-test-send-myself')?.addEventListener('click', async () => {
     const defaultTo = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
-    const to = prompt('Send a test copy to:', defaultTo);
+    const to = await window.mpPrompt({
+      title: 'Send a test copy',
+      message: 'Enter the email address where you want to receive this test.',
+      defaultValue: defaultTo,
+      placeholder: 'you@example.com',
+      confirmText: 'Send test'
+    });
     if (!to || !to.trim()) return;
     if (!isValidEmail(to.trim())) { showToast('Enter a valid email address.', 'warn'); return; }
     const subject = '[TEST] ' + (STATE.activeCampaign?.subject || 'MailPilot Test Broadcast');

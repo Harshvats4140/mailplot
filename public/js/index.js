@@ -6,6 +6,8 @@
 let updateTimer;
 
 function saveComposerState() {
+  clearTimeout(updateTimer);
+  updateTimer = null;
   const getVal = (id, fallback) => {
     const el = document.getElementById(id);
     return el ? el.value : fallback;
@@ -20,6 +22,7 @@ function saveComposerState() {
   const meta = {
     ...currentMeta,
     subject: getVal('input-subject', currentMeta.subject || ''),
+    preheader: getVal('input-preheader', ''),
     title: getVal('input-title', currentMeta.title || ''),
     greeting: getVal('input-greeting', currentMeta.greeting || ''),
     body: getVal('input-body', currentMeta.body || ''),
@@ -60,8 +63,8 @@ function saveComposerState() {
     fontFamily: STATE.fontFamily,
     emailWidth: STATE.emailWidth,
 
-    // Custom Code Value
-    customHtml: getVal('code-textarea', currentMeta.customHtml || ''),
+    // Build from the latest fields even if the preview's debounce hasn't fired yet.
+    customHtml: buildEmailHTML(null),
   };
   saveComposerMeta(meta);
   window.recordDraft?.();
@@ -77,6 +80,13 @@ function loadComposer() {
     const metaStr = localStorage.getItem('mf_composer_meta');
     if (metaStr) {
       const meta = JSON.parse(metaStr);
+      // Older campaign records don't have separate columns for these controls.
+      // Restore them from the generated markup kept with the draft.
+      const savedHtml = meta.customHtml || '';
+      const snippet = savedHtml.match(/<div data-pilot-preview[^>]*>([^<]*)<\/div>/i);
+      const decoder = document.createElement('textarea');
+      decoder.innerHTML = snippet?.[1] || '';
+      document.getElementById('input-preheader').value = meta.preheader ?? decoder.value;
 
       // Assign values back to inputs
       if (meta.subject !== undefined && document.getElementById('input-subject')) document.getElementById('input-subject').value = meta.subject;
@@ -101,7 +111,9 @@ function loadComposer() {
         document.getElementById('event-details-fields').style.display = meta.showEventDetails ? 'block' : 'none';
       }
       if (document.getElementById('toggle-org-signature')) {
-        document.getElementById('toggle-org-signature').checked = meta.includeOrgSignature !== false;
+        document.getElementById('toggle-org-signature').checked = meta.includeOrgSignature ??
+          (savedHtml.includes('<!-- Organization Signature -->') ||
+            (!savedHtml && window.loadStoredOrgSettings?.().sigEnabled === true));
       }
       if (meta.eventDate !== undefined && document.getElementById('input-event-date')) document.getElementById('input-event-date').value = meta.eventDate;
       if (meta.eventTime !== undefined && document.getElementById('input-event-time')) document.getElementById('input-event-time').value = meta.eventTime;
@@ -122,32 +134,35 @@ function loadComposer() {
         document.getElementById('code-textarea').value = meta.customHtml || '';
       }
 
-      // Update UI displays to match loaded STATE
-      document.querySelectorAll('.tpl-card').forEach(c => {
-        c.classList.toggle('active', c.dataset.template === STATE.template);
-      });
-      document.querySelectorAll('.c-dot:not(.accent-dot)').forEach(d => {
-        d.classList.toggle('active', d.dataset.color === STATE.btnColor);
-      });
-      document.querySelectorAll('.accent-dot').forEach(d => {
-        d.classList.toggle('active', d.dataset.color === STATE.accentColor);
-      });
-      if (document.getElementById('custom-btn-color')) document.getElementById('custom-btn-color').value = STATE.btnColor;
-      if (document.getElementById('custom-accent-color')) document.getElementById('custom-accent-color').value = STATE.accentColor;
-
-      document.querySelectorAll('#bg-color-opts .radio-opt').forEach(o => {
-        o.classList.toggle('active', o.dataset.bg === STATE.bgColor);
-      });
-      document.querySelectorAll('#font-opts .radio-opt').forEach(o => {
-        o.classList.toggle('active', o.dataset.font === STATE.fontFamily);
-      });
-      document.querySelectorAll('#width-opts .radio-opt').forEach(o => {
-        o.classList.toggle('active', parseInt(o.dataset.width) === STATE.emailWidth);
-      });
+      syncComposerControls();
+      if (window.composerInitialized) updatePreview(false);
     }
   } catch (e) {
     console.error("Error loading saved composer: ", e);
   }
+}
+
+function syncComposerControls() {
+  document.getElementById('cp-html-note').hidden = !STATE.codeEdited;
+  document.getElementById('panel-composer').classList.toggle('cp-custom', STATE.codeEdited);
+  document.getElementById('custom-btn-color').value = STATE.btnColor;
+  document.getElementById('custom-accent-color').value = STATE.accentColor;
+  for (const [selector, property, value] of [
+    ['.tpl-card', 'template', STATE.codeEdited ? null : STATE.template],
+    ['.c-dot:not(.accent-dot)', 'color', STATE.btnColor],
+    ['.accent-dot', 'color', STATE.accentColor],
+    ['#bg-color-opts .radio-opt', 'bg', STATE.bgColor],
+    ['#font-opts .radio-opt', 'font', STATE.fontFamily],
+    ['#width-opts .radio-opt', 'width', String(STATE.emailWidth)]
+  ]) {
+    for (const control of document.querySelectorAll(selector)) {
+      const active = control.dataset[property] === value;
+      control.classList.toggle('active', active);
+      if (control.matches('button')) control.setAttribute('aria-pressed', String(active));
+      else control.querySelector('input').checked = active;
+    }
+  }
+  document.dispatchEvent(new Event('composerchange'));
 }
 
 // ── HTML TEMPLATE ENGINE ──────────────────────────────────
@@ -159,6 +174,7 @@ function buildEmailHTML(member) {
   const hasBanner = banner && banner !== 'none';
 
   const subject = mergeTags(v('input-subject'), member);
+  const preheader = mergeTags(v('input-preheader'), member);
   const greeting = mergeTags(v('input-greeting'), member);
   const body = esc(mergeTags(v('input-body'), member)).replace(/\n/g, '<br>');
   const title = mergeTags(v('input-title'), member);
@@ -167,16 +183,13 @@ function buildEmailHTML(member) {
   const sig = mergeTags(v('input-signature'), member);
   const footer = mergeTags(v('input-footer-text'), member);
   const orgName = mergeTags(v('input-org-name'), member) || 'MailPilot Studio';
-  const orgUrl = mergeTags(v('input-org-url'), member) || 'https://www.mailpilot.cv';
+  const orgUrl = safeEmailHref(mergeTags(v('input-org-url'), member)) || 'https://www.mailpilot.cv';
 
   const showEvent = STATE.showEventDetails;
   const eDate = v('input-event-date');
   const eTime = v('input-event-time');
   const eLoc = v('input-event-location');
   const eAgenda = v('input-event-agenda');
-  const agendaItems = eAgenda.split('\n').filter(x => x.trim()).map(a =>
-    `<tr><td style="padding:5px 0;color:#555;font-size:14px;border-bottom:1px solid #f0f0f0">• ${esc(a.trim())}</td></tr>`
-  ).join('');
 
   const bg = STATE.bgColor;
   const btn = STATE.btnColor;
@@ -188,6 +201,9 @@ function buildEmailHTML(member) {
   const textSub = isDark ? '#8b949e' : '#555';
   const cardBg = isDark ? '#161b22' : '#f8f9fc';
   const borderC = isDark ? '#30363d' : '#e8ecf0';
+  const agendaItems = eAgenda.split('\n').filter(x => x.trim()).map(a =>
+    `<tr><td style="padding:5px 0;color:${textSub};font-size:14px;border-bottom:1px solid ${borderC}">• ${esc(a.trim())}</td></tr>`
+  ).join('');
 
   const styleClose = '</' + 'style>';
   const msoStyle = `<!--[if mso]><style>body,table,td,p,a{font-family:${esc(font)}!important}${styleClose}<![endif]-->`;
@@ -214,8 +230,8 @@ function buildEmailHTML(member) {
     `<title>${esc(subject)}</title>`,
     msoStyle,
     '</' + 'head>',
-    `<body style="margin:0;padding:0;background:#e8ecf0;font-family:${esc(font)}">`,
-    `<div style="display:none;font-size:1px;color:#e8ecf0;max-height:0;overflow:hidden">${esc(footer)}</div>`,
+    `<body data-mp-composer="1" style="margin:0;padding:0;background:#e8ecf0;font-family:${esc(font)};overflow-wrap:anywhere">`,
+    `<div data-pilot-preview style="display:none;font-size:1px;color:#e8ecf0;max-height:0;overflow:hidden">${esc(preheader)}</div>`,
     `<table width="100%" cellpadding="0" cellspacing="0" style="background:#e8ecf0;padding:20px 0">`,
     '<tr><td align="center">',
     `<table width="${width}" cellpadding="0" cellspacing="0" style="max-width:${width}px;width:100%;background:${bg};border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10)">`,
@@ -225,7 +241,7 @@ function buildEmailHTML(member) {
     `<h1 style="margin:0 0 20px;font-size:26px;font-weight:700;color:${textMain};line-height:1.2">${esc(title)}</h1>`,
     `<p style="margin:0 0 14px;font-size:16px;color:${textMain};font-weight:600">${esc(greeting)}</p>`,
     `<p style="margin:0 0 24px;font-size:15px;color:${textSub};line-height:1.7">${body}</p>`,
-    showEvent && (eDate || eLoc || eTime) ? [
+    showEvent && (eDate || eLoc || eTime || agendaItems) ? [
       `<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;background:${cardBg};border-radius:8px;border:1px solid ${borderC}">`,
       `<tr><td style="padding:18px 20px">`,
       `<p style="margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${accent}">Event Details</p>`,
@@ -234,7 +250,7 @@ function buildEmailHTML(member) {
       agendaItems ? `<p style="margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${textSub}">Agenda</p><table width="100%" cellpadding="0" cellspacing="0">${agendaItems}</table>` : '',
       '</td></tr></table>',
     ].join('') : '',
-    btnUrl ? [
+    btnUrl && btnText.trim() ? [
       `<table cellpadding="0" cellspacing="0" style="margin-bottom:28px">`,
       `<tr><td style="border-radius:8px;background:${btn}">`,
       `<a href="${esc(btnUrl)}" target="_blank" style="display:inline-block;padding:14px 32px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;letter-spacing:0.02em">${esc(btnText)}</a>`,
@@ -244,7 +260,7 @@ function buildEmailHTML(member) {
     '</td></tr>',
     `<tr><td style="background:${cardBg};border-top:1px solid ${borderC};padding:20px 40px;text-align:center">`,
     `<p style="margin:0 0 6px;font-size:13px;font-weight:600;color:${textMain}"><a href="${esc(orgUrl)}" style="color:${accent};text-decoration:none">${esc(orgName)}</a></p>`,
-    `<p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">${footer.replace(/\n/g, '<br>')}</p>`,
+    `<p style="margin:0;font-size:11px;color:${textSub};line-height:1.6">${esc(footer).replace(/\n/g, '<br>')}</p>`,
     `<p style="margin:8px 0 0;font-size:10px;color:${textSub}"><a href="{{unsubscribe_url}}" style="color:${textSub}">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="${esc(orgUrl)}" style="color:${textSub}">${esc(orgName)}</a></p>`,
     `<p data-mp-branding="1" style="margin:10px 0 0;font-size:10px;color:${textSub}">Sent with <a href="https://www.mailpilot.cv" target="_blank" style="color:${accent};font-weight:700;text-decoration:none">MailPilot Studio</a> &nbsp;&middot;&nbsp; Powered by <a href="https://ascentcircle.in" target="_blank" style="color:${textMain};font-weight:600;text-decoration:none">Ascent Circle</a></p>`,
     '</td></tr>',
@@ -368,7 +384,7 @@ function syncFooterNoteInCustomHtml() {
   if (!codeArea || !codeArea.value.trim()) return;
   const note = (document.getElementById('input-footer-text')?.value || '').trim();
   const orgName = (document.getElementById('input-org-name')?.value || '').trim();
-  const orgUrl = (document.getElementById('input-org-url')?.value || '').trim();
+  const orgUrl = safeEmailHref(document.getElementById('input-org-url')?.value);
   const isDark = STATE.bgColor === '#0d1117';
   const textSub = isDark ? '#9aa5b1' : '#6b7280';
 
@@ -400,20 +416,16 @@ function syncFooterNoteInCustomHtml() {
   codeArea.value = html;
 }
 
-function updatePreview(persist = true) {
-  const member = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
+function visibleMember(m) {
+  return !m.is_deleted && !m.custom?.user_hidden;
+}
 
-  let html = "";
-  if (STATE.codeEdited) {
-    const rawHtml = document.getElementById('code-textarea').value;
-    html = mergeTags(rawHtml, member, true, true);
-  } else {
-    html = buildEmailHTML(member);
-    const codeArea = document.getElementById('code-textarea');
-    if (codeArea && document.activeElement !== codeArea) {
-      codeArea.value = buildEmailHTML(null);
-    }
-  }
+function updatePreview(persist = true) {
+  syncComposerControls();
+  const member = STATE.members.find(m => visibleMember(m) && m.id === STATE.previewMemberId) || STATE.members.find(visibleMember) || null;
+  const html = buildEmailHTML(member);
+  const codeArea = document.getElementById('code-textarea');
+  if (!STATE.codeEdited && document.activeElement !== codeArea) codeArea.value = buildEmailHTML(null);
 
   const iframe = document.getElementById('email-preview-iframe');
   if (iframe) {
@@ -437,40 +449,42 @@ function renderComposerMembers(filter = '') {
   if (!list) return;
 
   const filtered = STATE.members.filter(m => {
-    if (m.is_deleted) return false;
+    if (!visibleMember(m)) return false;
     const q = filter.toLowerCase();
-    return !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q);
+    return !q || (m.name || '').toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q);
   });
 
   if (!filtered.length) {
-    list.innerHTML = `<div class="empty-list"><i class="fa-solid fa-users-slash"></i>No members yet.</div>`;
+    list.innerHTML = `<div class="empty-list"><i class="fa-solid fa-users-slash"></i>
+      ${filter ? 'No matching members.' : 'No members yet. <a href="members.html">Add members</a>'}</div>`;
     return;
   }
 
   list.innerHTML = filtered.map(m => `
-    <div class="member-item ${STATE.previewMemberId === m.id ? 'selected' : ''}" data-id="${m.id}">
-      <div class="member-avatar" style="background:${avatarColor(m.name)}">${initials(m.name)}</div>
-      <div class="member-info">
-        <div class="member-name">${esc(m.name)}</div>
-        <div class="member-email">${esc(m.email)}</div>
-      </div>
+    <button type="button" class="member-item ${STATE.previewMemberId === m.id ? 'selected' : ''}" aria-pressed="${STATE.previewMemberId === m.id}" data-id="${esc(m.id)}">
+      <span class="member-avatar" aria-hidden="true" style="background:${avatarColor(m.name)}">${esc(initials(m.name))}</span>
+      <span class="member-info">
+        <span class="member-name">${esc(m.name)}</span>
+        <span class="member-email">${esc(m.email)}</span>
+      </span>
       ${m.group ? `<span class="member-tag">${esc(m.group)}</span>` : ''}
-    </div>`).join('');
+    </button>`).join('');
 
   // Bind click event to each item dynamically
   list.querySelectorAll('.member-item').forEach(item => {
     item.addEventListener('click', () => {
       selectPreviewMember(item.dataset.id);
-      showComposerPane('preview');
+      if (matchMedia('(max-width:820px)').matches) showComposerPane('preview');
+      if (codeView.classList.contains('visible')) setViewport('desktop');
     });
   });
 }
 
 function selectPreviewMember(id) {
-  STATE.previewMemberId = id;
+  STATE.previewMemberId = STATE.members.find(m => String(m.id) === id)?.id;
   const searchInput = document.getElementById('composer-member-search');
   renderComposerMembers(searchInput ? searchInput.value : '');
-  scheduleUpdate();
+  updatePreview(false);
 }
 
 function applyTemplateDefaults(t) {
@@ -495,8 +509,11 @@ const codeView = document.getElementById('code-view');
 const previewShell = document.getElementById('preview-shell');
 
 function setViewport(mode) {
-  document.querySelectorAll('.vp-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('vp-' + mode)?.classList.add('active');
+  for (const btn of document.querySelectorAll('.vp-btn')) {
+    const selected = btn.id === 'vp-' + mode;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  }
   
   if (mode === 'code') {
     previewArea?.classList.add('hidden');
@@ -512,15 +529,25 @@ function setViewport(mode) {
   }
 }
 
-function getHTML() {
-  const activeMember = STATE.members.find(m => m.id === STATE.previewMemberId) || STATE.members.find(m => !m.is_deleted) || null;
-  return buildEmailHTML(activeMember);
+async function copyHTML(html) {
+  try {
+    await navigator.clipboard.writeText(html);
+    showToast('HTML copied!');
+  } catch {
+    setViewport('code');
+    if (matchMedia('(max-width:820px)').matches) showComposerPane('preview');
+    const source = document.getElementById('code-textarea');
+    source.focus();
+    source.select();
+    showToast('Clipboard unavailable. Copy the selected HTML manually.', 'warn');
+  }
 }
 
 function downloadFile(name, content) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: 'text/html' }));
   a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ── EXPORT CSV ALL MEMBERS ─────────────────────────────────
@@ -552,8 +579,8 @@ function showComposerPane(pane) {
 }
 
 function refreshComposerMembers() {
-  if (!STATE.members.some(member => member.id === STATE.previewMemberId && !member.is_deleted)) {
-    STATE.previewMemberId = STATE.members.find(member => !member.is_deleted)?.id;
+  if (!STATE.members.some(member => member.id === STATE.previewMemberId && visibleMember(member))) {
+    STATE.previewMemberId = STATE.members.find(visibleMember)?.id;
   }
   renderComposerMembers(document.getElementById('composer-member-search').value);
   updatePreview(false);
@@ -742,15 +769,15 @@ function initComposer() {
 
   // Action button events
   document.getElementById('btn-copy-html')?.addEventListener('click', () => {
-    navigator.clipboard.writeText(getHTML()).then(() => showToast('HTML copied to clipboard!'));
+    copyHTML(buildEmailHTML(null));
   });
   document.getElementById('btn-download-html')?.addEventListener('click', () => {
-    downloadFile('email-template.html', getHTML());
+    downloadFile('email-template.html', buildEmailHTML(null));
   });
   document.getElementById('btn-copy-code')?.addEventListener('click', () => {
     const textarea = document.getElementById('code-textarea');
     if (textarea) {
-      navigator.clipboard.writeText(textarea.value).then(() => showToast('HTML copied!'));
+      copyHTML(textarea.value);
     }
   });
   document.getElementById('btn-dl-code')?.addEventListener('click', () => {
@@ -760,19 +787,12 @@ function initComposer() {
     }
   });
   document.getElementById('btn-apply-code')?.addEventListener('click', () => {
-    STATE.codeEdited = true;
-    const textarea = document.getElementById('code-textarea');
-    if (textarea) {
-      const html = textarea.value;
-      const iframe = document.getElementById('email-preview-iframe');
-      if (iframe) {
-        iframe.srcdoc = html;
-      }
-      saveComposerState();
-      showToast('Custom HTML applied to preview!', 'ok');
-    }
+    if (!document.getElementById('code-textarea').value.trim()) return showToast('Enter HTML first.', 'warn');
+    setViewport(previewShell.classList.contains('mobile') ? 'mobile' : 'desktop');
+    showToast('Preview updated.');
   });
   document.getElementById('btn-open-sig-editor')?.addEventListener('click', () => {
+    showComposerPane('editor');
     const contentTab = document.querySelector('.stab[data-stab="content"]');
     contentTab?.click();
     const toggle = document.getElementById('toggle-org-signature');
@@ -821,7 +841,13 @@ function initComposer() {
     saveComposerState();
     const subject = (document.getElementById('input-subject')?.value || '').trim();
     const defaultName = subject || 'My Custom Template';
-    const name = prompt('Template name:', defaultName);
+    const name = await window.mpPrompt({
+      title: 'Save as template',
+      message: 'Give your reusable template a clear name.',
+      defaultValue: defaultName,
+      placeholder: 'e.g. Monthly Newsletter',
+      confirmText: 'Save template'
+    });
     if (!name || !name.trim()) return;
     const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(null) : (document.getElementById('code-textarea')?.value || '');
     if (!html) { showToast('Write or generate an email first.', 'warn'); return; }
@@ -843,11 +869,17 @@ function initComposer() {
   // 1-Click Send Test Email to Myself from Composer
   document.getElementById('btn-composer-test-send')?.addEventListener('click', async () => {
     const defaultTo = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
-    const to = prompt('Send a test email to:', defaultTo);
+    const to = await window.mpPrompt({
+      title: 'Send a test email',
+      message: 'Preview how this email looks in your real inbox before sending to everyone.',
+      defaultValue: defaultTo,
+      placeholder: 'you@example.com',
+      confirmText: 'Send test'
+    });
     if (!to || !to.trim()) return;
     if (!isValidEmail(to.trim())) { showToast('Enter a valid email address.', 'warn'); return; }
-    const subject = '[TEST] ' + ((document.getElementById('input-subject')?.value || '').trim() || 'MailPilot Test Email');
     const sampleMember = { name: (typeof getCurrentUserName === 'function' && getCurrentUserName()) || 'Friend', email: to.trim(), college: 'Your Org', phone: '', group: 'Test' };
+    const subject = '[TEST] ' + mergeTags(document.getElementById('input-subject').value.trim() || 'MailPilot Test Email', sampleMember);
     const html = typeof buildEmailHTML === 'function' ? buildEmailHTML(sampleMember) : (document.getElementById('code-textarea')?.value || '<p>Test email from MailPilot Studio</p>');
     const btn = document.getElementById('btn-composer-test-send');
     if (btn) btn.disabled = true;
