@@ -303,7 +303,8 @@ async function saveSmtpToServer() {
 }
 
 function buildEmailHTML(member) {
-  const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  let meta = {};
+  try { meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { meta = {}; }
   if (meta.codeEdited && meta.customHtml) {
     return mergeTags(meta.customHtml, member, true, true);
   }
@@ -468,7 +469,8 @@ function renderBroadcastInlinePreview() {
   const sample = aud[0] || (STATE.members || []).find(m => !m.is_deleted && !m.custom?.user_hidden) || {
     name: 'Alex Morgan', email: 'alex@example.com', college: 'Ascent Circle', group: 'General'
   };
-  const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  let meta = {};
+  try { meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { meta = {}; }
   const subject = STATE.activeCampaign?.subject || meta.subject || '(No subject)';
   const toEl = document.getElementById('bc-prev-to');
   const subjEl = document.getElementById('bc-prev-subject');
@@ -762,7 +764,8 @@ async function tick(audience) {
   }
 
   const delay = parseInt(document.getElementById('smtp-delay')?.value || '300');
-  const composerMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+  let composerMeta = {};
+  try { composerMeta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { composerMeta = {}; }
   const subject = mergeTags(composerMeta.subject || 'Broadcast Subject', m);
 
   const htmlContent = buildEmailHTML(m);

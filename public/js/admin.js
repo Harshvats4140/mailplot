@@ -471,7 +471,8 @@
                     btn.addEventListener('click', () => {
                         const tpl = list.find(x => x.id === btn.dataset.adminUseTpl);
                         if (!tpl) return;
-                        const meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}');
+                        let meta = {};
+                        try { meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { meta = {}; }
                         meta.subject = tpl.subject || meta.subject || '';
                         meta.customHtml = tpl.html;
                         meta.codeEdited = true;

@@ -30,9 +30,6 @@ services:
         sync: false
       - key: OTEL_EXPORTER_OTLP_HEADERS
         sync: false
-      # Optional managed Redis connection URL (set in the Render dashboard)
-      - key: REDIS_URL
-        sync: false
       # Keep campaigns permanently saved in Supabase on Render's free ephemeral host
       - key: CAMPAIGN_STORAGE
         value: supabase
