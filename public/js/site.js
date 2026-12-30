@@ -39,18 +39,30 @@
     if (!document.getElementById('mp-sidebar')) return;
     if (document.body.classList.contains('view-composer')) return;
     if (document.getElementById('mp-saas-footer')) return;
-    const mainEl = document.querySelector('#main-content') || document.querySelector('.mp-main');
-    const appBody = document.querySelector('.app-body');
-    const host = mainEl || (appBody && getComputedStyle(appBody).flexDirection !== 'row' ? appBody : null) || document.querySelector('main') || document.body;
+    const host =
+      document.querySelector('.members-page') ||
+      document.querySelector('.stats-page') ||
+      document.querySelector('.broadcast-page') ||
+      document.querySelector('.plan-page') ||
+      document.querySelector('.studio-page') ||
+      document.querySelector('.guide-page') ||
+      document.querySelector('.support-page') ||
+      document.querySelector('#main-content') ||
+      document.querySelector('.mp-main') ||
+      document.querySelector('.dashboard') ||
+      (() => {
+        const ab = document.querySelector('.app-body');
+        return ab && getComputedStyle(ab).flexDirection !== 'row' ? ab : null;
+      })();
     if (!host) return;
 
     if (!document.getElementById('mp-saas-footer-style')) {
       const style = document.createElement('style');
       style.id = 'mp-saas-footer-style';
       style.textContent = `
-        .mp-saas-footer{flex:0 0 auto;width:100%;box-sizing:border-box;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,2.5vw,32px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
+        .mp-saas-footer{flex:0 0 auto;width:100%;max-width:100%;box-sizing:border-box;overflow-x:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,2.5vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
         body:not(.view-composer) .app-body > .tab-panel.active{flex:0 0 auto;height:auto}
-        .mp-saas-footer-grid{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px;max-width:1360px;margin:0 auto}
+        .mp-saas-footer-grid{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:20px 24px;max-width:1360px;margin:0 auto;overflow-wrap:anywhere}
         .mp-saas-footer h4{margin:0 0 10px;font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--text,#111827)}
         .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
         .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none}
