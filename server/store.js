@@ -784,6 +784,13 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
   route('get','/api/admin/plans',true,req=>store.overview(getPage(req)));
   route('post','/api/admin/plans',true,req=>({id:store.updatePlan(req.user.id,req.body)}));
   route('post','/api/admin/subscriptions',true,req=>store.assign(req.user.id,req.body.userId,req.body));
+  route('post','/api/admin/accounts/verify-organization',true,req=>{
+    const userId = String(req.body?.userId || '').trim();
+    const verified = Boolean(req.body?.verified);
+    if (!userId) { const err = new Error('Missing userId.'); err.status = 400; throw err; }
+    store.setOrganizationVerified(userId, verified);
+    return { userId, organization_verified: verified };
+  });
 }
 
 module.exports = {openStore,registerSubscriptions};

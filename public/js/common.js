@@ -2034,12 +2034,14 @@ function _ensureDialogStyles() {
   const st = document.createElement('style');
   st.id = 'mp-dialog-inline-style';
   st.textContent = `
-    .mp-dialog-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,24,.56);backdrop-filter:blur(4px)}
-    .mp-dialog-card{width:min(100%,420px);background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
+    .mp-dialog-backdrop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,24,.30);backdrop-filter:blur(2px)}
+    .mp-dialog-card{width:min(100%,420px);background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.22)}
     .mp-dialog-card h3{margin:0 0 8px;font-size:16.5px;font-weight:700}
     .mp-dialog-card p{margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--text2,#4b5563)}
     .mp-dialog-input{width:100%;box-sizing:border-box;margin-bottom:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#d1d5db);background:var(--bg,#f9fafb);color:var(--text,#111827);font:inherit}
     .mp-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+    .mp-dialog-actions .btn-danger{background:#dc2626;color:#fff;border-color:#dc2626}
+    .mp-dialog-actions .btn-danger:hover{background:#b91c1c;border-color:#b91c1c}
     @media(max-width:600px){.mp-dialog-actions{flex-direction:column-reverse}.mp-dialog-actions .btn{width:100%;justify-content:center;min-height:42px}}
   `;
   document.head.appendChild(st);

@@ -306,8 +306,8 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(10, 14, 24, 0.56);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 14, 24, 0.30);
+  backdrop-filter: blur(2px);
 }
 
 .mp-dialog-card {

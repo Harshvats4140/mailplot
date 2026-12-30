@@ -156,8 +156,10 @@ function renderDeliveryFeed() {
   });
 
   const more = document.getElementById('feed-more');
-  more.hidden = filtered.length <= FEED_PAGE_SIZE;
-  more.onclick = null;
+  if (more) {
+    more.hidden = filtered.length <= FEED_PAGE_SIZE;
+    more.onclick = null;
+  }
   if (filtered.length === 0) {
     const title = allDeliveryLogs.length ? 'No deliveries match these filters' : 'No delivery activity yet';
     const message = allDeliveryLogs.length ? 'Try changing the search or event filter.' : 'Your broadcast attempts will appear here.';
@@ -192,11 +194,13 @@ function renderDeliveryFeed() {
     const rows = filtered.slice(shown, shown + FEED_PAGE_SIZE);
     tbody.insertAdjacentHTML('beforeend', rows.map(eventRow).join(''));
     shown += rows.length;
-    more.hidden = shown >= filtered.length;
-    more.textContent = `Show more (${shown.toLocaleString()} of ${filtered.length.toLocaleString()})`;
+    if (more) {
+      more.hidden = shown >= filtered.length;
+      more.textContent = `Show more (${shown.toLocaleString()} of ${filtered.length.toLocaleString()})`;
+    }
   }
   tbody.replaceChildren();
-  more.onclick = showMore;
+  if (more) more.onclick = showMore;
   showMore();
 }
 
