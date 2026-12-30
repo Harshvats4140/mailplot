@@ -60,7 +60,10 @@ async function reviewCampaign(mode) {
     const checks=entries=>entries.map(([level,msg])=>`<li data-${level}>${level==='ok'?'✓':'!'} ${h(msg)}</li>`).join('');
     const blocked=problems.some(([level])=>level==='stop');
     const quotaLabel = isUnlimited ? 'Unlimited sends' : `${Math.max(0,left)} sends available this month`;
-    el.querySelector('.pilot-content').innerHTML=`<strong>${h(subject)}</strong><p>${audience.length} eligible address${audience.length===1?'':'es'} · ${quotaLabel}</p>
+    const sample = audience.slice(0, 3).map(m => h(m.name ? `${m.name} <${m.email}>` : m.email)).join(', ');
+    const more = audience.length > 3 ? ` and ${audience.length - 3} more` : '';
+    const previewHtml = audience.length ? `<p style="font-size:12.5px;color:var(--text2,#4b5563);margin-top:6px"><strong>Preview:</strong> ${sample}${more}</p>` : '';
+    el.querySelector('.pilot-content').innerHTML=`<strong>${h(subject)}</strong><p>${audience.length} eligible address${audience.length===1?'':'es'} · ${quotaLabel}</p>${previewHtml}
       <ul class="pilot-check">${checks(problems)}</ul><p>Checks URL format only. Confirm destinations with a test send.</p>
       <a href="composer.html">Edit in Composer ↗</a>
       ${blocked||mode==='review'?'':`<form class="pilot-stack">${schedule?`

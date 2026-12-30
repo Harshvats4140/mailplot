@@ -86,7 +86,7 @@ function updateStatsCards() {
     if (grid) {
       const banner = document.createElement('div');
       banner.id = 'stats-tracking-lock-banner';
-      banner.style.cssText = 'grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);font-size:13.5px;color:var(--text);';
+      banner.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);font-size:13.5px;color:var(--text);';
       banner.innerHTML = '<span><strong>🔒 Open &amp; click tracking is locked on your current plan.</strong> Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to unlock live open rates, click rates, and link analytics.</span><a class="btn btn-primary btn-sm" href="plans.html">Upgrade plan →</a>';
       grid.parentNode.insertBefore(banner, grid);
     }
@@ -161,6 +161,36 @@ function renderCampaignBreakdown() {
       <td data-label="Failed" style="color:${r.failed ? 'var(--red)' : 'var(--text2)'}">${r.failed}</td>
     </tr>`;
   }).join('');
+
+  // Top clicked links card (only on plans with tracking unlocked)
+  const existingLinks = document.getElementById('stats-top-links-panel');
+  const linkCounts = new Map();
+  if (trackingUnlocked) {
+    for (const log of allDeliveryLogs) {
+      if (log.type === 'click' && log.url) {
+        const u = String(log.url).trim();
+        linkCounts.set(u, (linkCounts.get(u) || 0) + 1);
+      }
+    }
+  }
+  const topLinks = [...linkCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (trackingUnlocked && topLinks.length > 0) {
+    const totalLinkClicks = topLinks.reduce((s, [, c]) => s + c, 0) || 1;
+    let panel = existingLinks;
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'stats-top-links-panel';
+      panel.className = 'panel';
+      panel.style.marginTop = '16px';
+      tbody.closest('.panel')?.after(panel);
+    }
+    panel.innerHTML = `<div class="panel-head"><span class="panel-title"><i class="fa-solid fa-link"></i> Top clicked links</span></div>
+      <div style="overflow-x:auto"><table class="stats-log-table"><thead><tr><th>Link URL</th><th style="width:90px">Clicks</th><th style="width:90px">Share</th></tr></thead><tbody>${
+        topLinks.map(([url, count]) => `<tr><td style="overflow-wrap:anywhere;color:var(--accent)">${esc(url)}</td><td><strong>${count}</strong></td><td>${Math.round((count / totalLinkClicks) * 100)}%</td></tr>`).join('')
+      }</tbody></table></div>`;
+  } else if (existingLinks) {
+    existingLinks.remove();
+  }
 }
 
 // ── RENDER DELIVERY LOG TABLE ──────────────────────────────
