@@ -390,6 +390,24 @@
       });
     }
 
+    // Wire the inline "Edit HTML" and "Use form" buttons inside #cp-html-note
+    document.getElementById('cp-edit-html')?.addEventListener('click', () => {
+      applyMode('html');
+    });
+    document.getElementById('cp-use-form')?.addEventListener('click', () => {
+      if (typeof STATE !== 'undefined') STATE.codeEdited = false;
+      const note = document.getElementById('cp-html-note');
+      if (note) note.hidden = true;
+      document.getElementById('panel-composer')?.classList.remove('cp-custom');
+      document.getElementById('code-view')?.classList.remove('visible');
+      document.getElementById('preview-area')?.classList.remove('hidden');
+      if (typeof setViewport === 'function') setViewport('desktop');
+      if (typeof syncComposerControls === 'function') syncComposerControls();
+      if (typeof updatePreview === 'function') updatePreview();
+      if (typeof saveComposerState === 'function') saveComposerState();
+      if (typeof showToast === 'function') showToast('Switched back to the visual form.');
+    });
+
     // Only apply saved mode automatically; don't block first open with a modal
     // (users can switch between Visual Customize and HTML anytime via the Mode button).
     let saved = '';
