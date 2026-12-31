@@ -284,12 +284,12 @@
     bar.id = 'mp-cookie-banner';
     bar.setAttribute('role', 'dialog');
     bar.setAttribute('aria-label', 'Cookie consent');
-    bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:10002;max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:14px;background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#d1d5db);box-shadow:0 16px 40px rgba(0,0,0,.22);font-size:13px;line-height:1.45;';
+    bar.style.cssText = 'box-sizing:border-box;position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:10002;max-width:720px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 16px;border-radius:14px;background:var(--bg2,#fff);color:var(--text,#111827);border:1px solid var(--border,#d1d5db);box-shadow:0 16px 40px rgba(10,21,59,.2);font-size:13px;line-height:1.45;';
     bar.innerHTML = `
-      <span style="flex:1 1 280px">We use essential cookies to keep you signed in and optional cookies for analytics &amp; ads (Google AdSense). Read our <a href="privacy.html" style="color:var(--accent,#2453dd);text-decoration:underline">Privacy Policy</a>.</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-outline btn-sm" data-cookie="essential">Essential only</button>
-        <button type="button" class="btn btn-primary btn-sm" data-cookie="all">Accept all</button>
+      <span style="flex:1 1 260px;min-width:0">We use essential cookies to keep you signed in and optional cookies for analytics &amp; ads (Google AdSense). Read our <a href="privacy.html" style="color:var(--accent,#2453dd);text-decoration:underline;font-weight:600">Privacy Policy</a>.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" data-cookie="essential" style="font:600 12.5px/1 system-ui,-apple-system,sans-serif;padding:9px 14px;border-radius:9px;border:1px solid var(--border2,#cbd5e1);background:var(--bg,#f8fafc);color:var(--text,#111827);cursor:pointer">Essential only</button>
+        <button type="button" data-cookie="all" style="font:650 12.5px/1 system-ui,-apple-system,sans-serif;padding:9px 15px;border-radius:9px;border:0;background:#2453dd;color:#fff;cursor:pointer">Accept all</button>
       </div>`;
     bar.querySelectorAll('[data-cookie]').forEach(btn => {
       btn.addEventListener('click', () => {
