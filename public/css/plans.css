@@ -28,7 +28,7 @@
 .plan-card.featured { border-color: var(--accent); background: linear-gradient(var(--tint),var(--bg2) 65%); }
 .plan-card h2 { font-size: 19px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; min-height: 28px; }
 .plan-card small { font: 650 11px var(--font); padding: 3px 8px; background: var(--brand); color: white; border-radius: 6px; letter-spacing: 0; white-space: nowrap; flex: none; }
-.plan-card > p { flex: 0 0 auto; min-height: 44px; margin: 0; }
+.plan-card > p { flex: 0 0 auto; min-height: 70px; margin: 0; }
 .plan-card strong { font-size: 14px; font-weight: 550; }
 .plan-card svg { margin-right: 8px; color: var(--accent); }
 .usage-card > div:first-child > span { font-weight: 650; color: var(--accent); }
