@@ -390,6 +390,13 @@
     min-height: 36px;
   }
 
+  .view-composer .topbar-campaign-group,
+  .view-composer #topbar-campaign-select,
+  .view-composer #btn-manage-campaigns,
+  .view-composer .topbar-right .pilot-bell-btn {
+    display: none !important;
+  }
+
   .view-composer .preview-area,
   .view-composer .preview-frame-wrap,
   .view-composer .composer-workspace {
