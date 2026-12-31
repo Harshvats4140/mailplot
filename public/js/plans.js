@@ -52,24 +52,13 @@
     ]
   };
 
-  function upiParams(plan) {
-    const q = new URLSearchParams({
-      pa: 'harshvats4140@oksbi',
-      pn: 'MailPilot Studio',
-      am: String(plan.price),
-      cu: 'INR',
-      tn: `MailPilot ${plan.name}`
-    });
-    return q.toString();
-  }
-
   function renderCustomer() {
     root.removeAttribute('aria-busy');
     root.classList.remove('skeleton-stack');
     const {current,plans,used} = data;
     const plan = plans.find(p=>p.id===current.plan);
     const requested = plans.find(p=>p.id===current.requested);
-    const note = requested ? 'Your request for '+requested.name+' is awaiting admin approval. Pay via UPI to harshvats4140@oksbi, then call 8708083952, WhatsApp, or email ascentcircle.official@gmail.com with your screenshot/UTR to activate.' :
+    const note = requested ? 'Your earlier request for '+requested.name+' is still pending. You can cancel it below or upgrade instantly with Razorpay.' :
       current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
       current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
     const visiblePlans = plans.filter(p => p.active || p.id === plan.id);
@@ -335,30 +324,11 @@
     const {edit,request,action,pay} = button.dataset;
     if (pay) { void payWithRazorpay(pay, button); return; }
     if (edit) editPlan(data.plans.find(p=>p.id===edit));
-    if (request !== undefined) {
-      const plan = data.plans.find(p=>p.id===request);
-      const period = request === 'unlimited-year' ? 'per year' : 'per 30 days';
-      const isPaid = request && plan && plan.price > 0;
-      const body = !request
-        ? '<p>Your current subscription will stay unchanged.</p>'
-        : isPaid
-          ? (() => {
-              const qp = upiParams(plan);
-              return `<p><strong>${money.format(plan.price)} ${period}.</strong> Choose your payment app below (pre-filled with amount):</p>
-              <div class="upi-pay-grid">
-                <a class="btn btn-primary" href="upi://pay?${qp}">Pay with UPI App</a>
-                <a class="btn btn-outline" href="tez://upi/pay?${qp}">Google Pay</a>
-                <a class="btn btn-outline" href="phonepe://pay?${qp}">PhonePe</a>
-                <a class="btn btn-outline" href="paytmmp://pay?${qp}">Paytm</a>
-              </div>
-              <p class="upi-id-note">UPI ID (if paying on another device): <code>harshvats4140@oksbi</code></p>
-              <p>After paying, call <strong><a href="tel:+918708083952">8708083952</a></strong> directly, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> with your screenshot/UTR to confirm payment and activate your upgrade.</p>`;
-            })()
-          : `<p>${money.format(plan.price)} ${period}. Your administrator must approve the change.</p>`;
-      ask(request?'Request '+esc(plan.name)+'?':'Cancel request?', body, request?'Submit request':'Cancel request',async()=>{
-          await workspaceRequest('/api/subscription/request',{plan:request||null});
-          return request?'Request submitted! Contact 8708083952 or ascentcircle.official@gmail.com to confirm payment and upgrade.':'Request cancelled.';
-        });
+    if (request === '') {
+      ask('Cancel pending request?', '<p>Your current subscription will stay unchanged.</p>', 'Cancel request', async () => {
+        await workspaceRequest('/api/subscription/request', { plan: null });
+        return 'Request cancelled.';
+      });
     }
     if (action) {
       const account = data.accounts[button.closest('tr').dataset.account];
