@@ -706,21 +706,18 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     eraseUserData(user) {
       const ownerId = String(user.id || '');
       const ownerEmail = String(user.email || '').trim().toLowerCase();
-      const wsRows = all("SELECT kind,id FROM workspace WHERE owner=? AND kind<>'welcome_sent'", ownerId);
-      run("DELETE FROM workspace WHERE owner=? AND kind<>'welcome_sent'", ownerId);
+      const wsRows = all("SELECT kind,id FROM workspace WHERE owner=? AND kind NOT IN ('welcome_sent','referral_bonus','referral_origin')", ownerId);
+      run("DELETE FROM workspace WHERE owner=? AND kind NOT IN ('welcome_sent','referral_bonus','referral_origin')", ownerId);
       for (const r of wsRows) syncKvDelete(ownerId, r.kind, r.id);
       // Permanently remove local contacts owned by this user
       const contactRows = all('SELECT id FROM directory WHERE owner=? OR LOWER(creator)=?', ownerId, ownerEmail);
       run('DELETE FROM directory WHERE owner=? OR LOWER(creator)=?', ownerId, ownerEmail);
       for (const c of contactRows) syncKvDelete('__contact__', 'contact', c.id);
-      // Hide mail events so logs & analytics are cleared while monthly quota usage remains intact
-      const evRows = all("SELECT id FROM mail_events WHERE owner=? AND hidden=0 AND kind<>'pending'", ownerId);
-      run("UPDATE mail_events SET hidden=1,email='',subject='',url='' WHERE owner=? AND kind<>'pending'", ownerId);
-      syncEvents(evRows.map(r => r.id));
+      // Preserve mail_events so previous email sent history and monthly quota usage remain intact
       return {
         workspaceItems: wsRows.length,
         localContacts: contactRows.length,
-        eventsCleared: evRows.length
+        eventsCleared: 0
       };
     },
     lookup(kind,id) {

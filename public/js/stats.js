@@ -86,8 +86,8 @@ function updateStatsCards() {
     if (grid) {
       const banner = document.createElement('div');
       banner.id = 'stats-tracking-lock-banner';
-      banner.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);font-size:13.5px;color:var(--text);';
-      banner.innerHTML = '<span><strong>🔒 Open &amp; click tracking is locked on your current plan.</strong> Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to unlock live open rates, click rates, and link analytics.</span><a class="btn btn-primary btn-sm" href="plans.html">Upgrade plan →</a>';
+      banner.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 16px;margin:0 0 16px;border-radius:12px;border:1px solid var(--accent);background:var(--tint);font-size:13.5px;color:var(--text);';
+      banner.innerHTML = '<span style="flex:1 1 260px;min-width:0"><strong>🔒 Open &amp; click tracking is locked on your current plan.</strong> Upgrade to <strong>Campaign tools (₹449 / 30 days)</strong> or <strong>Unlimited</strong> to unlock live open rates, click rates, and link analytics.</span><a class="btn btn-primary btn-sm" style="white-space:nowrap;flex-shrink:0" href="plans.html">Upgrade plan →</a>';
       grid.parentNode.insertBefore(banner, grid);
     }
   } else if (trackingUnlocked && existingBanner) {

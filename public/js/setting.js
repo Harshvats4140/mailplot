@@ -563,7 +563,7 @@
             });
         });
         document.getElementById('btn-danger-erase-all').addEventListener('click', () => {
-            openConfirm('Erase everything?', 'This deletes ALL your members, groups, campaigns, templates, settings, and delivery logs. Your monthly email quota limit will NOT be reset.', 'ERASE', async () => {
+            openConfirm('Erase everything?', 'This deletes ALL your members, groups, campaigns, templates, and settings. Your previous sent email history and monthly email quota limit will be preserved.', 'ERASE', async () => {
                 try {
                     const headers = await getAuthHeaders();
                     const res = await apiFetch(`${window.API_BASE_URL}/api/workspace/erase-all`, {

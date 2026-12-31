@@ -273,7 +273,7 @@ function createSettingsRouter(store, requireAuth, sendLimiter) {
 
       res.json({
         success: true,
-        message: 'All your members, campaigns, settings, and logs have been erased. Your monthly quota limit is preserved.',
+        message: 'All your members, campaigns, and settings have been erased. Your previous sent email history and monthly quota limit are preserved.',
         erased: {
           ...localResult,
           legacyMembers: legacyDeleted
