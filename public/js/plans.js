@@ -183,6 +183,19 @@
     }, 180);
   }
 
+  if (root && !root.children.length) {
+    root.innerHTML = `<div class="mp-plan-skeleton-grid" aria-label="Loading plans">${
+      Array.from({ length: 4 }, () => `<div class="mp-plan-skeleton-card">
+        <span class="mp-skeleton" style="height:22px;width:55%"></span>
+        <span class="mp-skeleton" style="height:14px;width:90%"></span>
+        <span class="mp-skeleton" style="height:36px;width:45%"></span>
+        <span class="mp-skeleton" style="height:14px;width:80%"></span>
+        <span class="mp-skeleton" style="height:14px;width:72%"></span>
+        <span class="mp-skeleton" style="height:40px;width:100%;border-radius:10px;margin-top:8px"></span>
+      </div>`).join('')
+    }</div>`;
+  }
+
   async function reload(message='') {
     try {
       data = await workspaceRequest(management?'/api/admin/plans':'/api/subscription');

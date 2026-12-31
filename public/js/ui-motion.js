@@ -128,9 +128,25 @@
     document.querySelector('.app-body')?.addEventListener('scroll', onScroll, { passive: true });
   }
 
-  // 9. Clear any stale transition class on browser back/forward (no click hijacking — prevents blank screens)
+  // 9. Clear any stale transition class on browser back/forward + show sleek top progress bar on link click
   window.addEventListener('pageshow', () => {
     document.body.classList.remove('mp-page-leaving');
     document.documentElement.classList.remove('page-leaving');
+    document.getElementById('mp-nav-bar')?.remove();
   });
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target === '_blank' || a.hasAttribute('download')) return;
+    const raw = a.getAttribute('href') || '';
+    if (!raw || raw.startsWith('#') || !/\.html(?:[?#]|$)/.test(raw)) return;
+    let url;
+    try { url = new URL(a.href, location.href); } catch { return; }
+    if (url.origin !== location.origin || url.pathname === location.pathname) return;
+    if (!document.getElementById('mp-nav-bar')) {
+      const bar = document.createElement('div');
+      bar.id = 'mp-nav-bar';
+      document.body.appendChild(bar);
+    }
+  }, { passive: true });
 })();

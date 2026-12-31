@@ -1,6 +1,65 @@
 /* MailPilot Studio — Lightweight Motion, Skeletons & Tactile UI Polish
    Uses shared design tokens and respects prefers-reduced-motion. */
 
+/* Smooth animated content entrance (never hides body at opacity:0 — zero blank-screen risk) */
+@keyframes mpContentSlideIn {
+  from { opacity: 0.82; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.app-body, main.legal-main, .plan-page, .stats-page, .members-page, .broadcast-page, .guide-page, .support-page {
+  animation: mpContentSlideIn 0.28s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* Smooth animated card entrance & gentle hover lift */
+@keyframes mpCardLiftIn {
+  from { opacity: 0.7; transform: translateY(12px) scale(0.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.plan-card, .stats-card, .kpi-card, .tpl-card-item {
+  animation: mpCardLiftIn 0.32s cubic-bezier(.22, 1, .36, 1) both;
+  transition: transform 0.18s cubic-bezier(.22, 1, .36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.plan-card:nth-child(2), .stats-card:nth-child(2), .kpi-card:nth-child(2), .tpl-card-item:nth-child(2) { animation-delay: 40ms; }
+.plan-card:nth-child(3), .stats-card:nth-child(3), .kpi-card:nth-child(3), .tpl-card-item:nth-child(3) { animation-delay: 80ms; }
+.plan-card:nth-child(4), .stats-card:nth-child(4), .kpi-card:nth-child(4), .tpl-card-item:nth-child(4) { animation-delay: 120ms; }
+.plan-card:nth-child(5), .stats-card:nth-child(5), .kpi-card:nth-child(5), .tpl-card-item:nth-child(5) { animation-delay: 160ms; }
+.plan-card:hover, .stats-card:hover, .kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Smooth top navigation progress bar */
+@keyframes mpTopProgress {
+  0%   { transform: scaleX(0.08); opacity: 1; }
+  70%  { transform: scaleX(0.82); opacity: 1; }
+  100% { transform: scaleX(0.95); opacity: 1; }
+}
+#mp-nav-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent, #2453dd), #38bdf8, var(--accent, #2453dd));
+  transform-origin: left center;
+  z-index: 10050;
+  pointer-events: none;
+  animation: mpTopProgress 0.8s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+/* Skeleton grid for Plans loading state */
+.mp-plan-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.mp-plan-skeleton-card {
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  background: var(--bg2, #fff);
+  display: grid;
+  gap: 12px;
+}
+
 /* Skeleton shimmer loaders */
 @keyframes mpShimmer {
   0%   { background-position: 200% 0; }
@@ -183,7 +242,9 @@ h1.mp-heading-shrunk {
 
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  body, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
+  body, .app-body, main.legal-main, .plan-page, .stats-page, .members-page, .broadcast-page, .guide-page, .support-page,
+  .plan-card, .stats-card, .kpi-card, .tpl-card-item, #mp-nav-bar,
+  .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
   .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast {
     animation: none !important;
   }
