@@ -611,7 +611,7 @@ test('studio: getDesignLimit enforces 5 free, 10 pro, and 20 business saved desi
   }
 });
 
-test('stats: openRate uses unique recipients so 2 sends to 1 person both opened = 100%', async () => {
+test('stats: hides open/click tracking on free plan and computes openRate from totalSent on paid plan', async () => {
   const { createSendRouter } = require('../server/routes/send');
   const store = openStore(':memory:');
   try {
@@ -630,20 +630,36 @@ test('stats: openRate uses unique recipients so 2 sends to 1 person both opened 
     const layer = router.stack.find(l => l.route?.path === '/stats' && l.route.methods.get);
     assert.ok(layer, '/stats route should exist');
 
-    let payload = null;
-    const req = { user };
-    const res = {
-      status() { return this; },
-      json(data) { payload = data; return this; }
+    const callStats = async () => {
+      let payload = null;
+      const req = { user };
+      const res = {
+        status() { return this; },
+        json(data) { payload = data; return this; }
+      };
+      const handler = layer.route.stack[layer.route.stack.length - 1].handle;
+      await handler(req, res, () => {});
+      return payload;
     };
-    const handler = layer.route.stack[layer.route.stack.length - 1].handle;
-    await handler(req, res, () => {});
 
-    assert.equal(payload.summary.totalSent, 2);
-    assert.equal(payload.summary.uniqueSent, 1);
-    assert.equal(payload.summary.uniqueOpens, 1);
-    assert.equal(payload.summary.openRate, 100);
-    assert.equal(payload.summary.clickRate, 0);
+    // Free plan: tracking locked, open/click events hidden
+    const freePayload = await callStats();
+    assert.equal(freePayload.trackingUnlocked, false);
+    assert.equal(freePayload.summary.totalSent, 2);
+    assert.equal(freePayload.summary.uniqueOpens, 0);
+    assert.equal(freePayload.summary.openRate, 0);
+    assert.equal(freePayload.logs.some(l => l.type === 'open' || l.type === 'click'), false);
+
+    // Paid plan: Razorpay order is bound to the exact plan (prevents tampering)
+    store.setPendingOrder(user.id, 'order_test_123', 'campaigns');
+    assert.throws(() => store.activatePaidPlan(user.id, 'unlimited-year', 'order_test_123', 'pay_1'), /does not match/);
+    store.activatePaidPlan(user.id, 'campaigns', 'order_test_123', 'pay_1');
+    const paidPayload = await callStats();
+    assert.equal(paidPayload.trackingUnlocked, true);
+    assert.equal(paidPayload.summary.totalSent, 2);
+    assert.equal(paidPayload.summary.uniqueOpens, 1);
+    assert.equal(paidPayload.summary.openRate, 50);
+    assert.equal(paidPayload.summary.clickRate, 0);
   } finally {
     store.close();
   }

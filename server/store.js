@@ -431,7 +431,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       return atomic(() => {
         const current = account(id);
         const plan = available(planId);
-        if (!orderId || current.pending_order !== orderId) problem('Payment order is expired or already used.',409);
+        const pending = String(current.pending_order || '');
+        const [storedOrderId, storedPlanId] = pending.includes(':') ? pending.split(':') : [pending, ''];
+        if (!orderId || !storedOrderId || storedOrderId !== orderId) problem('Payment order is expired or already used.',409);
+        if (storedPlanId && storedPlanId !== planId) problem('Payment order does not match the selected plan.',400);
         const duration = planId === 'unlimited-year' ? 365 : 30;
         const expires = Date.now() + duration * 86400000;
         run("UPDATE accounts SET plan=?,expires=?,requested=NULL,requestedAt=NULL,decision='active',pending_order=NULL WHERE id=?",planId,expires,id);
@@ -440,8 +443,8 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         return subscription(id);
       });
     },
-    setPendingOrder(id, orderId) {
-      run('UPDATE accounts SET pending_order=? WHERE id=?',orderId,id);
+    setPendingOrder(id, orderId, planId = '') {
+      run('UPDATE accounts SET pending_order=? WHERE id=?',planId ? `${orderId}:${planId}` : orderId,id);
     },
     setOrganizationVerified(id, verified) {
       run('UPDATE accounts SET organization_verified=? WHERE id=?',Number(verified),id);
@@ -756,11 +759,11 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
     try {
       const sub=store.subscription(req.user.id);
       const plan=sub.plans.find(item=>item.id===req.body?.plan);
-      if(!plan||plan.id==='free')return res.status(400).json({success:false,error:'Choose an available paid plan.'});
+      if(!plan||plan.id==='free'||!plan.active||!(plan.price>0))return res.status(400).json({success:false,error:'Choose an available paid plan.'});
       const response=await fetch('https://api.razorpay.com/v1/orders',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/json'},body:JSON.stringify({amount:plan.price*100,currency:'INR',receipt:randomUUID(),notes:{userId:req.user.id,planId:plan.id}}),signal:AbortSignal.timeout(15000)});
       const order=await response.json();
       if(!response.ok||!order.id)throw new Error('Razorpay could not create the order.');
-      store.setPendingOrder(req.user.id,order.id);
+      store.setPendingOrder(req.user.id,order.id,plan.id);
       res.json({success:true,keyId:key,orderId:order.id,amount:order.amount,currency:order.currency,plan:{id:plan.id,name:plan.name}});
     }catch(error){res.status(502).json({success:false,error:error.message||'Could not start checkout.'});}
   });
