@@ -358,14 +358,43 @@
   .view-composer .page-topbar {
     gap: 6px;
     padding: 8px 10px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .view-composer .page-breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .view-composer .topbar-right {
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-left: auto;
   }
 
-  .view-composer #btn-ai-agent span {
+  .view-composer #btn-ai-agent span,
+  .view-composer #btn-composer-test-send span,
+  .view-composer #btn-quick-send span {
     display: none;
+  }
+
+  .view-composer .topbar-right .btn,
+  .view-composer .topbar-right .icon-btn,
+  .view-composer .topbar-right summary.btn {
+    padding: 0 9px;
+    min-width: 34px;
+    min-height: 36px;
+  }
+
+  .view-composer .preview-area,
+  .view-composer .preview-frame-wrap,
+  .view-composer .composer-workspace {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .view-composer .composer-panes {

@@ -507,8 +507,10 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 .composer-tools i { color: var(--text2); }
 .code-topbar > div:last-child, .workspace-bar > div:last-child { flex-wrap: wrap; }
 @media(max-width:1200px) {
-  .view-composer .page-topbar #btn-ai-agent span { display: none; }
-  .view-composer .page-topbar #btn-ai-agent { padding-inline: 12px; }
+  .view-composer .page-topbar #btn-ai-agent span,
+  .view-composer .page-topbar #btn-composer-test-send span { display: none; }
+  .view-composer .page-topbar #btn-ai-agent,
+  .view-composer .page-topbar #btn-composer-test-send { padding-inline: 11px; }
 }
 @media(max-width:1080px) {
   .view-composer .page-topbar #btn-quick-send span { display: none; }
