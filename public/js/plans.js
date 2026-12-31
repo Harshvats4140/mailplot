@@ -102,9 +102,9 @@
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
           <ul class="plan-benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
-          ${isPaid && p.active ? `<button type="button" class="btn btn-outline" disabled title="Razorpay online payments are coming soon">Pay with Razorpay <small>(Coming soon)</small></button>` : ''}
-          <button class="btn ${featured?'btn-primary':'btn-outline'}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
-            ${!p.active?'Retired':requested?.id===p.id?'Request pending':label}
+          ${isPaid && p.active ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew with Razorpay' : 'Pay with Razorpay'}</button>` : ''}
+          <button class="btn ${isPaid ? 'btn-outline' : (featured ? 'btn-primary' : 'btn-outline')}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
+            ${!p.active?'Retired':requested?.id===p.id?'Request pending':(isPaid ? 'Pay via UPI / Request' : label)}
           </button>
         </article>`;
       }).join('')}</div>
@@ -145,7 +145,7 @@
         </div>
       </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Online payments via Razorpay are <strong>coming soon</strong>. To upgrade right now, pay via UPI to <strong><code>harshvats4140@oksbi</code></strong>, submit your plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm payment and activate your plan. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
+        <p>Pay securely online via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic activation</strong>. Prefer direct UPI? Pay <strong><code>harshvats4140@oksbi</code></strong>, submit a plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
       </aside>`;
   }
 
