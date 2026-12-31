@@ -60,19 +60,28 @@
       const style = document.createElement('style');
       style.id = 'mp-saas-footer-style';
       style.textContent = `
-        .mp-saas-footer{flex:0 0 auto;width:auto;max-width:100%;box-sizing:border-box;overflow-x:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,2.5vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
+        .mp-saas-footer{flex:0 0 auto;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,4vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
         body:not(.view-composer) .app-body > .tab-panel.active{flex:0 0 auto;height:auto}
-        .mp-saas-footer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:20px 22px;max-width:100%;margin:0 auto;overflow-wrap:anywhere}
-        .mp-saas-footer h4{margin:0 0 10px;font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--text,#111827)}
-        .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-        .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none}
+        .mp-saas-footer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 22px;width:100%;max-width:1360px;margin:0 auto;box-sizing:border-box}
+        .mp-saas-footer-grid > div{min-width:0;overflow-wrap:anywhere}
+        .mp-saas-footer h4{margin:0 0 10px;font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--text,#111827)}
+        .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+        .mp-saas-footer li{min-width:0;overflow-wrap:anywhere}
+        .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none;display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         .mp-saas-footer a:hover{color:var(--accent,#2453dd);text-decoration:underline}
-        .mp-saas-footer-brand strong{display:block;font-size:15px;color:var(--text,#111827);margin-bottom:4px}
-        .mp-saas-footer-brand p{margin:0;max-width:260px;font-size:12.5px}
-        .mp-saas-footer-bottom{max-width:1360px;margin:20px auto 0;padding-top:14px;border-top:1px solid var(--border,#e5e7eb);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;font-size:12px}
-        .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;gap:6px 14px}
-        @media(max-width:860px){.mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:520px){.mp-saas-footer-grid{grid-template-columns:1fr}.mp-saas-footer{padding-bottom:84px}}
+        .mp-saas-footer-brand strong{display:block;font-size:15px;color:var(--text,#111827);margin-bottom:6px}
+        .mp-saas-footer-brand p{margin:0;max-width:260px;font-size:12.5px;line-height:1.55}
+        .mp-saas-footer-bottom{width:100%;max-width:1360px;margin:22px auto 0;padding-top:14px;border-top:1px solid var(--border,#e5e7eb);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 18px;font-size:12px;box-sizing:border-box}
+        .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+        @media(max-width:1024px){.mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px}}
+        @media(max-width:640px){
+          .mp-saas-footer{margin-top:24px;padding:24px 16px 88px}
+          .mp-saas-footer-grid{grid-template-columns:1fr;gap:22px}
+          .mp-saas-footer-brand p{max-width:100%}
+          .mp-saas-footer-bottom{flex-direction:column;align-items:flex-start;gap:10px;margin-top:18px}
+          .mp-saas-footer-bottom nav{gap:6px 14px}
+          .mp-saas-footer a{padding:2px 0}
+        }
       `;
       document.head.appendChild(style);
     }
@@ -116,7 +125,6 @@
             <li><a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a></li>
             <li><a href="guide.html">Getting started guide</a></li>
             <li><a href="support.html">Help &amp; Support</a></li>
-            <li><a href="upi://pay?pa=harshvats4140@oksbi&amp;pn=MailPilot%20Studio&amp;cu=INR&amp;tn=Coffee%20for%20MailPilot%20Studio">Support MailPilot (UPI)</a></li>
           </ul>
         </div>
       </div>
