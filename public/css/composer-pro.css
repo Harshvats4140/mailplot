@@ -35,7 +35,35 @@
 }
 
 .view-composer .stab-panel {
-  padding: 8px 12px 24px;
+  padding: 10px 14px 28px;
+  scroll-behavior: smooth;
+}
+
+.view-composer #cp-html-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tint, #eef3ff);
+  border: 1px solid var(--border, #dbe3f5);
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.view-composer #cp-html-note[hidden] { display: none !important; }
+.view-composer #cp-html-note p { margin: 0; flex: 1 1 100%; color: var(--text2); }
+
+/* Hide duplicate inline AI promo box since AI Writer is already right in the topbar */
+.view-composer .cp-ai-nudge { display: none !important; }
+
+/* Softer, calmer editor spacing */
+.view-composer .stab-panel .field { margin-bottom: 14px; }
+.view-composer .stab-panel.active { animation: mpCalmFade 0.16s ease-out both; }
+@keyframes mpCalmFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
 }
 
 .view-composer .sec-head {

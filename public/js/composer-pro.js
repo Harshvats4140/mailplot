@@ -390,16 +390,12 @@
       });
     }
 
-    // Ask on first open unless the user opted to remember their choice
-    // or jumped straight from Templates / AI / Draft with query params
+    // Only apply saved mode automatically; don't block first open with a modal
+    // (users can switch between Visual Customize and HTML anytime via the Mode button).
     let saved = '';
     try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch {}
-    const params = new URLSearchParams(location.search);
-    const hasIntentParam = params.has('template') || params.has('draft') || params.has('ai') || params.has('design');
     if (saved === 'html' || saved === 'visual') {
       applyMode(saved);
-    } else if (!hasIntentParam) {
-      setTimeout(showChooser, 180);
     }
   }
 
