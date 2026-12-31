@@ -128,22 +128,9 @@
     document.querySelector('.app-body')?.addEventListener('scroll', onScroll, { passive: true });
   }
 
-  // 9. Smooth fade transition between internal HTML pages (+ bfcache restore fix)
+  // 9. Clear any stale transition class on browser back/forward (no click hijacking — prevents blank screens)
   window.addEventListener('pageshow', () => {
     document.body.classList.remove('mp-page-leaving');
-  });
-  document.addEventListener('click', e => {
-    const a = e.target.closest?.('a[href]');
-    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (a.target === '_blank' || a.hasAttribute('download')) return;
-    const raw = a.getAttribute('href') || '';
-    if (!raw || raw.startsWith('#') || /^(mailto:|tel:|upi:|tez:|phonepe:|paytmmp:|javascript:)/i.test(raw)) return;
-    let url;
-    try { url = new URL(a.href, location.href); } catch { return; }
-    if (url.origin !== location.origin || url.pathname === location.pathname) return;
-    if (!/\.html$|^\/$/.test(url.pathname)) return;
-    e.preventDefault();
-    document.body.classList.add('mp-page-leaving');
-    setTimeout(() => { location.href = url.href; }, 70);
+    document.documentElement.classList.remove('page-leaving');
   });
 })();

@@ -1,19 +1,6 @@
 /* MailPilot Studio — Lightweight Motion, Skeletons & Tactile UI Polish
    Uses shared design tokens and respects prefers-reduced-motion. */
 
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: mpViewFadeOut 0.16s ease-out both; }
-::view-transition-new(root) { animation: mpViewFadeIn 0.2s ease-out both; }
-@keyframes mpViewFadeOut { to { opacity: 0; transform: translateY(-4px); } }
-@keyframes mpViewFadeIn { from { opacity: 0; transform: translateY(4px); } }
-
-/* Smooth page enter transition */
-@keyframes mpPageFadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
-}
-body { animation: mpPageFadeIn 0.22s ease-out both; }
-
 /* Skeleton shimmer loaders */
 @keyframes mpShimmer {
   0%   { background-position: 200% 0; }
@@ -159,13 +146,6 @@ details.list-tools[open] > div,
 }
 .mp-undo-toast button:hover { background: rgba(255, 255, 255, 0.24); }
 
-/* Smooth page exit transition */
-body.mp-page-leaving {
-  opacity: 0;
-  transform: translateY(-3px);
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-
 /* Shrinking headlines on scroll */
 main h1, .members-page h1, .stats-page h1, .broadcast-page h1, .plan-page h1, .guide-page h1, .support-page h1 {
   transform-origin: left center;
@@ -203,9 +183,8 @@ h1.mp-heading-shrunk {
 
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  body, body.mp-page-leaving, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
-  .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast,
-  ::view-transition-old(root), ::view-transition-new(root) {
+  body, .mp-skeleton, details.list-tools[open] > div, #mp-user-dropdown:not([hidden]),
+  .btn.mp-btn-loading::after, .btn.mp-btn-tick, .mp-soft-shake, .mp-undo-toast {
     animation: none !important;
   }
   .btn, .vp-btn, .stab, .tpl-card, .feed-filter, .mp-glide-pill, .search-box, .search-box input,
