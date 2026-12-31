@@ -49,6 +49,8 @@ body {
 .legal-card p, .legal-card li { margin-top: 10px; }
 .legal-card ul { padding-left: 22px; }
 .legal-card li::marker { color: var(--accent); }
+.legal-main section ul { padding-left: 1.4rem; }
+@media(max-width:600px) { .legal-main { padding-inline: 16px; } .legal-links { flex-wrap: wrap; gap: 6px 12px; justify-content: center; } }
 .legal-card a, .legal-footer a { font-weight: 600; text-underline-offset: 3px; }
 .legal-highlight { margin-top: 14px; background: var(--tint); border-radius: var(--r); border-left: 3px solid var(--accent); padding: 15px 18px; }
 .legal-footer { border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--text2); padding: 24px; }

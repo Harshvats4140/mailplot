@@ -244,6 +244,8 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 .broadcast-actions .btn { min-height: 42px; font-size: 14px; padding: 10px 14px; }
 .logs-terminal .log-line.info, .logs-terminal .log-ts { color: var(--text2); }
 .broadcast-page > * { min-width: 0; max-width: 100%; }
+#bc-inline-preview-card { overflow: hidden; max-width: 100%; box-sizing: border-box; }
+#bc-preview-iframe { max-width: 100% !important; min-width: 0; display: block; }
 @media(max-width: 1220px) {
   .broadcast-page { grid-template-columns: minmax(0, 1fr); }
   .broadcast-logs-panel { height: 290px; position: static; }

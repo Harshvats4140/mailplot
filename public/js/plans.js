@@ -90,7 +90,7 @@
           <p>${esc(p.description)}</p>
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
-          <ul class="plan-benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+          <ul class="plan-benefits">${benefits.map(b => `<li${/^no\b/i.test(b) ? ' class="is-no"' : ''}>${esc(b)}</li>`).join('')}</ul>
           ${isPaid && p.active
             ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew with Razorpay' : 'Upgrade with Razorpay'}</button>`
             : `<button type="button" class="btn btn-outline" disabled>${active ? 'Current plan' : (p.active ? 'Free plan' : 'Retired')}</button>`}

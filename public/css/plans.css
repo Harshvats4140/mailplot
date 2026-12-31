@@ -12,6 +12,8 @@
 .plan-benefits { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--border); display: grid; gap: 8px; flex: 1; font-size: 13.5px; color: var(--text2); }
 .plan-benefits li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; }
 .plan-benefits li::before { content: "✓"; color: #16a34a; font-weight: 800; flex: none; }
+.plan-benefits li.is-no::before { content: "—"; color: var(--text3, #94a3b8); font-weight: 700; }
+.plan-benefits li.is-no { color: var(--text3, #94a3b8); }
 .upi-pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .upi-pay-grid .btn { justify-content: center; text-decoration: none; min-height: 40px; font-size: 13px; }
 .upi-id-note { font-size: 12.5px; color: var(--text2); margin: 0; }
@@ -24,9 +26,9 @@
 .plan-compare tbody tr:last-child td { border-bottom: 0; }
 @media(max-width:480px) { .upi-pay-grid { grid-template-columns: 1fr; } }
 .plan-card.featured { border-color: var(--accent); background: linear-gradient(var(--tint),var(--bg2) 65%); }
-.plan-card h2 { font-size: 21px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.plan-card small { font: 650 12px var(--font); padding: 4px 8px; background: var(--brand); color: white; border-radius: 6px; letter-spacing: 0; }
-.plan-card p { flex: 1; }
+.plan-card h2 { font-size: 19px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; min-height: 28px; }
+.plan-card small { font: 650 11px var(--font); padding: 3px 8px; background: var(--brand); color: white; border-radius: 6px; letter-spacing: 0; white-space: nowrap; flex: none; }
+.plan-card > p { flex: 0 0 auto; min-height: 44px; margin: 0; }
 .plan-card strong { font-size: 14px; font-weight: 550; }
 .plan-card svg { margin-right: 8px; color: var(--accent); }
 .usage-card > div:first-child > span { font-weight: 650; color: var(--accent); }
