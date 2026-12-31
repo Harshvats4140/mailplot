@@ -93,11 +93,13 @@
 .shortcuts a:hover svg { background: var(--brand); color: white; }
 .dashboard .table-wrap { overflow: hidden; }
 .dashboard .table-wrap table { width: 100%; table-layout: fixed; }
-.dashboard .td-primary { font-weight: 600; min-width: 140px; }
+.dashboard .table-wrap th:first-child { width: 40%; }
+.dashboard .table-wrap :is(td,th) { overflow-wrap: anywhere; }
+.dashboard .td-primary { font-weight: 600; }
 .contact-item { font-size: 13px; }
 .contact-avatar { display: grid; place-items: center; border-radius: 50%; width: 34px; height: 34px; flex: none; color: white; font-size: 12px; }
-.contact-info { min-width: 0; }
-.contact-email,.contact-name,.contact-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contact-info { min-width: 0; overflow-wrap: anywhere; }
+.contact-tag { overflow-wrap: anywhere; }
 .contact-email, .timeline-time, .contact-tag { color: var(--text2); font-size: 12px; font-weight: 400; }
 .contact-tag { margin-left: auto; padding: 3px 9px; background: var(--surface); border-radius: 6px; max-width: 34%; }
 .card-empty, .timeline { color: var(--text2); padding: 15px 22px 24px; }
@@ -139,7 +141,11 @@
   .dashboard .table-wrap :is(td,th) { padding: 11px 8px; font-size: 12px; }
   .dashboard .td-primary { min-width: 0; overflow-wrap: anywhere; }
   .dashboard .table-wrap :is(td,th):first-child { padding-left: 14px; }
-  .dashboard .table-wrap :is(td,th):last-child { white-space: nowrap; padding-right: 14px; }
+  .dashboard .table-wrap :is(td,th):last-child { padding-right: 14px; }
+  .dashboard .table-wrap th:first-child { width: 36%; }
+  .dashboard .table-wrap th:last-child { width: 24%; }
+  .dashboard .table-wrap :is(td,th) { padding-inline: 4px; }
+  .contact-item { margin-inline: 16px; gap: 8px; }
 }
 @media(max-width:360px) {
   .metrics > * { padding: 10px; }

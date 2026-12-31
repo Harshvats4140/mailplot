@@ -26,6 +26,7 @@
   <meta name="theme-color" content="#2453dd">
   <meta name="google-adsense-account" content="ca-pub-8416446439619300">
   <script defer src="js/branding.js"></script>
+  <script defer src="js/legal.js"></script>
   <script defer src="/js/site.js"></script>
   <script async
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8416446439619300"
@@ -37,7 +38,7 @@
       <img src="assets/mark.svg" width="34" height="34" alt="">
       <span>MailPilot</span><small>Studio</small>
     </a>
-    <nav class="legal-links">
+    <nav class="legal-links" aria-label="Main">
       <a href="terms.html">Terms</a>
       <a href="privacy.html" aria-current="page">Privacy</a>
       <a href="login.html">Sign in</a>
@@ -50,7 +51,8 @@
     <p class="legal-meta">Last updated: December 25, 2026 &nbsp;·&nbsp; Operated by Ascent Circle</p>
 
     <nav class="contents" aria-label="On this page">
-      <h2>On this page</h2>
+      <details open>
+        <summary>On this page</summary>
         <a href="#section-1">Information We Collect</a>
         <a href="#section-2">Google API Services &amp; Gmail Data (Limited Use)</a>
         <a href="#section-2b">Microsoft Outlook / Microsoft 365 Data</a>
@@ -58,6 +60,7 @@
         <a href="#section-4">Your Rights &amp; Data Deletion</a>
         <a href="#section-5">Browser Storage</a>
         <a href="#section-6">Contact</a>
+      </details>
     </nav>
     <div class="legal-card">
       <section id="section-1">
@@ -114,6 +117,14 @@
     </div>
   </main>
 
-  <footer class="legal-footer">&copy; <span class="copyright-year">2026</span> MailPilot Studio ? Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a> ? <nav aria-label="Legal"><a href="landing.html">Home</a> ? <a href="terms.html">Terms</a> ? <a href="privacy.html">Privacy</a> ? <a href="mailto:ascentcircle.official@gmail.com">Contact</a></nav></footer>
+  <footer class="legal-footer">
+    &copy; <span class="copyright-year">2026</span> MailPilot Studio &middot; Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a>
+    <nav aria-label="Legal">
+      <a href="landing.html">Home</a>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+      <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
+    </nav>
+  </footer>
 </body>
 </html>

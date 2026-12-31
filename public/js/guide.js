@@ -42,6 +42,7 @@
     if (btn) {
       btn.setAttribute('aria-expanded', String(isOpen));
       btn.textContent = isOpen ? 'Hide' : 'Open';
+      btn.setAttribute('aria-label', btn.textContent + ' ' + card.querySelector('.check-step-title').textContent);
     }
   }
 
@@ -50,8 +51,10 @@
     const ordered = [...cards.slice(startIdx), ...cards.slice(0, startIdx)];
     const next = ordered.find(card => !card.querySelector('input[data-step]')?.checked) || null;
     for (const card of cards) setCardOpen(card, card === next);
-    if (next && scroll) {
-      next.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (scroll) {
+      const target = next || document.getElementById('guide-complete-banner');
+      target.querySelector('.check-step-toggle, a')?.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -74,6 +77,16 @@
     if (label) label.textContent = `${pct}% complete`;
     if (count) count.textContent = `${done} of ${total} steps done`;
     if (banner) banner.classList.toggle('show', total > 0 && done === total);
+    const startBtn = document.getElementById('guide-start-btn');
+    const next = checkboxes.find(cb => !cb.checked);
+    if (next) {
+      const card = next.closest('.check-step');
+      startBtn.href = card.querySelector('.check-step-actions a').href;
+      startBtn.textContent = card.querySelector('.check-step-title').textContent + ' →';
+    } else {
+      startBtn.href = 'broadcast.html';
+      startBtn.textContent = 'Open Broadcast →';
+    }
 
     for (const card of cards) {
       const cb = card.querySelector('input[data-step]');
@@ -94,6 +107,9 @@
       const head = card.querySelector('.check-step-head');
       const toggle = card.querySelector('.check-step-toggle');
       const completeBtn = card.querySelector('[data-complete-step]');
+      const body = card.querySelector('.check-step-body');
+      body.id = 'step-' + card.dataset.stepCard;
+      toggle.setAttribute('aria-controls', body.id);
 
       if (cb) {
         cb.checked = Boolean(state[cb.dataset.step]);
@@ -114,20 +130,10 @@
         for (const c of cards) setCardOpen(c, c === card ? willOpen : false);
       });
 
-      toggle?.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const willOpen = !card.classList.contains('open');
-        for (const c of cards) setCardOpen(c, c === card ? willOpen : false);
-      });
-
       completeBtn?.addEventListener('click', () => {
         if (!cb) return;
         cb.checked = true;
-        const next = loadChecklistState();
-        next[cb.dataset.step] = true;
-        saveChecklistState(next);
-        updateChecklistProgress(card);
-        if (typeof showToast === 'function') showToast('Step completed — opening next step!');
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
       });
     }
 
@@ -148,36 +154,7 @@
       openNextIncompleteStep(cards, null, false);
       if (typeof showToast === 'function') showToast('Setup guide restarted at Step 1');
     };
-    document.getElementById('reset-checklist')?.addEventListener('click', resetAll);
     document.getElementById('guide-restart-wizard')?.addEventListener('click', resetAll);
-
-    // Sync hero button to point to the next incomplete step
-    const startBtn = document.getElementById('guide-start-btn');
-    const stepPages = {
-      smtp: ['setting.html', 'Start Step 1: Connect email'],
-      members: ['members.html', 'Continue Step 2: Add members'],
-      email: ['composer.html', 'Continue Step 3: Create email'],
-      send: ['broadcast.html', 'Continue Step 4: Send broadcast']
-    };
-    function syncStartBtn() {
-      if (!startBtn) return;
-      const cur = loadChecklistState();
-      const next = ['smtp', 'members', 'email', 'send'].find(k => !cur[k]);
-      if (next && stepPages[next]) {
-        startBtn.href = stepPages[next][0];
-        startBtn.textContent = `${stepPages[next][1]} →`;
-      } else {
-        startBtn.href = 'broadcast.html';
-        startBtn.textContent = 'All done — Open Broadcast →';
-      }
-    }
-    syncStartBtn();
-    for (const card of cards) {
-      card.querySelector('input[data-step]')?.addEventListener('change', syncStartBtn);
-      card.querySelector('[data-complete-step]')?.addEventListener('click', syncStartBtn);
-    }
-    document.getElementById('reset-checklist')?.addEventListener('click', syncStartBtn);
-    document.getElementById('guide-restart-wizard')?.addEventListener('click', syncStartBtn);
   }
 
   function initProviderTabs() {
@@ -197,26 +174,43 @@
     }
 
     for (const tab of tabs) {
+      const panel = panels.find(item => item.dataset.panel === tab.dataset.provider);
+      tab.id = 'provider-' + tab.dataset.provider;
+      panel.id = tab.id + '-panel';
+      tab.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('aria-labelledby', tab.id);
       tab.addEventListener('click', () => selectProvider(tab.dataset.provider));
       tab.addEventListener('keydown', (e) => {
         const idx = tabs.indexOf(tab);
-        if (e.key === 'ArrowRight') tabs[(idx + 1) % tabs.length].focus();
-        if (e.key === 'ArrowLeft') tabs[(idx - 1 + tabs.length) % tabs.length].focus();
+        const next = {
+          ArrowRight: tabs[(idx + 1) % tabs.length],
+          ArrowLeft: tabs[(idx - 1 + tabs.length) % tabs.length],
+          Home: tabs[0],
+          End: tabs[tabs.length - 1]
+        }[e.key];
+        if (!next) return;
+        e.preventDefault();
+        selectProvider(next.dataset.provider);
+        next.focus();
       });
     }
     selectProvider(tabs[0].dataset.provider);
   }
 
   function initCopyButtons() {
+    const timers = new WeakMap();
+    for (const btn of document.querySelectorAll('.copy-btn[data-copy]')) {
+      btn.setAttribute('aria-label', 'Copy ' + btn.dataset.copy);
+    }
     document.addEventListener('click', async (event) => {
       const btn = event.target.closest('.copy-btn[data-copy]');
       if (!btn) return;
       const value = btn.dataset.copy;
       try {
         await navigator.clipboard.writeText(value);
-        const prev = btn.textContent;
+        clearTimeout(timers.get(btn));
         btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = prev; }, 1200);
+        timers.set(btn, setTimeout(() => { btn.textContent = 'Copy'; }, 1200));
         if (typeof showToast === 'function') showToast(`Copied: ${value}`);
       } catch {
         if (typeof showToast === 'function') showToast('Copy failed — please copy manually', 'warn');
@@ -228,5 +222,10 @@
     initChecklist();
     initProviderTabs();
     initCopyButtons();
+    const advanced = document.getElementById('app-password');
+    if (location.hash === '#app-password') advanced.open = true;
+    for (const link of document.querySelectorAll('a[href="#app-password"]')) {
+      link.addEventListener('click', () => { advanced.open = true; });
+    }
   });
 })();

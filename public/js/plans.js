@@ -132,6 +132,13 @@
           <a class="btn btn-outline btn-sm" href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>
         </div>
       </aside>
+      <aside class="billing-note"><strong>Refer a friend &amp; earn +10 bonus emails</strong>
+        <p>Share your personal link below. When a friend signs up and sends their first email campaign, you automatically earn <strong>+10 bonus emails</strong>${data.bonusCredits ? ` (you have <strong>+${data.bonusCredits} bonus emails</strong> from ${data.referralCount || 0} referral${data.referralCount === 1 ? '' : 's'})` : ''}.</p>
+        <div class="plan-actions" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+          <input type="text" readonly id="mp-ref-link" value="https://www.mailpilot.cv/register.html?ref=${encodeURIComponent(typeof getCurrentUserId === 'function' ? getCurrentUserId() : '')}" style="flex:1 1 260px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border,#e5e7eb);background:var(--bg,#fff);color:var(--text,#111827);font-size:12.5px">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-ref-link">Copy referral link</button>
+        </div>
+      </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
         <p>Pay securely online via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic plan upgrade</strong> — no manual confirmation needed. Monthly plans last 30 days and the annual plan lasts 365 days. Need help with billing? Call <strong><a href="tel:+918708083952">8708083952</a></strong> or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a>.</p>
       </aside>`;
@@ -317,6 +324,16 @@
   root.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.id === 'btn-copy-ref-link') {
+      const input = document.getElementById('mp-ref-link');
+      const link = input?.value || '';
+      if (link) {
+        navigator.clipboard?.writeText(link).catch(() => { input?.select?.(); });
+        if (typeof window.mpBtnTick === 'function') window.mpBtnTick(button, 'Copied');
+        if (typeof showToast === 'function') showToast('Referral link copied! Share it to earn +10 bonus emails.');
+      }
+      return;
+    }
     if (button.id === 'btn-open-custom-plan-form' && typeof window.openInquiryForm === 'function') {
       window.openInquiryForm('custom-plan');
       return;

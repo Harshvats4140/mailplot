@@ -211,6 +211,19 @@
     else dlg.setAttribute('open', '');
   };
 
+  // Capture referral code from ?ref=... and claim automatically once signed in
+  try {
+    const refParam = new URLSearchParams(location.search).get('ref');
+    if (refParam && refParam.length >= 6 && refParam.length <= 120) {
+      localStorage.setItem('mp_ref', refParam);
+    }
+    const pendingRef = localStorage.getItem('mp_ref');
+    if (pendingRef && typeof window.workspaceRequest === 'function' && typeof getCurrentUserId === 'function' && getCurrentUserId()) {
+      localStorage.removeItem('mp_ref');
+      void window.workspaceRequest('/api/referral/claim', { referrerId: pendingRef }).catch(() => {});
+    }
+  } catch {}
+
   const loadMotionPolish = () => {
     if (!document.getElementById('mp-ui-motion-css')) {
       const link = document.createElement('link');

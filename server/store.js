@@ -238,7 +238,10 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   function subscription(id) {
     const current = account(id);
     const plans = all('SELECT * FROM plans WHERE active=1 OR id=? ORDER BY price,quota',current.plan);
-    return { current, plans, used: usage(id) };
+    const bonusRow = get("SELECT payload FROM workspace WHERE owner=? AND kind='referral_bonus' AND id='total'", id);
+    const bonus = bonusRow ? (JSON.parse(bonusRow.payload) || {}) : {};
+    const bonusCredits = Math.max(0, Number(bonus.credits) || 0);
+    return { current, plans, used: usage(id), bonusCredits, referralCount: Math.max(0, Number(bonus.count) || 0) };
   }
   const configuredPlans = [
     ['free','Free',0,20,'20 emails each month. Essential templates.'],
@@ -524,13 +527,81 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
     },
     reserve(id,email,subject,campaign='',variant='') {
       return atomic(() => {
-        const {current,plans,used} = subscription(id);
-        if (used >= plans.find(p=>p.id===current.plan).quota) return null;
+        const {current,plans,used,bonusCredits = 0} = subscription(id);
+        const planQuota = plans.find(p=>p.id===current.plan).quota;
+        if (used >= planQuota + bonusCredits) return null;
         const key = randomUUID();
         run("INSERT INTO mail_events(id,owner,kind,email,subject,timestamp,campaign,variant) VALUES(?,?,'pending',?,?,?,?,?)",
           key,id,email,subject,new Date().toISOString(),campaign,variant);
         return key;
       });
+    },
+    isBounceSuppressed(ownerId, email) {
+      const key = String(email || '').trim().toLowerCase();
+      if (!ownerId || !key) return false;
+      const row = get("SELECT payload FROM workspace WHERE owner=? AND kind='bounce_state' AND id=?", ownerId, key);
+      if (!row) return false;
+      try { return Boolean(JSON.parse(row.payload)?.suppressed); } catch { return false; }
+    },
+    clearBounce(ownerId, email) {
+      const key = String(email || '').trim().toLowerCase();
+      if (!ownerId || !key) return;
+      const changes = run("DELETE FROM workspace WHERE owner=? AND kind='bounce_state' AND id=?", ownerId, key).changes;
+      if (changes) syncKvDelete(ownerId, 'bounce_state', key);
+    },
+    recordBounceFailure(ownerId, email) {
+      const key = String(email || '').trim().toLowerCase();
+      if (!ownerId || !key) return { count: 0, suppressed: false };
+      const existing = get("SELECT payload FROM workspace WHERE owner=? AND kind='bounce_state' AND id=?", ownerId, key);
+      let prev = { count: 0, suppressed: false };
+      if (existing) { try { prev = JSON.parse(existing.payload) || prev; } catch {} }
+      const nextCount = (Number(prev.count) || 0) + 1;
+      const suppressed = nextCount >= 3;
+      const value = { email: key, count: nextCount, suppressed, updatedAt: new Date().toISOString() };
+      run("INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload", ownerId, 'bounce_state', key, JSON.stringify(value));
+      syncKvUpsert(ownerId, 'bounce_state', key, value);
+      if (suppressed) {
+        const contactRow = get('SELECT id, data FROM directory WHERE owner=? AND LOWER(email)=?', ownerId, key);
+        if (contactRow) {
+          try {
+            const data = JSON.parse(contactRow.data) || {};
+            data.custom = { ...(data.custom || {}), bounced: true, bounceCount: nextCount };
+            run('UPDATE directory SET data=? WHERE id=?', JSON.stringify(data), contactRow.id);
+            syncContact(contactRow.id);
+          } catch {}
+        }
+      }
+      return value;
+    },
+    claimReferral(newUserId, referrerId) {
+      const ref = String(referrerId || '').trim();
+      if (!newUserId || !ref || ref === newUserId) return { ok: false, reason: 'invalid' };
+      const referrerAcc = get('SELECT id FROM accounts WHERE id=?', ref);
+      if (!referrerAcc) return { ok: false, reason: 'unknown_referrer' };
+      const existing = get("SELECT payload FROM workspace WHERE owner=? AND kind='referral_origin' AND id='meta'", newUserId);
+      if (existing) return { ok: false, reason: 'already_claimed' };
+      const meta = { referrerId: ref, claimedAt: new Date().toISOString(), rewarded: false };
+      run("INSERT INTO workspace VALUES(?,?,?,?)", newUserId, 'referral_origin', 'meta', JSON.stringify(meta));
+      syncKvUpsert(newUserId, 'referral_origin', 'meta', meta);
+      return { ok: true };
+    },
+    maybeRewardReferralOnSend(newUserId) {
+      if (!newUserId) return false;
+      const row = get("SELECT payload FROM workspace WHERE owner=? AND kind='referral_origin' AND id='meta'", newUserId);
+      if (!row) return false;
+      let meta = null;
+      try { meta = JSON.parse(row.payload); } catch { return false; }
+      if (!meta || meta.rewarded || !meta.referrerId || meta.referrerId === newUserId) return false;
+      const updatedMeta = { ...meta, rewarded: true, rewardedAt: new Date().toISOString() };
+      run("UPDATE workspace SET payload=? WHERE owner=? AND kind='referral_origin' AND id='meta'", JSON.stringify(updatedMeta), newUserId);
+      syncKvUpsert(newUserId, 'referral_origin', 'meta', updatedMeta);
+      const bonusRow = get("SELECT payload FROM workspace WHERE owner=? AND kind='referral_bonus' AND id='total'", meta.referrerId);
+      let bonus = { count: 0, credits: 0 };
+      if (bonusRow) { try { bonus = JSON.parse(bonusRow.payload) || bonus; } catch {} }
+      const nextBonus = { count: (Number(bonus.count) || 0) + 1, credits: (Number(bonus.credits) || 0) + 10, updatedAt: new Date().toISOString() };
+      run("INSERT INTO workspace VALUES(?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET payload=excluded.payload", meta.referrerId, 'referral_bonus', 'total', JSON.stringify(nextBonus));
+      syncKvUpsert(meta.referrerId, 'referral_bonus', 'total', nextBonus);
+      return true;
     },
     finish(key,success) {
       run("UPDATE mail_events SET kind=? WHERE id=? AND kind='pending'",success?'sent':'failed',key);
@@ -818,6 +889,15 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
     });
   };
   route('get','/api/subscription',false,req=>store.subscription(req.user.id));
+  app.post('/api/referral/claim', requireAuth, (req, res) => {
+    try {
+      const ref = String(req.body?.referrerId || '').trim().slice(0, 120);
+      const result = store.claimReferral(req.user.id, ref);
+      res.json({ success: true, ...result });
+    } catch {
+      res.status(400).json({ success: false, error: 'Could not apply referral code.' });
+    }
+  });
   route('post','/api/subscription/request',false,req=>{
     store.request(req.user.id,req.body.plan);
     const sub = store.subscription(req.user.id);

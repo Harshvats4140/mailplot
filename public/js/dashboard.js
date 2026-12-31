@@ -18,21 +18,62 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
   refreshAll();
+  loadDashboard();
 });
 
-async function refreshAll() {
+// The shared directory sync calls this whenever contacts change.
+function refreshAll() {
+  const members = STATE.members.filter(member => !member.is_deleted && !member.custom?.user_hidden);
+  document.getElementById('stat-contacts').textContent = members.length.toLocaleString();
+  const recent = document.getElementById('recent-contacts-list');
+  if (window.memberDirectoryLoaded || members.length) renderRecentSubscribers(members);
+  else if (recent) recent.setAttribute('aria-busy', 'true');
+}
+
+async function loadDashboard() {
+  const count = document.getElementById('stat-campaigns');
+  const updateCount = () => { count.textContent = STATE.campaigns.length.toLocaleString(); };
+  updateCount();
+  new MutationObserver(updateCount).observe(document.getElementById('topbar-campaign-select'), { childList: true });
   await loadSupabaseConfig();
   const client = initSupabaseClient();
   const user = (await client?.auth.getSession())?.data?.session?.user;
   const name = user?.user_metadata?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0];
   document.getElementById('hero-username').textContent = name ? ', ' + name : '';
-  const members = STATE.members.filter(member => !member.is_deleted);
-  document.getElementById('stat-contacts').textContent = members.length.toLocaleString();
-  const recent = document.getElementById('recent-contacts-list');
-  if (window.memberDirectoryLoaded || members.length) renderRecentSubscribers(members);
-  else if (recent) recent.setAttribute('aria-busy', 'true');
-  await Promise.all([fetchCampaignsFromSupabase(), fetchServerStats(), fetchAuditLogs(), renderSmtpInfo()]);
-  document.getElementById('stat-campaigns').textContent = STATE.campaigns.length.toLocaleString();
+  await Promise.all([fetchServerStats(), fetchAuditLogs(), renderSmtpInfo()]);
+  renderOnboardingChecklist();
+}
+
+function renderOnboardingChecklist() {
+  const existing = document.getElementById('mp-onboarding-card');
+  const hero = document.querySelector('.hero-banner') || document.querySelector('.stats-grid') || document.querySelector('main > *:first-child');
+  if (!hero) return;
+  const emailConnected = Boolean(window._mpEmailConnected);
+  const hasMembers = STATE.members.some(m => !m.is_deleted && !m.custom?.user_hidden);
+  const hasSent = Number(window._mpTotalSent || 0) > 0;
+  if (emailConnected && hasMembers && hasSent) {
+    existing?.remove();
+    return;
+  }
+  const doneCount = [emailConnected, hasMembers, hasSent].filter(Boolean).length;
+  const step = (done, label, href, cta) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:${done ? 'rgba(34,197,94,0.08)' : 'var(--bg,#f8fafc)'};border:1px solid ${done ? 'rgba(34,197,94,0.28)' : 'var(--border,#e5e7eb)'}">
+    <span style="font-size:13.5px;color:${done ? 'var(--green,#16a34a)' : 'var(--text,#111827)'};text-decoration:${done ? 'line-through' : 'none'}">${done ? '✓ ' : '○ '}${label}</span>
+    ${done ? '<span style="font-size:12px;font-weight:700;color:var(--green,#16a34a)">Done</span>' : `<a class="btn btn-outline btn-sm" href="${href}">${cta}</a>`}
+  </div>`;
+  const card = existing || document.createElement('section');
+  card.id = 'mp-onboarding-card';
+  card.className = 'panel';
+  card.style.cssText = 'margin:0 0 16px;padding:16px 18px;border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--bg2,#fff);';
+  card.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+      <strong style="font-size:14.5px;color:var(--text,#111827)">Quick start checklist (${doneCount}/3 complete)</strong>
+      <span style="font-size:12px;color:var(--text2,#64748b)">Hides automatically when done</span>
+    </div>
+    <div style="display:grid;gap:8px">
+      ${step(emailConnected, '1. Connect your email (Gmail, Outlook, Zoho, or SMTP)', 'setting.html#email', 'Connect')}
+      ${step(hasMembers, '2. Add your first member or import CSV', 'members.html', 'Add member')}
+      ${step(hasSent, '3. Design & send your first campaign', 'composer.html', 'Open Composer')}
+    </div>`;
+  if (!existing) hero.after(card);
 }
 
 // Populate sending connection details dynamically from server settings
@@ -46,6 +87,7 @@ async function renderSmtpInfo() {
       const data = await res.json();
       if (data.success && data.settings) {
         const s = data.settings;
+        window._mpEmailConnected = Boolean(s.outlookConnected || s.zohoConnected || s.gmailConnected || s.smtpHost);
         if (s.outlookConnected && (s.sendMethod === 'outlook-oauth' || (!s.gmailConnected && !s.zohoConnected))) {
           host = 'Outlook';
           port = 'Connected';
@@ -84,7 +126,7 @@ function renderRecentSubscribers(members) {
     el.innerHTML = '<div class="empty-state"><i class="fa-solid fa-users" aria-hidden="true"></i><strong>No members yet</strong><p>Add contacts to see your newest subscribers here.</p><a class="btn btn-outline btn-sm" href="members.html">Add members</a></div>';
     return;
   }
-  const newestList = members.slice(-5).reverse();
+  const newestList = members.slice().sort((a, b) => String(b.added || '').localeCompare(a.added || '')).slice(0, 5);
 
   el.innerHTML = newestList.map(m => {
     const initials = (m.name || '?').trim().split(/\s+/).map(x => x[0]).join('').substring(0, 2).toUpperCase();
@@ -120,6 +162,7 @@ async function fetchServerStats() {
     if (!data.success) throw new Error('No statistics');
     const logs = data.logs || [];
     const sent = data.summary.totalSent;
+    window._mpTotalSent = Number(sent) || 0;
     const total = sent + logs.filter(log => log.type === 'failed').length;
     document.getElementById('stat-sent').textContent = sent.toLocaleString();
     document.getElementById('stat-rate').textContent = total ? Math.round(sent / total * 100) + '%' : '—';
@@ -131,35 +174,27 @@ async function fetchServerStats() {
   }
 }
 
-// Group logs by subject to build campaign-level statistics
+// Prefer campaign identity so reused subjects stay separate.
 function getCampaignsFromLogs(logs) {
   const cmap = new Map();
-  // Reverse to traverse oldest first (capturing the earliest dispatch date)
-  const sortedLogs = logs.slice().reverse();
-
-  sortedLogs.forEach(l => {
-    if (!l.subject) return;
-    const key = l.subject;
+  logs.forEach(l => {
+    const key = l.campaign ? 'campaign:' + l.campaign : 'subject:' + l.subject;
     if (!cmap.has(key)) {
       cmap.set(key, {
-        name: key,
-        subject: key,
+        name: l.subject || '(No subject)',
         recipients: 0,
-        sent: 0,
         opened: 0,
-        clicked: 0,
-        created: l.timestamp ? new Date(l.timestamp).toLocaleDateString('en', { month: 'short', day: 'numeric' }) : 'N/A',
-        timestamp: l.timestamp ? new Date(l.timestamp).getTime() : 0
+        created: '—',
+        timestamp: 0
       });
     }
     const camp = cmap.get(key);
-    if (l.type === 'sent') {
-      camp.recipients++;
-      camp.sent++;
-    } else if (l.type === 'open') {
-      camp.opened++;
-    } else if (l.type === 'click') {
-      camp.clicked++;
+    if (l.type === 'sent') camp.recipients++;
+    if (l.type === 'open') camp.opened++;
+    if ((l.type === 'sent' || l.type === 'failed') && Date.parse(l.timestamp) > camp.timestamp) {
+      camp.timestamp = Date.parse(l.timestamp);
+      camp.created = new Date(camp.timestamp).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+      camp.name = l.subject || '(No subject)';
     }
   });
 
@@ -346,7 +381,7 @@ function renderCalendar() {
   for (let d = 1; d <= daysInMonth; d++) {
     const isToday = year === today.getFullYear() && month === today.getMonth() && d === today.getDate();
 
-    html += `<div class="cal-day${isToday ? ' today' : ''}">${d}</div>`;
+    html += `<div class="cal-day${isToday ? ' today' : ''}"${isToday ? ' aria-current="date"' : ''}>${d}</div>`;
   }
   const remaining = (7 - (firstDay + daysInMonth) % 7) % 7;
   for (let i = 1; i <= remaining; i++) html += `<div class="cal-day other-month">${i}</div>`;
@@ -354,59 +389,3 @@ function renderCalendar() {
   grid.innerHTML = html;
 }
 
-// Helper functions
-function avatarColor(name) {
-  const colors = ['#1f6feb', '#238636', '#d29922', '#a371f7', '#da3633', '#39c5cf', '#f76791', '#fb8500'];
-  let h = 0; for (let c of (name || '?')) h = (h << 5) - h + c.charCodeAt(0);
-  return colors[Math.abs(h) % colors.length];
-}
-function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-
-// Simple toast notification system
-function showToast(msg, type = 'success') {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
-  const t = document.createElement('div');
-  t.className = `toast ${type}`;
-  t.style.opacity = '0';
-  t.style.transform = 'translateY(10px)';
-  t.style.background = 'var(--surface)';
-  t.style.border = '1px solid var(--border2)';
-  t.style.borderRadius = 'var(--r)';
-  t.style.padding = '0.75rem 1rem';
-  t.style.fontSize = '0.8rem';
-  t.style.display = 'flex';
-  t.style.alignItems = 'center';
-  t.style.gap = '0.5rem';
-  t.style.pointerEvents = 'all';
-  t.style.cursor = 'pointer';
-  t.style.transition = 'all 0.3s ease';
-
-  const icon = document.createElement('i');
-  icon.className = type === 'error' ? 'fa-solid fa-circle-xmark'
-    : type === 'warning' ? 'fa-solid fa-triangle-exclamation'
-    : type === 'info' ? 'fa-solid fa-circle-info'
-    : 'fa-solid fa-circle-check';
-  icon.style.color = type === 'error' ? 'var(--red)'
-    : type === 'warning' ? 'var(--gold)'
-    : type === 'info' ? 'var(--accent)'
-    : 'var(--green)';
-  const label = document.createElement('span');
-  label.style.color = 'var(--text)';
-  label.textContent = String(msg);
-  t.append(icon, label);
-  container.appendChild(t);
-
-  setTimeout(() => {
-    t.style.opacity = '1';
-    t.style.transform = 'translateY(0)';
-  }, 50);
-
-  const dismiss = () => {
-    t.style.opacity = '0';
-    t.style.transform = 'translateY(10px)';
-    setTimeout(() => t.remove(), 300);
-  };
-  t.addEventListener('click', dismiss);
-  setTimeout(dismiss, 3500);
-}

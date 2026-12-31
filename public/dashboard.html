@@ -101,7 +101,7 @@
         </section>
         <section class="card">
           <div class="card-header">
-            <h2 id="cal-month-label"></h2>
+            <h2 id="cal-month-label" aria-live="polite"></h2>
             <button type="button" class="icon-btn" id="cal-prev" aria-label="Previous month">‹</button>
             <button type="button" class="icon-btn" id="cal-next" aria-label="Next month">›</button>
           </div>
@@ -112,7 +112,7 @@
   </main>
 
   <!-- Toast system -->
-  <div id="toast-container" style="position:fixed;bottom:2.5rem;right:1.5rem;z-index:9999;display:flex;flex-direction:column;gap:0.5rem;pointer-events:none;"></div>
+  <div class="toast" id="toast"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span id="toast-msg"></span></div>
 
   <!-- Scripts -->
   <script src="assets/supabase.js"></script>

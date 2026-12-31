@@ -34,7 +34,7 @@
   </header>
 
   <!-- ══ APP BODY ══ -->
-  <div class="page-scroll">
+  <main class="page-scroll">
 
     <div class="stats-page">
       
@@ -174,7 +174,7 @@
           <div style="display:flex;gap:0.6rem;align-items:center">
             <div class="search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="activity-search" aria-label="Search delivery log" placeholder="Search recipient or subject…">
+              <input type="search" id="activity-search" aria-label="Search delivery log" placeholder="Search recipient or subject…">
             </div>
             <div style="display:flex;gap:2px">
               <button type="button" class="btn btn-sm btn-outline feed-filter active" data-filter="all">All</button>
@@ -199,10 +199,11 @@
             <tbody id="activity-feed-body" aria-busy="true"><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line skeleton-name"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line skeleton-short"></span></td></tr><tr class="skeleton-row" aria-hidden="true"><td colspan="4"><span class="skeleton skeleton-line"></span></td></tr></tbody>
           </table>
         </div>
+        <button type="button" class="btn btn-outline" id="feed-more" aria-controls="activity-feed-body" hidden>Show more</button>
       </div>
 
     </div>
-  </div>
+  </main>
 
   <!-- Toast Notification -->
   <div class="toast" id="toast">

@@ -33,23 +33,24 @@
       <span aria-current="page">Composer</span>
     </div>
     <div class="topbar-right">
-      <button type="button" class="btn btn-outline" id="btn-ai-agent" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Writer</span></button>
+      <button type="button" class="btn btn-outline" id="btn-ai-agent" aria-label="AI Writer" title="Write an email with Pilot AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Writer</span></button>
       <details class="list-tools composer-tools">
         <summary class="btn btn-outline" aria-label="More composer actions" title="More actions">
           <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#ellipsis"/></svg>
         </summary>
         <div>
+          <button type="button" id="btn-save-custom-template"><i class="fa-solid fa-bookmark"></i>Save as template</button>
           <button type="button" id="pilot-publish"><i class="fa-solid fa-cloud-arrow-up"></i>Publish design</button>
           <button type="button" id="pilot-subject"><i class="fa-solid fa-wand-magic-sparkles"></i>Subject ideas</button>
           <button type="button" id="pilot-history"><i class="fa-solid fa-clock"></i>Version history</button>
           <button type="button" id="pilot-dark"><i class="fa-solid fa-moon"></i>Dark preview</button>
           <button type="button" id="btn-open-sig-editor"><i class="fa-solid fa-signature"></i>Edit signature</button>
-          <button type="button" id="btn-composer-test-send"><i class="fa-solid fa-flask"></i>Send test email</button>
           <button type="button" id="btn-download-html"><i class="fa-solid fa-download"></i>Download HTML</button>
           <button type="button" id="btn-export-csv"><i class="fa-solid fa-download"></i>Export members</button>
         </div>
       </details>
-      <button type="button" class="btn btn-primary" id="btn-quick-send" title="Review and send your campaign"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Send</span></button>
+      <button type="button" class="btn btn-outline" id="btn-composer-test-send" aria-label="Send test email" title="Send a quick test email to yourself"><i class="fa-solid fa-flask"></i><span>Send test</span></button>
+      <button type="button" class="btn btn-primary" id="btn-quick-send" aria-label="Review and send" title="Review and send your campaign"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg><span>Review &amp; send</span></button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
     </div>
   </header>
@@ -59,7 +60,7 @@
   <div class="app-body">
 
     <!-- ══ TAB 1: COMPOSER ══ -->
-    <div class="composer-panes" aria-label="Composer panels">
+    <div class="composer-panes" role="group" aria-label="Composer panels">
       <button type="button" data-pane="editor" aria-pressed="true">Editor</button>
       <button type="button" data-pane="preview" aria-pressed="false">Preview</button>
       <button type="button" data-pane="members" aria-pressed="false">Members</button>
@@ -93,9 +94,9 @@
                 style="color:#f25c6e"></i><span>Reminder</span></button>
           </div>
 
-          <div class="sec-head">Banner</div>
-          <div class="field">
-            <label>Banner Theme</label>
+          <div class="sec-head cp-template-only">Banner</div>
+          <div class="field cp-template-only">
+            <label for="select-banner">Banner Theme</label>
             <select id="select-banner">
               <option value="https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=600">Tech Conference
               </option>
@@ -112,53 +113,58 @@
               <option value="custom">Custom URL…</option>
             </select>
           </div>
-          <div class="field" id="custom-banner-field" style="display:none">
-            <label>Custom Banner URL</label>
-            <input type="text" id="input-banner-url" placeholder="https://…">
+          <div class="field cp-template-only" id="custom-banner-field" style="display:none">
+            <label for="input-banner-url">Custom Banner URL</label>
+            <input type="text" id="input-banner-url" inputmode="url" placeholder="https://…">
           </div>
         </div>
 
         <!-- CONTENT TAB (Default — simplest path first!) -->
         <div class="stab-panel active" id="stab-content">
+          <div id="cp-html-note" hidden>
+            <p>This draft uses custom HTML. Edit its content in the HTML editor or switch to the form to rebuild it.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="cp-edit-html">Edit HTML</button>
+            <button type="button" class="btn btn-outline btn-sm" id="cp-use-form">Use form</button>
+          </div>
           <div class="sec-head">Your Email</div>
           <div class="field">
-            <label>Subject Line</label>
+            <label for="input-subject">Subject Line</label>
             <input type="text" id="input-subject" value="Quick update for you, {{Name}}" placeholder="e.g. Monthly update from our team">
           </div>
-          <div class="field">
-            <label>Headline</label>
+          <div class="field cp-template-only">
+            <label for="input-title">Headline</label>
             <input type="text" id="input-title" value="Write a headline that grabs attention" placeholder="Short, clear email title">
           </div>
-          <div class="field">
-            <label>Message Body</label>
+          <div class="field cp-template-only">
+            <label for="input-body">Message Body</label>
             <textarea id="input-body" rows="5" placeholder="Write your main message here...">Share your main message here in a few short sentences.
 
 Use {{Name}} to personalize the email for each recipient and keep your call to action clear.</textarea>
           </div>
 
-          <details class="cp-fold">
+          <details class="cp-fold cp-template-only">
             <summary>Optional: Greeting &amp; Preheader</summary>
             <div class="cp-fold-body">
               <div class="field">
-                <label>Greeting</label>
+                <label for="input-greeting">Greeting</label>
                 <input type="text" id="input-greeting" value="Hi {{Name}},">
               </div>
               <div class="field">
-                <label>Preheader Text <span style="color:var(--text2);font-weight:400">(inbox snippet)</span></label>
-                <input type="text" id="input-preheader" value="Here's the latest news and updates — take a look.">
+                <label for="input-preheader">Preheader Text <span style="color:var(--text2);font-weight:400">(inbox snippet)</span></label>
+                <input type="text" id="input-preheader" placeholder="Short inbox preview">
               </div>
             </div>
           </details>
 
-          <details class="cp-fold">
+          <details class="cp-fold cp-template-only">
             <summary>Optional: Button (CTA)</summary>
             <div class="cp-fold-body">
-              <div class="field"><label>Button Text</label><input type="text" id="input-btn-text" value="Learn More"></div>
-              <div class="field"><label>Button URL</label><input type="text" id="input-btn-url" value="https://example.com"></div>
+              <div class="field"><label for="input-btn-text">Button Text</label><input type="text" id="input-btn-text" value="Learn More"></div>
+              <div class="field"><label for="input-btn-url">Button URL</label><input type="text" id="input-btn-url" inputmode="url" value="https://example.com"></div>
             </div>
           </details>
 
-          <details class="cp-fold">
+          <details class="cp-fold cp-template-only">
             <summary>Optional: Event Details Block</summary>
             <div class="cp-fold-body">
               <div class="toggle-row">
@@ -166,12 +172,12 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
               </div>
               <div id="event-details-fields">
                 <div class="field-row">
-                  <div class="field"><label>Date</label><input type="text" id="input-event-date" value="Saturday, June 14, 2026"></div>
-                  <div class="field"><label>Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM"></div>
+                  <div class="field"><label for="input-event-date">Date</label><input type="text" id="input-event-date" value="Saturday, June 14, 2026"></div>
+                  <div class="field"><label for="input-event-time">Time</label><input type="text" id="input-event-time" value="6:00 PM – 9:00 PM"></div>
                 </div>
-                <div class="field"><label>Location / Venue</label><input type="text" id="input-event-location" value="Your Venue or Meeting Link"></div>
+                <div class="field"><label for="input-event-location">Location / Venue</label><input type="text" id="input-event-location" value="Your Venue or Meeting Link"></div>
                 <div class="field">
-                  <label>Agenda (one per line)</label>
+                  <label for="input-event-agenda">Agenda (one per line)</label>
                   <textarea id="input-event-agenda" rows="3">6:00 PM — Doors Open & Registration
 7:00 PM — Keynote Address
 8:30 PM — Networking & Refreshments</textarea>
@@ -181,7 +187,7 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
           </details>
 
           <div class="sec-head">Signature</div>
-          <div class="field"><label>Closing Line</label><input type="text" id="input-signature"
+          <div class="field"><label for="input-signature">Closing Line</label><input type="text" id="input-signature"
               value="Best regards, Your Name" placeholder="Best regards, Your Name"></div>
           <div class="toggle-row" style="margin-bottom:0.5rem">
             <label><input type="checkbox" id="toggle-org-signature"> Include signature card</label>
@@ -190,7 +196,7 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
             <summary style="color:var(--accent)"><i class="fa-solid fa-signature" style="margin-right:0.35rem"></i> Customize Signature Here</summary>
             <div class="cp-fold-body">
               <div class="field" style="margin:0">
-                <label>Card Layout</label>
+                <label for="csig-layout">Card Layout</label>
                 <select id="csig-layout">
                   <option value="accent">Accent Bar (Recommended)</option>
                   <option value="horizontal">Classic Horizontal</option>
@@ -198,15 +204,15 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
                 </select>
               </div>
               <div class="field-row" style="margin:0">
-                <div class="field" style="margin:0"><label>Full Name</label><input type="text" id="csig-name" placeholder="Your Name"></div>
-                <div class="field" style="margin:0"><label>Role / Title</label><input type="text" id="csig-role" placeholder="Your Role"></div>
+                <div class="field" style="margin:0"><label for="csig-name">Full Name</label><input type="text" id="csig-name" placeholder="Your Name"></div>
+                <div class="field" style="margin:0"><label for="csig-role">Role / Title</label><input type="text" id="csig-role" placeholder="Your Role"></div>
               </div>
               <div class="field-row" style="margin:0">
-                <div class="field" style="margin:0"><label>Phone</label><input type="text" id="csig-phone" placeholder="+1 555 0100"></div>
-                <div class="field" style="margin:0"><label>Email</label><input type="email" id="csig-email" placeholder="you@domain.com"></div>
+                <div class="field" style="margin:0"><label for="csig-phone">Phone</label><input type="text" id="csig-phone" inputmode="tel" placeholder="+1 555 0100"></div>
+                <div class="field" style="margin:0"><label for="csig-email">Email</label><input type="email" id="csig-email" placeholder="you@domain.com"></div>
               </div>
-              <div class="field" style="margin:0"><label>Website</label><input type="text" id="csig-website" placeholder="https://example.com"></div>
-              <div class="field" style="margin:0"><label>Accent Color</label><input type="color" id="csig-color" value="#1f6feb" style="height:34px;width:56px;padding:2px;border-radius:8px;cursor:pointer"></div>
+              <div class="field" style="margin:0"><label for="csig-website">Website</label><input type="text" id="csig-website" placeholder="https://example.com"></div>
+              <div class="field" style="margin:0"><label for="csig-color">Accent Color</label><input type="color" id="csig-color" value="#1f6feb" style="height:34px;width:56px;padding:2px;border-radius:8px;cursor:pointer"></div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-top:0.2rem">
                 <button type="button" class="btn btn-primary btn-sm" id="btn-save-csig" style="flex:1"><i class="fa-solid fa-floppy-disk"></i> Save as Default</button>
                 <a href="setting.html#sender" style="font-size:0.72rem;color:var(--text2);white-space:nowrap">More →</a>
@@ -217,9 +223,9 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
           <details class="cp-fold">
             <summary>Optional: Footer Note &amp; Organization</summary>
             <div class="cp-fold-body">
-              <div class="field"><label>Footer Note</label><textarea id="input-footer-text" rows="2">You're receiving this email because you subscribed. {{Email}}</textarea></div>
-              <div class="field"><label>Organization Name</label><input type="text" id="input-org-name" value="Your Organization"></div>
-              <div class="field"><label>Website URL</label><input type="text" id="input-org-url" value="https://example.com"></div>
+              <div class="field"><label for="input-footer-text">Footer Note</label><textarea id="input-footer-text" rows="2">You're receiving this email because you subscribed. {{Email}}</textarea></div>
+              <div class="field"><label for="input-org-name">Organization Name</label><input type="text" id="input-org-name" value="Your Organization"></div>
+              <div class="field"><label for="input-org-url">Website URL</label><input type="text" id="input-org-url" inputmode="url" value="https://example.com"></div>
             </div>
           </details>
         </div>
@@ -228,15 +234,15 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
         <div class="stab-panel" id="stab-style">
           <div class="sec-head">Button Color</div>
           <div class="color-row" style="margin-bottom:0.8rem">
-            <div class="c-dot active" data-color="#4f8ef7" style="background:#4f8ef7" title="Blue"></div>
-            <div class="c-dot" data-color="#238636" style="background:#238636" title="Green"></div>
-            <div class="c-dot" data-color="#d29922" style="background:#d29922" title="Gold"></div>
-            <div class="c-dot" data-color="#a78bfa" style="background:#a78bfa" title="Purple"></div>
-            <div class="c-dot" data-color="#f25c6e" style="background:#f25c6e" title="Red"></div>
-            <div class="c-dot" data-color="#22d3ee" style="background:#22d3ee" title="Teal"></div>
-            <div class="c-dot" data-color="#0b2240" style="background:#0b2240" title="Navy"></div>
-            <div class="c-dot" data-color="#fb8500" style="background:#fb8500" title="Orange"></div>
-            <input type="color" id="custom-btn-color" value="#4f8ef7" title="Custom">
+            <button type="button" class="c-dot active" data-color="#4f8ef7" style="background:#4f8ef7" title="Blue button"></button>
+            <button type="button" class="c-dot" data-color="#238636" style="background:#238636" title="Green button"></button>
+            <button type="button" class="c-dot" data-color="#d29922" style="background:#d29922" title="Gold button"></button>
+            <button type="button" class="c-dot" data-color="#a78bfa" style="background:#a78bfa" title="Purple button"></button>
+            <button type="button" class="c-dot" data-color="#f25c6e" style="background:#f25c6e" title="Red button"></button>
+            <button type="button" class="c-dot" data-color="#22d3ee" style="background:#22d3ee" title="Teal button"></button>
+            <button type="button" class="c-dot" data-color="#0b2240" style="background:#0b2240" title="Navy button"></button>
+            <button type="button" class="c-dot" data-color="#fb8500" style="background:#fb8500" title="Orange button"></button>
+            <input type="color" id="custom-btn-color" value="#4f8ef7" title="Custom button color">
           </div>
 
           <div class="sec-head">Email Background</div>
@@ -250,11 +256,11 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
 
           <div class="sec-head">Accent Color</div>
           <div class="color-row" style="margin-bottom:0.8rem">
-            <div class="c-dot accent-dot active" data-color="#4f8ef7" style="background:#4f8ef7"></div>
-            <div class="c-dot accent-dot" data-color="#238636" style="background:#238636"></div>
-            <div class="c-dot accent-dot" data-color="#d29922" style="background:#d29922"></div>
-            <div class="c-dot accent-dot" data-color="#a78bfa" style="background:#a78bfa"></div>
-            <div class="c-dot accent-dot" data-color="#f25c6e" style="background:#f25c6e"></div>
+            <button type="button" class="c-dot accent-dot active" data-color="#4f8ef7" style="background:#4f8ef7" title="Blue accent"></button>
+            <button type="button" class="c-dot accent-dot" data-color="#238636" style="background:#238636" title="Green accent"></button>
+            <button type="button" class="c-dot accent-dot" data-color="#d29922" style="background:#d29922" title="Gold accent"></button>
+            <button type="button" class="c-dot accent-dot" data-color="#a78bfa" style="background:#a78bfa" title="Purple accent"></button>
+            <button type="button" class="c-dot accent-dot" data-color="#f25c6e" style="background:#f25c6e" title="Red accent"></button>
             <input type="color" id="custom-accent-color" value="#4f8ef7" title="Custom accent">
           </div>
 
@@ -357,7 +363,7 @@ Use {{Name}} to personalize the email for each recipient and keep your call to a
         <div class="member-search-wrap">
           <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="composer-member-search" placeholder="Search members…">
+            <input type="search" id="composer-member-search" aria-label="Search members" placeholder="Search members…">
           </div>
         </div>
         <div class="member-list" id="composer-member-list">

@@ -231,6 +231,14 @@ function createSendRouter(store, requireAuth, sendLimiter) {
       }
     }
 
+    if (id !== 'test' && store.isBounceSuppressed(req.user.id, to)) {
+      return res.status(422).json({
+        success: false,
+        code: 'BOUNCE_SUPPRESSED',
+        error: 'Skipped — this address bounced 3 times and is suppressed to protect your sender reputation.'
+      });
+    }
+
     const eventId = store.reserve(req.user.id, to, subject, campaignId || '');
     if (!eventId) {
       return res.status(429).json({
@@ -241,7 +249,14 @@ function createSendRouter(store, requireAuth, sendLimiter) {
     }
 
     const respond = (status, result) => {
-      store.finish(eventId, result.success === true);
+      const ok = result.success === true;
+      store.finish(eventId, ok);
+      if (ok) {
+        try { store.clearBounce(req.user.id, to); } catch {}
+        if (id !== 'test') { try { store.maybeRewardReferralOnSend(req.user.id); } catch {} }
+      } else if (id !== 'test') {
+        try { store.recordBounceFailure(req.user.id, to); } catch {}
+      }
       return res.status(status).json(result);
     };
 

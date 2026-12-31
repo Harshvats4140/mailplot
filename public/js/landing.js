@@ -8,8 +8,13 @@ const toggle = document.getElementById('nav-toggle');
 function setNavigation(open) {
   menu.classList.toggle('expanded', open);
   toggle.setAttribute('aria-expanded', String(open));
+  if (open) menu.querySelector('a')?.focus({ preventScroll: true });
 }
 toggle.addEventListener('click', () => setNavigation(!menu.classList.contains('expanded')));
+window.matchMedia('(max-width: 760px)').addEventListener('change', () => setNavigation(false));
+document.addEventListener('focusin', event => {
+  if (!menu.contains(event.target) && !toggle.contains(event.target)) setNavigation(false);
+});
 document.addEventListener('click', event => {
   if (!toggle.contains(event.target)) setNavigation(false);
 });
