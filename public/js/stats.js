@@ -292,7 +292,37 @@ async function clearAllStats() {
 }
 
 // ── INITIALIZE ─────────────────────────────────────────────
+function exportStatsCSV() {
+  const rows = allDeliveryLogs.filter(l => trackingUnlocked || (l.type !== 'open' && l.type !== 'click'));
+  if (!rows.length) {
+    if (typeof showToast === 'function') showToast('No delivery data to export yet.', 'warn');
+    return;
+  }
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  let csv = 'email,status,subject,url,timestamp\n';
+  for (const l of rows) {
+    csv += [q(l.email), q(l.type), q(l.subject), q(l.url || ''), q(l.timestamp ? new Date(l.timestamp).toISOString() : '')].join(',') + '\n';
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mailpilot_analytics_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  if (typeof showToast === 'function') showToast('Analytics CSV exported!');
+}
+
 function initStats() {
+  const refreshBtn = document.getElementById('btn-refresh-stats');
+  if (refreshBtn && !document.getElementById('btn-export-stats-csv')) {
+    const expBtn = document.createElement('button');
+    expBtn.type = 'button';
+    expBtn.id = 'btn-export-stats-csv';
+    expBtn.className = 'btn btn-outline btn-sm';
+    expBtn.innerHTML = '<i class="fa-solid fa-download"></i> Export CSV';
+    expBtn.addEventListener('click', exportStatsCSV);
+    refreshBtn.before(expBtn);
+  }
   fetchStats();
 
   document.getElementById('btn-refresh-stats')?.addEventListener('click', fetchStats);

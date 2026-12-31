@@ -224,6 +224,33 @@
     }
   } catch {}
 
+  const showExpiryBanner = async () => {
+    try {
+      if (!document.getElementById('mp-sidebar')) return;
+      if (sessionStorage.getItem('mp_expiry_dismissed') === '1') return;
+      if (document.getElementById('mp-expiry-banner')) return;
+      if (typeof window.workspaceRequest !== 'function') return;
+      const sub = await window.workspaceRequest('/api/subscription').catch(() => null);
+      const cur = sub?.current;
+      if (!cur || cur.plan === 'free' || !cur.expires) return;
+      const msLeft = Number(cur.expires) - Date.now();
+      const daysLeft = Math.ceil(msLeft / 86400000);
+      if (daysLeft < 0 || daysLeft > 3) return;
+      const host = document.querySelector('.app-body') || document.body;
+      const b = document.createElement('div');
+      b.id = 'mp-expiry-banner';
+      b.setAttribute('role', 'status');
+      b.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;background:#fef3c7;border-bottom:1px solid #f59e0b;color:#78350f;font-size:13px;z-index:15;';
+      b.innerHTML = `<span><strong>Heads up:</strong> Your paid plan expires in <strong>${daysLeft <= 0 ? 'less than 24 hours' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`}</strong>. Renew now to keep all features unlocked.</span>
+        <span style="display:flex;gap:8px;align-items:center"><a class="btn btn-primary btn-sm" href="plans.html">Renew plan</a><button type="button" id="mp-expiry-close" aria-label="Dismiss" style="border:0;background:transparent;color:#78350f;font-size:18px;cursor:pointer;line-height:1">&times;</button></span>`;
+      host.prepend(b);
+      b.querySelector('#mp-expiry-close')?.addEventListener('click', () => {
+        sessionStorage.setItem('mp_expiry_dismissed', '1');
+        b.remove();
+      });
+    } catch {}
+  };
+
   const loadMotionPolish = () => {
     if (!document.getElementById('mp-ui-motion-css')) {
       const link = document.createElement('link');
@@ -271,6 +298,7 @@
     addAscentCircleLinks();
     setTimeout(addWorkspaceFooter, 0);
     setTimeout(showCookieConsent, 400);
+    setTimeout(showExpiryBanner, 1200);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
   else initialize();

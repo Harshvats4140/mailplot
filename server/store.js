@@ -875,6 +875,56 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
       res.json({ success: true, ...activated });
     } catch (error) { res.status(error.status || 400).json({ success: false, error: error.message }); }
   });
+  app.post('/api/subscription/razorpay/webhook', (req, res) => {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) return res.status(503).json({ success: false, error: 'Webhook secret not configured.' });
+    try {
+      const sig = String(req.headers['x-razorpay-signature'] || '');
+      const raw = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(req.body || {});
+      const expected = createHmac('sha256', webhookSecret).update(raw).digest();
+      let actual;
+      try { actual = Buffer.from(sig, 'hex'); } catch { return res.status(400).json({ success: false, error: 'Invalid signature.' }); }
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+        return res.status(400).json({ success: false, error: 'Invalid webhook signature.' });
+      }
+      if (req.body?.event !== 'payment.captured') {
+        return res.json({ success: true, ignored: true });
+      }
+      const entity = req.body?.payload?.payment?.entity || {};
+      const notes = entity.notes || {};
+      const userId = String(notes.userId || '').trim();
+      const planId = String(notes.planId || '').trim();
+      const orderId = String(entity.order_id || '').trim();
+      const paymentId = String(entity.id || '').trim();
+      if (!userId || !planId || !orderId || !paymentId) {
+        return res.status(400).json({ success: false, error: 'Missing payment metadata.' });
+      }
+      const activated = store.activatePaidPlan(userId, planId, orderId, paymentId);
+      const paidPlan = activated.plans.find(p => p.id === planId);
+      const userEmail = activated.current?.email || entity.email || '';
+      if (userEmail) {
+        const { sendPaymentReceiptEmail, sendOwnerNotification } = require('./lib/welcomeEmail');
+        void sendPaymentReceiptEmail(store, {
+          to: userEmail,
+          userName: userEmail.split('@')[0] || 'there',
+          planName: paidPlan?.name || planId,
+          amount: paidPlan?.price || 0,
+          expiresAt: activated.current?.expires || null,
+          paymentId
+        });
+        void sendOwnerNotification(store, {
+          subject: `[MailPilot Webhook Payment] ${userEmail} upgraded to ${paidPlan?.name || planId}`,
+          html: `<p>Razorpay webhook activated <strong>${String(paidPlan?.name || planId).replace(/</g, '&lt;')}</strong> for <strong>${String(userEmail).replace(/</g, '&lt;')}</strong> (Payment ID: <code>${String(paymentId).replace(/</g, '&lt;')}</code>).</p>`
+        });
+      }
+      return res.json({ success: true, activated: true });
+    } catch (err) {
+      // Already activated via /verify is safe to acknowledge with 200 so Razorpay stops retrying
+      if (err?.status === 409) return res.json({ success: true, alreadyActivated: true });
+      logger.warn('razorpay_webhook_failed', { error_name: err?.name || 'Error' });
+      return res.status(500).json({ success: false, error: 'Webhook processing failed.' });
+    }
+  });
   const route = (method,path,admin,operation) => {
     app[method](path,requireAuth,async (req,res) => {
       try {

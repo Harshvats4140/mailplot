@@ -529,6 +529,7 @@ function renderMemberRows(rows) {
     }
     const m = member;
     const isUnsubscribed = m.custom && m.custom.unsubscribed === true;
+    const isBounced = m.custom && m.custom.bounced === true;
     return `<tr class="member-virtual-row">
       <td><input type="checkbox" aria-label="Select member" class="row-cb" data-id="${esc(String(m.id))}"></td>
       <td><div class="td-avatar">
@@ -539,10 +540,12 @@ function renderMemberRows(rows) {
       <td style="color:var(--text2)">${esc(m.college || String.fromCharCode(8212))}</td>
       <td style="color:var(--text2)">${window.contactPhoneMarkup(m.phone)}</td>
       <td>${m.group ? `<span class="group-pill" style="background:${avatarColor(m.group)}22;color:${avatarColor(m.group)}">${esc(m.group)}</span>` : ''}</td>
-      <td><span data-action="toggleMemberSubscription" style="cursor:pointer;user-select:none" class="status-pill ${isUnsubscribed ? 'unsubscribed' : 'subscribed'}">
+      <td>${isBounced
+        ? `<span class="status-pill unsubscribed" title="Suppressed after repeated delivery failures"><i class="fa-solid fa-triangle-exclamation"></i> Bounced</span>`
+        : `<span data-action="toggleMemberSubscription" style="cursor:pointer;user-select:none" class="status-pill ${isUnsubscribed ? 'unsubscribed' : 'subscribed'}">
         <i class="fa-solid ${isUnsubscribed ? 'fa-user-slash' : 'fa-check-circle'}"></i>
         ${isUnsubscribed ? 'Unsubscribed' : 'Subscribed'}
-      </span></td>
+      </span>`}</td>
       <td><div class="td-actions">
         ${m.is_deleted ? `
           <button type="button" class="tbl-btn edit" data-action="restoreMember" title="Restore Member"><i class="fa-solid fa-arrow-rotate-left"></i></button>
