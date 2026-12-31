@@ -243,11 +243,14 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 #scheduled-list-card { margin-top: 18px; }
 .broadcast-actions .btn { min-height: 42px; font-size: 14px; padding: 10px 14px; }
 .logs-terminal .log-line.info, .logs-terminal .log-ts { color: var(--text2); }
+.broadcast-page > * { min-width: 0; max-width: 100%; }
+@media(max-width: 1220px) {
+  .broadcast-page { grid-template-columns: minmax(0, 1fr); }
+  .broadcast-logs-panel { height: 290px; position: static; }
+}
 @media(max-width: 1150px) {
   .stats-card { padding: 14px; gap: 9px; }
   .stats-card-icon { width: 34px; height: 34px; font-size: 15px; }
-  .broadcast-page { grid-template-columns: 100%; }
-  .broadcast-logs-panel { height: 290px; position: static; }
 }
 @media(max-width: 800px) {
   .stats-grid-row { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }

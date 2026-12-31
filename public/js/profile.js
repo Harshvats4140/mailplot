@@ -505,6 +505,19 @@ function refreshProfileStats() {
   for (const [key,value] of Object.entries(totals)) {
     document.getElementById('profile-'+key).textContent = value.toLocaleString();
   }
+  // Keep Profile "Emails Sent" in sync with Analytics server truth (/stats)
+  void (async () => {
+    try {
+      const headers = typeof getAuthHeaders === 'function' ? await getAuthHeaders() : {};
+      const res = await fetch(`${window.API_BASE_URL || ''}/stats?limit=1`, { headers });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data?.success && typeof data.summary?.totalSent === 'number') {
+        const sentEl = document.getElementById('profile-sent');
+        if (sentEl) sentEl.textContent = Math.max(totals.sent, data.summary.totalSent).toLocaleString();
+      }
+    } catch {}
+  })();
 }
 
 async function loadProfileActivity() {
