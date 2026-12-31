@@ -238,8 +238,17 @@
       if (sessionStorage.getItem('mp_expiry_dismissed') === '1') return;
       if (document.getElementById('mp-expiry-banner')) return;
       if (typeof window.workspaceRequest !== 'function') return;
-      const sub = await window.workspaceRequest('/api/subscription').catch(() => null);
-      const cur = sub?.current;
+      let cur = null;
+      const cacheKey = 'mp_expiry_cache';
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+        if (cached && cached.ts && (Date.now() - cached.ts) < 5 * 60 * 1000) cur = cached.cur;
+      } catch {}
+      if (!cur) {
+        const sub = await window.workspaceRequest('/api/subscription').catch(() => null);
+        cur = sub?.current || null;
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), cur })); } catch {}
+      }
       if (!cur || cur.plan === 'free' || !cur.expires) return;
       const msLeft = Number(cur.expires) - Date.now();
       const daysLeft = Math.ceil(msLeft / 86400000);
@@ -300,7 +309,38 @@
     document.body.append(bar);
   };
 
+  const injectSpeedHints = () => {
+    const origins = ['https://mailpilot-studio.onrender.com', 'https://txupfqcyrtjwjveqtfxp.supabase.co'];
+    for (const origin of origins) {
+      if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+        const pc = document.createElement('link');
+        pc.rel = 'preconnect';
+        pc.href = origin;
+        pc.crossOrigin = 'anonymous';
+        document.head.appendChild(pc);
+      }
+    }
+    const prefetched = new Set();
+    const prefetchLink = e => {
+      const a = e.target?.closest?.('a[href]');
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+      const raw = a.getAttribute('href') || '';
+      if (!raw || raw.startsWith('#') || !/\.html(?:[?#]|$)/.test(raw)) return;
+      let url;
+      try { url = new URL(a.href, location.href); } catch { return; }
+      if (url.origin !== location.origin || url.pathname === location.pathname || prefetched.has(url.pathname)) return;
+      prefetched.add(url.pathname);
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = url.pathname;
+      document.head.appendChild(link);
+    };
+    document.addEventListener('pointerenter', prefetchLink, { capture: true, passive: true });
+    document.addEventListener('touchstart', prefetchLink, { capture: true, passive: true });
+  };
+
   const initialize = () => {
+    injectSpeedHints();
     loadMotionPolish();
     updateCopyrightYear();
     addAscentCircleLinks();

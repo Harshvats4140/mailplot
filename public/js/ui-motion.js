@@ -144,6 +144,6 @@
     if (!/\.html$|^\/$/.test(url.pathname)) return;
     e.preventDefault();
     document.body.classList.add('mp-page-leaving');
-    setTimeout(() => { location.href = url.href; }, 140);
+    setTimeout(() => { location.href = url.href; }, 70);
   });
 })();
