@@ -450,6 +450,12 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
       run('UPDATE accounts SET organization_verified=? WHERE id=?',Number(verified),id);
       syncAccount(id);
     },
+    expiringPaidAccounts(daysAhead = 3) {
+      const now = Date.now();
+      const cutoff = now + Math.max(1, Number(daysAhead) || 3) * 86400000;
+      const rows = all("SELECT a.id, a.email, a.plan, a.expires, p.name AS planName FROM accounts a LEFT JOIN plans p ON p.id=a.plan WHERE a.plan<>'free' AND a.expires>? AND a.expires<=?", now, cutoff);
+      return rows;
+    },
     subscription,
     overview(page = { limit: 100, offset: 0 }) {
       const start = new Date().toISOString().slice(0,7) + '-01';
@@ -774,7 +780,29 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
     const expected=createHmac('sha256',secret).update(String(order)+'|'+String(payment)).digest();
     let actual;try{actual=Buffer.from(String(signature),'hex')}catch{return res.status(400).json({success:false,error:'Invalid payment signature.'})}
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(400).json({success:false,error:'Payment verification failed.'});
-    try{res.json({success:true,...store.activatePaidPlan(req.user.id,plan,order,payment)});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}
+    try {
+      const activated = store.activatePaidPlan(req.user.id, plan, order, payment);
+      const paidPlan = activated.plans.find(p => p.id === plan);
+      const userName = String(req.user.user_metadata?.full_name || req.user.user_metadata?.name || req.user.email.split('@')[0] || 'there').trim();
+      const { sendPaymentReceiptEmail, sendOwnerNotification } = require('./lib/welcomeEmail');
+      void sendPaymentReceiptEmail(store, {
+        to: req.user.email,
+        userName,
+        planName: paidPlan?.name || plan,
+        amount: paidPlan?.price || 0,
+        expiresAt: activated.current?.expires || null,
+        paymentId: String(payment || '')
+      });
+      void sendOwnerNotification(store, {
+        subject: `[MailPilot Payment] ${req.user.email} upgraded to ${paidPlan?.name || plan}`,
+        html: `<h2>New Razorpay Payment Received</h2>
+          <p><strong>User:</strong> ${String(req.user.email || '').replace(/</g, '&lt;')}</p>
+          <p><strong>Plan:</strong> ${String(paidPlan?.name || plan).replace(/</g, '&lt;')}</p>
+          <p><strong>Amount:</strong> ₹${Number(paidPlan?.price || 0).toLocaleString('en-IN')}</p>
+          <p><strong>Payment ID:</strong> <code>${String(payment || '').replace(/</g, '&lt;')}</code></p>`
+      });
+      res.json({ success: true, ...activated });
+    } catch (error) { res.status(error.status || 400).json({ success: false, error: error.message }); }
   });
   const route = (method,path,admin,operation) => {
     app[method](path,requireAuth,async (req,res) => {

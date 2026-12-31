@@ -243,14 +243,13 @@ function maybeSendWelcomeEmail(store, user) {
     .finally(() => inFlight.delete(user.id));
 }
 
-async function sendOwnerNotification(store, { subject, html, replyTo } = {}) {
-  if (!store || !subject || !html) return false;
+async function sendFromOwnerMailbox(store, { to, subject, html, replyTo } = {}) {
+  if (!store || !to || !subject || !html) return false;
   const sender = findOwnerSender(store);
   if (!sender) {
-    logger.warn('owner_notify_skipped_no_connected_owner_mailbox');
+    logger.warn('owner_mailbox_skipped_no_connected_mailbox');
     return false;
   }
-  const to = String(process.env.OWNER_NOTIFY_EMAIL || 'harshvats4140@gmail.com').trim().toLowerCase();
   const s = sender.settings;
   const fromName = String(s.fromName || s.orgName || 'MailPilot Studio').trim();
   const finalHtml = appendMailPilotBranding(html);
@@ -307,9 +306,104 @@ async function sendOwnerNotification(store, { subject, html, replyTo } = {}) {
     }
     return true;
   } catch (err) {
-    logger.warn('owner_notification_send_failed', { error_name: err?.name || 'Error', error_code: err?.code });
+    logger.warn('owner_mailbox_send_failed', { error_name: err?.name || 'Error', error_code: err?.code });
     return false;
   }
 }
 
-module.exports = { buildWelcomeEmailHtml, maybeSendWelcomeEmail, sendOwnerNotification };
+async function sendOwnerNotification(store, { subject, html, replyTo } = {}) {
+  const to = String(process.env.OWNER_NOTIFY_EMAIL || 'harshvats4140@gmail.com').trim().toLowerCase();
+  return sendFromOwnerMailbox(store, { to, subject, html, replyTo });
+}
+
+async function sendPaymentReceiptEmail(store, { to, userName = 'there', planName = 'Paid plan', amount = 0, expiresAt = null, paymentId = '' } = {}) {
+  const recipient = String(to || '').trim().toLowerCase();
+  if (!recipient) return false;
+  const safeName = esc(String(userName || 'there').trim() || 'there');
+  const safePlan = esc(planName);
+  const safeAmount = `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+  const validUntil = expiresAt ? new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  const safePaymentId = esc(paymentId || '—');
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #d7e1f4;border-radius:16px;overflow:hidden;">
+      <div style="background:#0f2b70;padding:24px;color:#ffffff;">
+        <h2 style="margin:0;font-size:20px;">Payment Receipt — MailPilot Studio</h2>
+        <p style="margin:6px 0 0;font-size:13px;color:#c2dbff;">Thank you! Your plan has been upgraded automatically.</p>
+      </div>
+      <div style="padding:24px;color:#142038;font-size:14px;line-height:1.6;">
+        <p style="margin:0 0 14px;">Hi ${safeName},</p>
+        <p style="margin:0 0 16px;">Your payment was verified and your <strong>${safePlan}</strong> subscription is now active.</p>
+        <table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="border:1px solid #e5ebf5;border-radius:10px;background:#f7f9fd;font-size:13.5px;">
+          <tr><td style="color:#5b6b84;">Plan</td><td align="right"><strong>${safePlan}</strong></td></tr>
+          <tr><td style="color:#5b6b84;">Amount paid</td><td align="right"><strong>${safeAmount}</strong></td></tr>
+          <tr><td style="color:#5b6b84;">Valid until</td><td align="right"><strong>${esc(validUntil)}</strong></td></tr>
+          <tr><td style="color:#5b6b84;">Payment ID</td><td align="right"><code>${safePaymentId}</code></td></tr>
+        </table>
+        <p style="margin:20px 0 0;"><a href="https://www.mailpilot.cv/dashboard.html" style="display:inline-block;padding:12px 22px;background:#2453dd;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;">Open My Workspace &rarr;</a></p>
+        <p style="margin:18px 0 0;font-size:12px;color:#64748b;">Questions about billing? Reply to this email or contact 8708083952.</p>
+      </div>
+    </div>`;
+  return sendFromOwnerMailbox(store, {
+    to: recipient,
+    subject: `Receipt: Your ${planName} plan is active — MailPilot Studio`,
+    html,
+    replyTo: 'ascentcircle.official@gmail.com'
+  });
+}
+
+async function sendRenewalReminderEmail(store, { to, userName = 'there', planName = 'Paid plan', expiresAt = null } = {}) {
+  const recipient = String(to || '').trim().toLowerCase();
+  if (!recipient || !expiresAt) return false;
+  const safeName = esc(String(userName || 'there').trim() || 'there');
+  const safePlan = esc(planName);
+  const validUntil = new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #d7e1f4;border-radius:16px;overflow:hidden;">
+      <div style="background:#0f2b70;padding:24px;color:#ffffff;">
+        <h2 style="margin:0;font-size:20px;">Your MailPilot plan expires soon</h2>
+        <p style="margin:6px 0 0;font-size:13px;color:#ffdf6b;">Renew before ${esc(validUntil)} to keep all features unlocked.</p>
+      </div>
+      <div style="padding:24px;color:#142038;font-size:14px;line-height:1.6;">
+        <p style="margin:0 0 14px;">Hi ${safeName},</p>
+        <p style="margin:0 0 16px;">Your <strong>${safePlan}</strong> plan expires on <strong>${esc(validUntil)}</strong>. After expiry, your account will switch back to the Free plan (20 emails/month, no templates or tracking).</p>
+        <p style="margin:20px 0 0;"><a href="https://www.mailpilot.cv/plans.html" style="display:inline-block;padding:12px 22px;background:#2453dd;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;">Renew My Plan &rarr;</a></p>
+        <p style="margin:18px 0 0;font-size:12px;color:#64748b;">Need help? Call 8708083952 or reply to this email.</p>
+      </div>
+    </div>`;
+  return sendFromOwnerMailbox(store, {
+    to: recipient,
+    subject: `Reminder: Your MailPilot ${planName} plan expires on ${validUntil}`,
+    html,
+    replyTo: 'ascentcircle.official@gmail.com'
+  });
+}
+
+async function checkAndSendRenewalReminders(store, daysAhead = 3) {
+  if (!store || typeof store.expiringPaidAccounts !== 'function') return 0;
+  const accounts = store.expiringPaidAccounts(daysAhead);
+  let sent = 0;
+  for (const acc of accounts) {
+    const markerId = String(acc.expires);
+    if (store.read(acc.id, 'renewal_reminder', markerId)) continue;
+    store.write(acc.id, 'renewal_reminder', { at: new Date().toISOString(), expires: acc.expires, plan: acc.plan }, markerId);
+    const name = String(acc.email || '').split('@')[0] || 'there';
+    const ok = await sendRenewalReminderEmail(store, {
+      to: acc.email,
+      userName: name,
+      planName: acc.planName || acc.plan,
+      expiresAt: acc.expires
+    });
+    if (ok) sent++;
+    else store.removeItem(acc.id, 'renewal_reminder', markerId);
+  }
+  return sent;
+}
+
+module.exports = {
+  buildWelcomeEmailHtml,
+  maybeSendWelcomeEmail,
+  sendOwnerNotification,
+  sendPaymentReceiptEmail,
+  sendRenewalReminderEmail,
+  checkAndSendRenewalReminders
+};

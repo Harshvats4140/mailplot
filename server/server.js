@@ -272,6 +272,11 @@ if (require.main === module) {
       logger.warn('persistent_hydration_failed', { error_name: error?.name || 'Error' });
     }
     backupManager.start();
+    const { checkAndSendRenewalReminders } = require('./lib/welcomeEmail');
+    const renewalBootTimer = setTimeout(() => { void checkAndSendRenewalReminders(store, 3).catch(() => {}); }, 30_000);
+    renewalBootTimer.unref();
+    const renewalInterval = setInterval(() => { void checkAndSendRenewalReminders(store, 3).catch(() => {}); }, 6 * 60 * 60 * 1000);
+    renewalInterval.unref();
 
     const server = app.listen(PORT, () => {
       server.requestTimeout = 30000;
