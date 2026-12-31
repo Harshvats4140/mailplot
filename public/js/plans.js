@@ -102,10 +102,9 @@
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
           <ul class="plan-benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
-          ${isPaid && p.active ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew with Razorpay' : 'Pay with Razorpay'}</button>` : ''}
-          <button class="btn ${isPaid ? 'btn-outline' : (featured ? 'btn-primary' : 'btn-outline')}" data-request="${p.id}" ${requested||!p.active||(active&&p.id==='free')?'disabled':''}>
-            ${!p.active?'Retired':requested?.id===p.id?'Request pending':(isPaid ? 'Pay via UPI / Request' : label)}
-          </button>
+          ${isPaid && p.active
+            ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew with Razorpay' : 'Upgrade with Razorpay'}</button>`
+            : `<button type="button" class="btn btn-outline" disabled>${active ? 'Current plan' : (p.active ? 'Free plan' : 'Retired')}</button>`}
         </article>`;
       }).join('')}</div>
       <section class="plan-compare" aria-label="Plan comparison">
@@ -145,7 +144,7 @@
         </div>
       </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Pay securely online via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic activation</strong>. Prefer direct UPI? Pay <strong><code>harshvats4140@oksbi</code></strong>, submit a plan request, then call <strong><a href="tel:+918708083952">8708083952</a></strong>, message on <a href="https://wa.me/918708083952" target="_blank" rel="noopener">WhatsApp</a>, or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a> to confirm. Monthly plans last 30 days and the annual plan lasts 365 days.</p>
+        <p>Pay securely online via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic plan upgrade</strong> — no manual confirmation needed. Monthly plans last 30 days and the annual plan lasts 365 days. Need help with billing? Call <strong><a href="tel:+918708083952">8708083952</a></strong> or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a>.</p>
       </aside>`;
   }
 
@@ -256,6 +255,13 @@
   function loadRazorpay() {
     if (window.Razorpay) return Promise.resolve();
     if (rzpLoading) return rzpLoading;
+    if (!document.querySelector('link[href="https://checkout.razorpay.com"]')) {
+      const pc = document.createElement('link');
+      pc.rel = 'preconnect';
+      pc.href = 'https://checkout.razorpay.com';
+      pc.crossOrigin = 'anonymous';
+      document.head.appendChild(pc);
+    }
     rzpLoading = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -288,26 +294,31 @@
         theme: { color: '#2453dd' },
         handler: async response => {
           try {
-            status.textContent = 'Verifying payment…';
+            status.textContent = 'Verifying payment & activating your plan…';
             await workspaceRequest('/api/subscription/razorpay/verify', {
               plan: planId,
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature
             });
-            await reload('Payment verified! Your new plan is now active.');
+            await reload('Payment verified! Your plan has been upgraded automatically.');
+            if (typeof showToast === 'function') showToast('Payment complete! Your new plan is active now.', 'ok');
+            window.dispatchEvent(new CustomEvent('mp:plan-updated', { detail: { plan: planId } }));
+            if (typeof window.mpBtnTick === 'function') window.mpBtnTick(button, 'Upgraded');
           } catch (err) {
-            status.textContent = err.message || 'Payment verification failed.';
+            status.textContent = typeof window.friendlyError === 'function' ? window.friendlyError(err) : (err.message || 'Payment verification failed.');
+            if (typeof showToast === 'function') showToast(status.textContent, 'err');
           }
         }
       });
       rzp.on('payment.failed', resp => {
         status.textContent = resp?.error?.description || 'Payment failed or was cancelled.';
+        if (typeof showToast === 'function') showToast(status.textContent, 'warn');
       });
       rzp.open();
     } catch (error) {
-      status.textContent = error.message || 'Online checkout is unavailable — use Request plan instead.';
-      if (typeof showToast === 'function') showToast(status.textContent, 'warn');
+      status.textContent = typeof window.friendlyError === 'function' ? window.friendlyError(error) : (error.message || 'Checkout could not open right now. Please try again.');
+      if (typeof showToast === 'function') showToast(status.textContent, 'err');
     } finally {
       button.disabled = false;
       button.textContent = prevText;
