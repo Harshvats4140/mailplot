@@ -22,11 +22,15 @@ async function fetchStats() {
     if (!response.ok) throw new Error('Server unavailable');
 
     const data = await response.json();
-    try {
-      const sub = await workspaceRequest('/api/subscription');
-      const pid = String(sub?.current?.plan || 'free').toLowerCase();
-      trackingUnlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(pid);
-    } catch { /* keep default */ }
+    if (typeof data.trackingUnlocked === 'boolean') {
+      trackingUnlocked = data.trackingUnlocked;
+    } else {
+      try {
+        const sub = await workspaceRequest('/api/subscription');
+        const pid = String(sub?.current?.plan || 'free').toLowerCase();
+        trackingUnlocked = ['campaigns', 'unlimited-month', 'unlimited-year', 'pro', 'premium', 'business', 'enterprise'].includes(pid);
+      } catch { /* keep default */ }
+    }
     if (data.success) {
       summaryStats = data.summary || {};
       allDeliveryLogs = (data.logs || []).filter(l => ['sent', 'failed', 'open', 'click'].includes(l.type));
@@ -100,6 +104,7 @@ function updateStatsCards() {
 
   document.querySelectorAll('.feed-filter[data-filter="open"], .feed-filter[data-filter="click"]').forEach(btn => {
     btn.hidden = !trackingUnlocked;
+    btn.style.display = trackingUnlocked ? '' : 'none';
   });
 
   if (el('bar-sent'))        el('bar-sent').style.width        = sentPct + '%';
