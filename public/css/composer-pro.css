@@ -320,6 +320,18 @@
   margin-left: auto;
 }
 
+.view-composer .preview-shell:not(.mobile) {
+  width: 100%;
+  max-width: 680px;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.view-composer .preview-shell:not(.mobile) iframe {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: block;
+}
 .view-composer .workspace-bar {
   gap: 8px;
   padding: 8px 12px;
@@ -456,7 +468,19 @@
     margin: 8px 10px 4px;
   }
 
-  .view-composer .workspace-bar {
+  .view-composer .preview-shell:not(.mobile) {
+  width: 100%;
+  max-width: 680px;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.view-composer .preview-shell:not(.mobile) iframe {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: block;
+}
+.view-composer .workspace-bar {
     flex-wrap: wrap;
     padding: 8px 10px;
   }
