@@ -1102,15 +1102,21 @@ async function confirmBroadcastStart() {
     return;
   }
   let remainingQuota;
+  let savedOk = true;
   try {
-    const usage = await workspaceRequest('/api/subscription');
+    const [usage, saveResult] = await Promise.all([
+      workspaceRequest('/api/subscription'),
+      STATE.activeCampaign ? saveCampaignRemote(STATE.activeCampaign) : Promise.resolve(true)
+    ]);
     updateSubscription(usage);
-    remainingQuota = usage.plans.find(p=>p.id===usage.current.plan).quota - usage.used;
+    const activePlan = usage.plans.find(p => p.id === usage.current.plan);
+    remainingQuota = (activePlan?.quota || 0) + (Number(usage.bonusCredits) || 0) - usage.used;
+    savedOk = saveResult !== false;
   } catch (error) {
     showToast(error.message, 'err'); return;
   }
   if (remainingQuota <= 0) { showToast('Monthly sending limit reached. Check Plans.', 'warn'); return; }
-  if (STATE.activeCampaign && !await saveCampaignRemote(STATE.activeCampaign)) return;
+  if (!savedOk) return;
   const audience = getAudience();
   if (!audience.length) { showToast('No members in selected audience', 'warn'); return; }
   
