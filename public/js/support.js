@@ -161,18 +161,43 @@
     document.getElementById('sup-refresh-btn')?.addEventListener('click', loadTickets);
     let selectedCoffeeAmt = 99;
     const amtButtons = [...document.querySelectorAll('[data-coffee-amt]')];
+    const customInput = document.getElementById('coffee-custom-amt');
+    const amtErr = document.getElementById('coffee-amt-err');
+    const setAmtErr = (msg = '') => {
+      if (!amtErr) return;
+      amtErr.textContent = msg;
+      amtErr.style.display = msg ? 'block' : 'none';
+      if (customInput) {
+        customInput.style.borderColor = msg ? 'var(--red,#dc2626)' : 'var(--border2)';
+        customInput.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      }
+    };
+    const clearChipStyles = () => amtButtons.forEach(b => {
+      b.setAttribute('aria-pressed', 'false');
+      b.style.borderColor = '';
+      b.style.background = '';
+      b.style.color = '';
+      b.style.fontWeight = '';
+    });
     amtButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         selectedCoffeeAmt = Number(btn.dataset.coffeeAmt) || 99;
-        amtButtons.forEach(b => {
-          const active = b === btn;
-          b.setAttribute('aria-pressed', String(active));
-          b.style.borderColor = active ? 'var(--accent)' : '';
-          b.style.background = active ? 'var(--tint)' : '';
-          b.style.color = active ? 'var(--accent)' : '';
-          b.style.fontWeight = active ? '700' : '';
-        });
+        if (customInput) customInput.value = '';
+        setAmtErr('');
+        clearChipStyles();
+        btn.setAttribute('aria-pressed', 'true');
+        btn.style.borderColor = 'var(--accent)';
+        btn.style.background = 'var(--tint)';
+        btn.style.color = 'var(--accent)';
+        btn.style.fontWeight = '700';
       });
+    });
+    customInput?.addEventListener('input', () => {
+      setAmtErr('');
+      const raw = customInput.value.trim();
+      if (!raw) return;
+      clearChipStyles();
+      selectedCoffeeAmt = Math.round(Number(raw));
     });
     let rzpLoadPromise = null;
     const loadRzp = () => {
@@ -197,6 +222,17 @@
     };
     const coffeeBtn = document.getElementById('btn-coffee-razorpay');
     coffeeBtn?.addEventListener('click', async () => {
+      const rawCustom = customInput?.value.trim() || '';
+      const amount = rawCustom ? Math.round(Number(rawCustom)) : selectedCoffeeAmt;
+      if (!Number.isFinite(amount) || amount < 10 || amount > 10000) {
+        const msg = 'Enter an amount between ₹10 and ₹10,000.';
+        setAmtErr(`✕ ${msg}`);
+        showToast(msg, 'err');
+        customInput?.focus();
+        return;
+      }
+      selectedCoffeeAmt = amount;
+      setAmtErr('');
       const prev = coffeeBtn.textContent;
       coffeeBtn.disabled = true;
       coffeeBtn.textContent = 'Opening checkout…';

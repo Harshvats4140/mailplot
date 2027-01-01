@@ -190,11 +190,15 @@
               <p style="margin:2px 0 0;font-size:13px;color:var(--text2)">MailPilot is free to use. Support development securely via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets).</p>
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="49">₹49</button>
-            <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="99" aria-pressed="true" style="border-color:var(--accent);background:var(--tint);color:var(--accent);font-weight:700">₹99</button>
-            <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="199">₹199</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-coffee-razorpay">☕ Support with Razorpay</button>
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="49">₹49</button>
+              <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="99" aria-pressed="true" style="border-color:var(--accent);background:var(--tint);color:var(--accent);font-weight:700">₹99</button>
+              <button type="button" class="btn btn-outline btn-sm" data-coffee-amt="199">₹199</button>
+              <input type="number" id="coffee-custom-amt" min="10" max="10000" step="1" inputmode="numeric" placeholder="Custom ₹" aria-label="Custom support amount in INR" style="width:104px;padding:6px 10px;border-radius:9px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-coffee-razorpay">☕ Support with Razorpay</button>
+            </div>
+            <span id="coffee-amt-err" role="alert" style="display:none;font-size:12px;font-weight:650;color:var(--red,#dc2626)"></span>
           </div>
         </section>
       </div>
