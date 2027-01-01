@@ -240,6 +240,114 @@ h1.mp-heading-shrunk {
   animation: mpSoftShake 0.36s ease-in-out both;
 }
 
+/* ══════════════════════════════════════════════════════════
+   PREMIUM SAAS POLISH LAYER (Linear / Stripe / Vercel craft)
+   Cohesive elevation, typography, glass topbar, and tactile feel
+   across every workspace page in both light and dark themes.
+   ══════════════════════════════════════════════════════════ */
+
+/* Refined heading tracking & crisp numeric alignment */
+main h1, .members-page h1, .stats-page h1, .broadcast-page h1, .plan-page h1, .guide-page h1, .support-page h1 {
+  letter-spacing: -0.028em;
+  line-height: 1.18;
+}
+.stats-card-val, .kpi-value, .plan-price, .stat-num, [id^="stat-"], [id^="profile-"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frosted glass topbar on scroll */
+.page-topbar {
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+}
+
+/* Layered soft elevation & refined hairline borders on cards */
+.panel, .stats-card, .kpi-card, .plan-card, .s-card, .usage-card, .config-card, .tpl-card-item {
+  border-color: var(--border, #e5e7eb);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 20px -10px rgba(15, 23, 42, 0.08);
+}
+.panel:hover, .stats-card:hover, .kpi-card:hover, .plan-card:hover, .tpl-card-item:hover {
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 14px 32px -12px rgba(15, 23, 42, 0.14);
+}
+
+/* Tactile premium button finish */
+.btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(15, 23, 42, 0.12),
+    0 6px 16px -6px rgba(36, 83, 221, 0.48);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 4px rgba(15, 23, 42, 0.14),
+    0 10px 22px -8px rgba(36, 83, 221, 0.56);
+}
+.btn-outline {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--accent, #2453dd);
+}
+
+/* Clean focus rings on inputs & selects */
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+input[type="url"]:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent, #2453dd);
+  box-shadow: 0 0 0 3px rgba(36, 83, 221, 0.14);
+}
+
+/* Sleek sidebar active nav indicator */
+.app-sidebar .nav-item.active {
+  box-shadow: inset 2.5px 0 0 var(--accent, #2453dd);
+}
+
+/* Soft blurred backdrop on all native dialogs */
+dialog::backdrop {
+  background: rgba(10, 18, 38, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* Thin, refined scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.46);
+}
+
+/* Dark mode subtle edge glow */
+[data-theme="dark"] .panel,
+[data-theme="dark"] .stats-card,
+[data-theme="dark"] .kpi-card,
+[data-theme="dark"] .plan-card,
+[data-theme="dark"] .s-card,
+[data-theme="dark"] .usage-card,
+[data-theme="dark"] .config-card,
+[data-theme="dark"] .tpl-card-item {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 8px 24px -12px rgba(0, 0, 0, 0.55);
+}
+
 /* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   body, .app-body, main.legal-main, .plan-page, .stats-page, .members-page, .broadcast-page, .guide-page, .support-page,
