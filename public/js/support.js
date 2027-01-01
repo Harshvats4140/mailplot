@@ -159,12 +159,84 @@
     initFaqSearch();
     initForm();
     document.getElementById('sup-refresh-btn')?.addEventListener('click', loadTickets);
-    document.getElementById('btn-copy-upi')?.addEventListener('click', async () => {
+    let selectedCoffeeAmt = 99;
+    const amtButtons = [...document.querySelectorAll('[data-coffee-amt]')];
+    amtButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedCoffeeAmt = Number(btn.dataset.coffeeAmt) || 99;
+        amtButtons.forEach(b => {
+          const active = b === btn;
+          b.setAttribute('aria-pressed', String(active));
+          b.style.borderColor = active ? 'var(--accent)' : '';
+          b.style.background = active ? 'var(--tint)' : '';
+          b.style.color = active ? 'var(--accent)' : '';
+          b.style.fontWeight = active ? '700' : '';
+        });
+      });
+    });
+    let rzpLoadPromise = null;
+    const loadRzp = () => {
+      if (window.Razorpay) return Promise.resolve();
+      if (rzpLoadPromise) return rzpLoadPromise;
+      if (!document.querySelector('link[href="https://checkout.razorpay.com"]')) {
+        const pc = document.createElement('link');
+        pc.rel = 'preconnect';
+        pc.href = 'https://checkout.razorpay.com';
+        pc.crossOrigin = 'anonymous';
+        document.head.appendChild(pc);
+      }
+      rzpLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => { rzpLoadPromise = null; reject(new Error('Could not load Razorpay checkout.')); };
+        document.head.appendChild(s);
+      });
+      return rzpLoadPromise;
+    };
+    const coffeeBtn = document.getElementById('btn-coffee-razorpay');
+    coffeeBtn?.addEventListener('click', async () => {
+      const prev = coffeeBtn.textContent;
+      coffeeBtn.disabled = true;
+      coffeeBtn.textContent = 'Opening checkout…';
       try {
-        await navigator.clipboard.writeText('harshvats4140@oksbi');
-        showToast('UPI ID copied: harshvats4140@oksbi');
-      } catch {
-        await window.mpPrompt({ title: 'Copy UPI ID', message: 'Select and copy the UPI ID below to pay via your preferred app:', defaultValue: 'harshvats4140@oksbi', confirmText: 'Done' });
+        const order = await workspaceRequest('/api/support/coffee/order', { amount: selectedCoffeeAmt });
+        await loadRzp();
+        const rzp = new window.Razorpay({
+          key: order.keyId,
+          amount: order.amount,
+          currency: order.currency || 'INR',
+          name: 'MailPilot Studio',
+          description: `Buy me a coffee (₹${selectedCoffeeAmt})`,
+          order_id: order.orderId,
+          prefill: {
+            name: typeof getCurrentUserName === 'function' ? getCurrentUserName() : '',
+            email: typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : ''
+          },
+          theme: { color: '#2453dd' },
+          handler: async resp => {
+            try {
+              await workspaceRequest('/api/support/coffee/verify', {
+                amountInr: selectedCoffeeAmt,
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature
+              });
+              showToast('Thank you so much for the coffee! ☕');
+              if (typeof window.mpBtnTick === 'function') window.mpBtnTick(coffeeBtn, 'Thank you!');
+            } catch (err) {
+              showToast(err?.message || 'Could not verify payment.', 'err');
+            }
+          }
+        });
+        rzp.on('payment.failed', r => showToast(r?.error?.description || 'Payment cancelled.', 'warn'));
+        rzp.open();
+      } catch (err) {
+        showToast(err?.message || 'Could not open Razorpay checkout right now.', 'err');
+      } finally {
+        coffeeBtn.disabled = false;
+        coffeeBtn.textContent = prev;
       }
     });
     setTimeout(loadTickets, 600);

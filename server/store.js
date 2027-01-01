@@ -872,6 +872,45 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
       res.json({ success: true, ...activated });
     } catch (error) { res.status(error.status || 400).json({ success: false, error: error.message }); }
   });
+  app.post('/api/support/coffee/order', requireAuth, async (req, res) => {
+    const key = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!key || !secret) return res.status(503).json({ success: false, error: 'Online payments are not configured yet.' });
+    const amountInr = Math.round(Number(req.body?.amount));
+    if (!Number.isFinite(amountInr) || amountInr < 10 || amountInr > 10000) {
+      return res.status(400).json({ success: false, error: 'Choose an amount between ₹10 and ₹10,000.' });
+    }
+    try {
+      const response = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: { Authorization: 'Basic ' + Buffer.from(key + ':' + secret).toString('base64'), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amountInr * 100, currency: 'INR', receipt: randomUUID(), notes: { kind: 'coffee', userId: req.user.id, amountInr } }),
+        signal: AbortSignal.timeout(15000)
+      });
+      const order = await response.json();
+      if (!response.ok || !order.id) throw new Error('Razorpay could not create the order.');
+      res.json({ success: true, keyId: key, orderId: order.id, amount: order.amount, currency: order.currency, amountInr });
+    } catch (error) {
+      res.status(502).json({ success: false, error: error.message || 'Could not start checkout.' });
+    }
+  });
+  app.post('/api/support/coffee/verify', requireAuth, (req, res) => {
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    const { amountInr, razorpay_order_id: order, razorpay_payment_id: payment, razorpay_signature: signature } = req.body || {};
+    if (!secret) return res.status(503).json({ success: false, error: 'Online payments are not configured yet.' });
+    const expected = createHmac('sha256', secret).update(String(order) + '|' + String(payment)).digest();
+    let actual;
+    try { actual = Buffer.from(String(signature), 'hex'); } catch { return res.status(400).json({ success: false, error: 'Invalid payment signature.' }); }
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      return res.status(400).json({ success: false, error: 'Payment verification failed.' });
+    }
+    const { sendOwnerNotification } = require('./lib/welcomeEmail');
+    const safe = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    void sendOwnerNotification(store, {
+      subject: `[MailPilot Coffee] ${req.user.email} sent ₹${Number(amountInr) || 0}!`,
+      html: `<h2>Thank you support received</h2><p><strong>From:</strong> ${safe(req.user.email)}</p><p><strong>Amount:</strong> ₹${Number(amountInr) || 0}</p><p><strong>Payment ID:</strong> <code>${safe(payment)}</code></p>`
+    });
+    res.json({ success: true, message: 'Thank you so much for supporting MailPilot Studio!' });
+  });
   const route = (method,path,admin,operation) => {
     app[method](path,requireAuth,async (req,res) => {
       try {
