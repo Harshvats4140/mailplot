@@ -6,6 +6,7 @@
   const management = root.dataset.mode === 'admin';
   const status = document.getElementById('plan-status');
   let data;
+  let appliedCoupon = { code: '', percent: 0 };
 
   const PLAN_BENEFITS = {
     free: [
@@ -78,17 +79,22 @@
         </div>
       </section>
       ${note ? `<div class="request-note">${esc(note)}${requested ? '<button class="btn btn-outline" data-request="">Cancel request</button>' : ''}</div>` : ''}
+      <div class="coupon-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin:16px 0;border-radius:14px;border:1px solid var(--border);background:var(--bg2)">
+        <strong style="font-size:13.5px;color:var(--text)">Have a coupon code?</strong>
+        <input type="text" id="mp-coupon-input" placeholder="Enter code (e.g. FEST20)" value="${esc(appliedCoupon.code)}" style="flex:0 1 200px;min-width:140px;padding:8px 12px;border-radius:9px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px;text-transform:uppercase">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-apply-coupon">${appliedCoupon.percent ? 'Update' : 'Apply'}</button>
+        ${appliedCoupon.percent ? `<span style="font-size:12.5px;font-weight:650;color:#16a34a">✓ ${esc(appliedCoupon.code)} applied (${appliedCoupon.percent}% off)</span><button type="button" class="btn btn-outline btn-sm" id="btn-remove-coupon">Remove</button>` : ''}
+      </div>
       <div class="plan-grid">${visiblePlans.map(p=>{
         const active = p.id===plan.id;
         const featured = p.id==='campaigns';
         const isPaid = p.id!=='free' && p.price>0;
-        const label = active ? p.id==='free' ? 'Current plan' : 'Renew' :
-          p.id==='free' ? 'Request downgrade' : 'Request '+esc(p.name);
+        const discounted = isPaid && appliedCoupon.percent > 0 ? Math.max(1, Math.round(p.price * (1 - appliedCoupon.percent / 100))) : p.price;
         const benefits = PLAN_BENEFITS[p.id] || [quotaLabel(p.quota)];
         return `<article class="plan-card ${featured?'featured':''}">
           <h2>${esc(p.name)}${active?'<small>Current</small>':featured?'<small>Popular</small>':''}</h2>
           <p>${esc(p.description)}</p>
-          <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
+          <div class="plan-price">${discounted < p.price ? `<s style="font-size:16px;color:var(--text3);margin-right:6px">${money.format(p.price)}</s>` : ''}${money.format(discounted)} <span>${periodLabel(p.id)}</span></div>
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
           <ul class="plan-benefits">${benefits.map(b => `<li${/^no\b/i.test(b) ? ' class="is-no"' : ''}>${esc(b)}</li>`).join('')}</ul>
           ${isPaid && p.active
@@ -288,7 +294,7 @@
     button.textContent = 'Opening checkout…';
     status.textContent = '';
     try {
-      const order = await workspaceRequest('/api/subscription/razorpay/order', { plan: planId });
+      const order = await workspaceRequest('/api/subscription/razorpay/order', { plan: planId, coupon: appliedCoupon.code || '' });
       await loadRazorpay();
       const userEmail = typeof getCurrentUserEmail === 'function' ? getCurrentUserEmail() : '';
       const userName = typeof getCurrentUserName === 'function' ? getCurrentUserName() : '';
@@ -337,6 +343,27 @@
   root.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.id === 'btn-apply-coupon') {
+      const code = (document.getElementById('mp-coupon-input')?.value || '').trim().toUpperCase();
+      if (!code) { showToast('Enter a coupon code first.', 'warn'); return; }
+      void (async () => {
+        try {
+          const res = await workspaceRequest('/api/subscription/coupon/validate', { code });
+          appliedCoupon = { code: res.code, percent: res.percent };
+          renderCustomer();
+          showToast(`Coupon ${res.code} applied — ${res.percent}% off!`);
+        } catch (err) {
+          showToast(err?.message || 'Invalid or expired coupon code.', 'err');
+        }
+      })();
+      return;
+    }
+    if (button.id === 'btn-remove-coupon') {
+      appliedCoupon = { code: '', percent: 0 };
+      renderCustomer();
+      showToast('Coupon removed.');
+      return;
+    }
     if (button.id === 'btn-copy-ref-link') {
       const input = document.getElementById('mp-ref-link');
       const link = input?.value || '';

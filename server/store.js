@@ -827,6 +827,22 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
 }
 
 function registerSubscriptions(app,store,requireAuth,isAdminUser) {
+  const DEFAULT_COUPONS = { MAILPILOT10: 10, FEST20: 20, LAUNCH25: 25 };
+  function getCouponDiscount(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { code: '', percent: 0 };
+    let map = { ...DEFAULT_COUPONS };
+    if (process.env.RAZORPAY_COUPONS_JSON) {
+      try { map = { ...map, ...JSON.parse(process.env.RAZORPAY_COUPONS_JSON) }; } catch {}
+    }
+    const pct = Number(map[code]) || 0;
+    return pct > 0 && pct <= 90 ? { code, percent: pct } : { code: '', percent: 0 };
+  }
+  app.post('/api/subscription/coupon/validate', requireAuth, (req, res) => {
+    const { code, percent } = getCouponDiscount(req.body?.code);
+    if (!percent) return res.status(404).json({ success: false, error: 'Invalid or expired coupon code.' });
+    res.json({ success: true, code, percent });
+  });
   app.post('/api/subscription/razorpay/order',requireAuth,async(req,res)=>{
     const key=process.env.RAZORPAY_KEY_ID, secret=process.env.RAZORPAY_KEY_SECRET;
     if(!key||!secret)return res.status(503).json({success:false,error:'Online payments are not configured yet.'});
@@ -834,11 +850,13 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
       const sub=store.subscription(req.user.id);
       const plan=sub.plans.find(item=>item.id===req.body?.plan);
       if(!plan||plan.id==='free'||!plan.active||!(plan.price>0))return res.status(400).json({success:false,error:'Choose an available paid plan.'});
-      const response=await fetch('https://api.razorpay.com/v1/orders',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/json'},body:JSON.stringify({amount:plan.price*100,currency:'INR',receipt:randomUUID(),notes:{userId:req.user.id,planId:plan.id}}),signal:AbortSignal.timeout(15000)});
+      const coupon = getCouponDiscount(req.body?.coupon);
+      const finalPrice = coupon.percent > 0 ? Math.max(1, Math.round(plan.price * (1 - coupon.percent / 100))) : plan.price;
+      const response=await fetch('https://api.razorpay.com/v1/orders',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/json'},body:JSON.stringify({amount:finalPrice*100,currency:'INR',receipt:randomUUID(),notes:{userId:req.user.id,planId:plan.id,coupon:coupon.code||''}}),signal:AbortSignal.timeout(15000)});
       const order=await response.json();
       if(!response.ok||!order.id)throw new Error('Razorpay could not create the order.');
       store.setPendingOrder(req.user.id,order.id,plan.id);
-      res.json({success:true,keyId:key,orderId:order.id,amount:order.amount,currency:order.currency,plan:{id:plan.id,name:plan.name}});
+      res.json({success:true,keyId:key,orderId:order.id,amount:order.amount,currency:order.currency,coupon:coupon.code,discountPercent:coupon.percent,plan:{id:plan.id,name:plan.name}});
     }catch(error){res.status(502).json({success:false,error:error.message||'Could not start checkout.'});}
   });
   app.post('/api/subscription/razorpay/verify',requireAuth,(req,res)=>{
