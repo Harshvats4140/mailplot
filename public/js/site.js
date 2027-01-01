@@ -75,12 +75,18 @@
         .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
         @media(max-width:1024px){.mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px}}
         @media(max-width:640px){
-          .mp-saas-footer{margin-top:24px;padding:24px 16px 88px}
-          .mp-saas-footer-grid{grid-template-columns:1fr;gap:22px}
+          .mp-saas-footer{margin-top:24px;padding:24px 16px 92px}
+          .mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
+          .mp-saas-footer-brand{grid-column:1 / -1;padding-bottom:14px;border-bottom:1px solid var(--border,#e5e7eb)}
           .mp-saas-footer-brand p{max-width:100%}
-          .mp-saas-footer-bottom{flex-direction:column;align-items:flex-start;gap:10px;margin-top:18px}
+          .mp-saas-footer-grid > div:last-child{grid-column:1 / -1;padding-top:14px;border-top:1px solid var(--border,#e5e7eb)}
+          .mp-saas-footer-grid > div:last-child ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+          .mp-saas-footer-grid > div:last-child li:has(a[href^="mailto:"]){grid-column:1 / -1}
+          .mp-saas-footer h4{font-size:11px;margin-bottom:8px}
+          .mp-saas-footer ul{gap:7px}
+          .mp-saas-footer-bottom{flex-direction:column;align-items:flex-start;gap:10px;margin-top:16px;padding-top:14px}
           .mp-saas-footer-bottom nav{gap:6px 14px}
-          .mp-saas-footer a{padding:2px 0}
+          .mp-saas-footer a{padding:2px 0;font-size:12.5px}
         }
       `;
       document.head.appendChild(style);
