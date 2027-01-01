@@ -35,7 +35,11 @@
 .plan-card .btn { min-height: 42px; }
 .plan-card h2 { flex-wrap: wrap; }
 .plan-card.featured { box-shadow: 0 0 0 3px var(--brand-ring); }
-.billing-note { padding-left: 22px; border-left: 3px solid var(--accent); }
+.billing-note { padding: clamp(18px,2.2vw,24px) clamp(20px,2.4vw,26px); border-left: 3.5px solid var(--accent); background: linear-gradient(180deg, var(--bg2), color-mix(in srgb, var(--tint) 28%, var(--bg2))); }
+.plan-compare tbody tr:nth-child(even) { background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.plan-compare tbody tr:hover { background: var(--tint); }
+.plan-compare table { border-radius: 12px; overflow: hidden; }
+.plan-compare th { font-size: 12px; letter-spacing: .01em; }
 .billing-note span { color: var(--accent); }
 @media(max-width:720px) {
   .plan-grid { gap: 14px; }
