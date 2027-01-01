@@ -766,6 +766,11 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
   .table-topbar select { min-width: 0; flex: 1 1 140px; }
   .support-tickets-list { min-height: 120px; }
 }
+@media(max-width:520px) {
+  .page-breadcrumb { display: none; }
+  .page-topbar { gap: 8px; }
+  .page-topbar .topbar-right { margin-left: auto; gap: 6px; }
+}
 .members-table-panel tbody[aria-busy="true"] tr { height: 54px; }
 .members-table-panel tbody[aria-busy="true"] td { padding-block: 13px; }
 .chart-wrap { min-height: 240px; }
