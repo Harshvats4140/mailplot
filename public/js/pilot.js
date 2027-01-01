@@ -133,11 +133,27 @@ const Pilot = (() => {
       document.body.append(fab);
     }
 
+    const showShortcuts = () => modal('Keyboard shortcuts', `<div class="pilot-list">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--border)"><span>Jump to any page</span><kbd style="font:600 12px var(--font);padding:3px 8px;border-radius:6px;background:var(--bg3);border:1px solid var(--border)">Ctrl + K</kbd></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--border)"><span>Close active modal / menu</span><kbd style="font:600 12px var(--font);padding:3px 8px;border-radius:6px;background:var(--bg3);border:1px solid var(--border)">Esc</kbd></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--border)"><span>Apply coupon or submit form</span><kbd style="font:600 12px var(--font);padding:3px 8px;border-radius:6px;background:var(--bg3);border:1px solid var(--border)">Enter</kbd></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px"><span>Open this shortcuts guide</span><kbd style="font:600 12px var(--font);padding:3px 8px;border-radius:6px;background:var(--bg3);border:1px solid var(--border)">?</kbd></div>
+    </div>`);
+
     document.addEventListener('keydown',event=>{
+      const rzpOpen = [...document.querySelectorAll('.razorpay-container')].some(el => getComputedStyle(el).display !== 'none');
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='k') {
         event.preventDefault();
-        const rzpOpen = [...document.querySelectorAll('.razorpay-container')].some(el => getComputedStyle(el).display !== 'none');
         if(!document.querySelector('dialog[open]') && !rzpOpen) palette();
+        return;
+      }
+      const tag = (event.target?.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable;
+      if (event.key === '?' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if(!document.querySelector('dialog[open]') && !rzpOpen) {
+          event.preventDefault();
+          showShortcuts();
+        }
       }
     });
   });
