@@ -7,6 +7,7 @@
   const status = document.getElementById('plan-status');
   let data;
   let appliedCoupon = { code: '', percent: 0 };
+  let couponFeedback = { type: '', text: '', value: '' };
 
   const PLAN_BENEFITS = {
     free: [
@@ -79,11 +80,12 @@
         </div>
       </section>
       ${note ? `<div class="request-note">${esc(note)}${requested ? '<button class="btn btn-outline" data-request="">Cancel request</button>' : ''}</div>` : ''}
-      <div class="coupon-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin:16px 0;border-radius:14px;border:1px solid var(--border);background:var(--bg2)">
+      <div class="coupon-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin:16px 0;border-radius:14px;border:1px solid ${couponFeedback.type === 'err' ? 'var(--red,#dc2626)' : 'var(--border)'};background:var(--bg2)">
         <strong style="font-size:13.5px;color:var(--text)">Have a coupon code?</strong>
-        <input type="text" id="mp-coupon-input" placeholder="Enter code (e.g. FEST20)" value="${esc(appliedCoupon.code)}" style="flex:0 1 200px;min-width:140px;padding:8px 12px;border-radius:9px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px;text-transform:uppercase">
+        <input type="text" id="mp-coupon-input" placeholder="Enter code (e.g. FEST20)" value="${esc(appliedCoupon.code || couponFeedback.value)}" aria-invalid="${couponFeedback.type === 'err' ? 'true' : 'false'}" style="flex:0 1 200px;min-width:140px;padding:8px 12px;border-radius:9px;border:1px solid ${couponFeedback.type === 'err' ? 'var(--red,#dc2626)' : 'var(--border2)'};background:var(--bg);color:var(--text);font-size:13px;text-transform:uppercase">
         <button type="button" class="btn btn-outline btn-sm" id="btn-apply-coupon">${appliedCoupon.percent ? 'Update' : 'Apply'}</button>
         ${appliedCoupon.percent ? `<span style="font-size:12.5px;font-weight:650;color:#16a34a">✓ ${esc(appliedCoupon.code)} applied (${appliedCoupon.percent}% off)</span><button type="button" class="btn btn-outline btn-sm" id="btn-remove-coupon">Remove</button>` : ''}
+        ${couponFeedback.text ? `<span id="mp-coupon-msg" role="alert" style="font-size:12.5px;font-weight:650;color:${couponFeedback.type === 'err' ? 'var(--red,#dc2626)' : '#b45309'}">${esc(couponFeedback.text)}</span>` : ''}
       </div>
       <div class="plan-grid">${visiblePlans.map(p=>{
         const active = p.id===plan.id;
@@ -405,21 +407,33 @@
     if (!button) return;
     if (button.id === 'btn-apply-coupon') {
       const code = (document.getElementById('mp-coupon-input')?.value || '').trim().toUpperCase();
-      if (!code) { showToast('Enter a coupon code first.', 'warn'); return; }
+      if (!code) {
+        couponFeedback = { type: 'warn', text: 'Enter a coupon code first.', value: '' };
+        renderCustomer();
+        showToast('Enter a coupon code first.', 'warn');
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Checking…';
       void (async () => {
         try {
           const res = await workspaceRequest('/api/subscription/coupon/validate', { code });
           appliedCoupon = { code: res.code, percent: res.percent };
+          couponFeedback = { type: '', text: '', value: '' };
           renderCustomer();
           showToast(`Coupon ${res.code} applied — ${res.percent}% off!`);
         } catch (err) {
-          showToast(err?.message || 'Invalid or expired coupon code.', 'err');
+          const msg = err?.message || 'Invalid or expired coupon code.';
+          couponFeedback = { type: 'err', text: `✕ ${msg}`, value: code };
+          renderCustomer();
+          showToast(msg, 'err');
         }
       })();
       return;
     }
     if (button.id === 'btn-remove-coupon') {
       appliedCoupon = { code: '', percent: 0 };
+      couponFeedback = { type: '', text: '', value: '' };
       renderCustomer();
       showToast('Coupon removed.');
       return;
@@ -458,6 +472,23 @@
           await workspaceRequest('/api/admin/subscriptions',{userId:account.id,action,plan:values.get('plan')||account.requested});
           return 'Subscription updated.';
         });
+    }
+  });
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.id === 'mp-coupon-input') {
+      event.preventDefault();
+      root.querySelector('#btn-apply-coupon')?.click();
+    }
+  });
+  root.addEventListener('input', event => {
+    if (event.target.id === 'mp-coupon-input' && couponFeedback.text) {
+      couponFeedback = { type: '', text: '', value: '' };
+      const msg = root.querySelector('#mp-coupon-msg');
+      if (msg) msg.remove();
+      const bar = root.querySelector('.coupon-bar');
+      if (bar) bar.style.borderColor = 'var(--border)';
+      event.target.style.borderColor = 'var(--border2)';
+      event.target.setAttribute('aria-invalid', 'false');
     }
   });
   if (management) {
