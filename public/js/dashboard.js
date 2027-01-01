@@ -73,7 +73,11 @@ function renderOnboardingChecklist() {
       ${step(hasMembers, '2. Add your first member or import CSV', 'members.html', 'Add member')}
       ${step(hasSent, '3. Design & send your first campaign', 'composer.html', 'Open Composer')}
     </div>`;
-  if (!existing) hero.after(card);
+  if (!existing) {
+    const footer = document.getElementById('mp-saas-footer');
+    if (footer && footer.parentNode) footer.parentNode.insertBefore(card, footer);
+    else if (hero.parentNode) hero.parentNode.insertBefore(card, hero);
+  }
 }
 
 // Populate sending connection details dynamically from server settings
