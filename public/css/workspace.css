@@ -141,7 +141,13 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 #filter-group { padding: 7px 12px; border: 1px solid var(--border2); min-height: 38px; border-radius: var(--r); background: var(--bg2); font-size: 13px; max-width: 48%; }
 .members-table-panel th:first-child, .members-table-panel td:first-child { padding-left: 22px; }
 .members-table-panel :is(td,th):not([colspan]) { white-space: nowrap; }
-.members-table-panel th { background: var(--bg3); }
+.members-table-panel th { background: var(--bg3); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); }
+.members-table-panel tbody tr { transition: background-color .14s ease; }
+.members-table-panel tbody tr:hover { background: var(--tint); }
+#hero-phone-wrap[hidden] { display: none !important; }
+@media(max-width: 520px) {
+  .view-dashboard .page-breadcrumb { display: none; }
+}
 .members-table-panel tr:has(:checked) { background: var(--tint); }
 .members-table-panel input { width: 15px; height: 15px; cursor: pointer; vertical-align: middle; }
 .td-avatar span { font-weight: 600; }
