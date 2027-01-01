@@ -627,7 +627,8 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 .view-template [data-tip]:hover::after { visibility: visible; }
 .view-template .tpl-cat-badge { box-shadow: 0 0 0 2px var(--bg2); background: var(--bg2) !important; }
 .view-template .cat-filters { scrollbar-width: thin; }
-.view-template .preview-modal-frame-wrap iframe { margin: auto; }
+.view-template .preview-modal-frame-wrap { min-width: 0; overflow: auto; }
+.view-template .preview-modal-frame-wrap iframe { margin: auto; max-width: 100%; }
 .tpl-card-item .card-desc { font-size: 13px; }
 .tpl-card-item .card-name { font-size: 16px; }
 .tpl-card-item .card-preview-overlay { z-index: 2; }
