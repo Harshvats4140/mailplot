@@ -164,6 +164,18 @@
           <strong>${p.quota.toLocaleString()} emails per month</strong>
           <button class="btn btn-outline" data-edit="${p.id}">${uiIcon('pen-line')}Edit plan</button>
         </article>`).join('')}</div>
+      <div class="plan-accounts" id="admin-coupons-card" style="margin-bottom:20px">
+        <div class="account-toolbar">
+          <h2>Coupon Codes</h2>
+          <form id="admin-coupon-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <input type="text" id="ac-code" placeholder="CODE (e.g. FEST20)" required maxlength="24" style="width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text);text-transform:uppercase;font-size:13px">
+            <input type="number" id="ac-pct" placeholder="% off" required min="1" max="90" style="width:90px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px">
+            <button type="submit" class="btn btn-primary btn-sm">+ Add / Update</button>
+          </form>
+        </div>
+        <p>Create, edit, or delete Razorpay discount codes (1%–90% off). Changes apply immediately at checkout.</p>
+        <div id="admin-coupons-list" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">Loading coupons…</div>
+      </div>
       <div class="plan-accounts">
         <div class="account-toolbar"><h2>Subscriptions</h2><input type="search" id="plan-search" aria-label="Find subscriber" placeholder="Find by email"></div>
         <p>Accounts appear after sign-in. Approve paid access after arranging payment. Assigning the same paid plan extends it by 30 days. Switching plans takes effect immediately.</p>
@@ -187,6 +199,54 @@
         row.hidden = !accounts[row.dataset.account].email.toLowerCase().includes(q);
       }
     }, 180);
+
+    const listEl = root.querySelector('#admin-coupons-list');
+    const renderCoupons = (coupons = []) => {
+      if (!listEl) return;
+      if (!coupons.length) {
+        listEl.innerHTML = '<span style="color:var(--text2);font-size:13px">No active coupon codes. Add one above!</span>';
+        return;
+      }
+      listEl.innerHTML = coupons.map(c => `<span style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--bg);font-size:13px">
+        <strong>${esc(c.code)}</strong> <span style="color:#16a34a;font-weight:650">${c.percent}% off</span>
+        <button type="button" data-del-coupon="${esc(c.code)}" aria-label="Delete ${esc(c.code)}" style="border:0;background:transparent;color:var(--red,#dc2626);font-weight:700;cursor:pointer;padding:0 2px;font-size:15px;line-height:1">&times;</button>
+      </span>`).join('');
+      listEl.querySelectorAll('[data-del-coupon]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const code = btn.dataset.delCoupon;
+          const ok = typeof window.mpConfirm === 'function'
+            ? await window.mpConfirm({ title: `Delete coupon ${code}?`, message: 'Users will no longer be able to apply this code at checkout.', confirmText: 'Delete coupon', danger: true })
+            : true;
+          if (!ok) return;
+          try {
+            const headers = await getAuthHeaders();
+            const res = await fetch(`${window.API_BASE_URL || ''}/api/admin/coupons/${encodeURIComponent(code)}`, { method: 'DELETE', headers });
+            const out = await res.json().catch(() => ({}));
+            if (!res.ok || !out.success) throw new Error(out.error || 'Could not delete coupon.');
+            renderCoupons(out.coupons);
+            showToast(`Deleted coupon ${code}.`);
+          } catch (err) {
+            showToast(err?.message || 'Could not delete coupon.', 'err');
+          }
+        });
+      });
+    };
+    void workspaceRequest('/api/admin/coupons').then(r => renderCoupons(r.coupons || [])).catch(() => {
+      if (listEl) listEl.textContent = 'Could not load coupons.';
+    });
+    root.querySelector('#admin-coupon-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const code = (root.querySelector('#ac-code')?.value || '').trim().toUpperCase();
+      const percent = Number(root.querySelector('#ac-pct')?.value);
+      try {
+        const res = await workspaceRequest('/api/admin/coupons', { code, percent });
+        renderCoupons(res.coupons || []);
+        root.querySelector('#admin-coupon-form').reset();
+        showToast(`Saved coupon ${code} (${percent}% off)!`);
+      } catch (err) {
+        showToast(err?.message || 'Could not save coupon.', 'err');
+      }
+    });
   }
 
   if (root && !root.children.length) {

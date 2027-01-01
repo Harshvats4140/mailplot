@@ -828,16 +828,47 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
 
 function registerSubscriptions(app,store,requireAuth,isAdminUser) {
   const DEFAULT_COUPONS = { MAILPILOT10: 10, FEST20: 20, LAUNCH25: 25 };
+  function loadCouponMap() {
+    const saved = store.read('__system__', 'coupons', 'active');
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return { ...saved };
+    let envMap = {};
+    if (process.env.RAZORPAY_COUPONS_JSON) {
+      try { envMap = JSON.parse(process.env.RAZORPAY_COUPONS_JSON) || {}; } catch {}
+    }
+    return { ...DEFAULT_COUPONS, ...envMap };
+  }
   function getCouponDiscount(rawCode) {
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) return { code: '', percent: 0 };
-    let map = { ...DEFAULT_COUPONS };
-    if (process.env.RAZORPAY_COUPONS_JSON) {
-      try { map = { ...map, ...JSON.parse(process.env.RAZORPAY_COUPONS_JSON) }; } catch {}
-    }
+    const map = loadCouponMap();
     const pct = Number(map[code]) || 0;
     return pct > 0 && pct <= 90 ? { code, percent: pct } : { code: '', percent: 0 };
   }
+  app.get('/api/admin/coupons', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const map = loadCouponMap();
+    const coupons = Object.entries(map).map(([code, percent]) => ({ code, percent: Number(percent) || 0 })).sort((a, b) => a.code.localeCompare(b.code));
+    res.json({ success: true, coupons });
+  });
+  app.post('/api/admin/coupons', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const percent = Math.round(Number(req.body?.percent));
+    if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return res.status(400).json({ success: false, error: 'Code must be 3–24 letters, numbers, - or _.' });
+    if (!Number.isFinite(percent) || percent < 1 || percent > 90) return res.status(400).json({ success: false, error: 'Discount must be between 1% and 90%.' });
+    const map = loadCouponMap();
+    map[code] = percent;
+    store.write('__system__', 'coupons', map, 'active');
+    res.json({ success: true, code, percent, coupons: Object.entries(map).map(([c, p]) => ({ code: c, percent: Number(p) || 0 })).sort((a, b) => a.code.localeCompare(b.code)) });
+  });
+  app.delete('/api/admin/coupons/:code', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const map = loadCouponMap();
+    delete map[code];
+    store.write('__system__', 'coupons', map, 'active');
+    res.json({ success: true, deleted: code, coupons: Object.entries(map).map(([c, p]) => ({ code: c, percent: Number(p) || 0 })).sort((a, b) => a.code.localeCompare(b.code)) });
+  });
   app.post('/api/subscription/coupon/validate', requireAuth, (req, res) => {
     const { code, percent } = getCouponDiscount(req.body?.code);
     if (!percent) return res.status(404).json({ success: false, error: 'Invalid or expired coupon code.' });
