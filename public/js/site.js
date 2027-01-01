@@ -75,7 +75,7 @@
         .mp-contact-cta:hover{border-color:var(--accent,#2453dd);background:var(--tint,#eef3ff);color:var(--accent,#2453dd) !important;transform:translateY(-1px);text-decoration:none !important}
         .mp-saas-footer-bottom{width:100%;max-width:1360px;margin:28px auto 0;padding-top:16px;border-top:1px solid var(--border,#e5e7eb);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 18px;font-size:12px;color:var(--text3,#64748b);box-sizing:border-box}
         .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
-        .mp-contact-dialog{border:0;padding:0;border-radius:20px;width:min(92vw,440px);background:var(--bg2,#fff);color:var(--text,#0f172a);box-shadow:0 28px 70px rgba(10,21,59,.28);overflow:hidden}
+        .mp-contact-dialog{margin:auto;position:fixed;inset:0;height:fit-content;max-height:calc(100dvh - 32px);border:0;padding:0;border-radius:20px;width:min(92vw,440px);background:var(--bg2,#fff);color:var(--text,#0f172a);box-shadow:0 28px 70px rgba(10,21,59,.28);overflow:auto}
         .mp-contact-dialog::backdrop{background:rgba(10,18,38,.48);backdrop-filter:blur(4px)}
         .mp-contact-head{padding:22px 24px 16px;background:linear-gradient(135deg,#0f2b70,#2453dd);color:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
         .mp-contact-head h3{margin:0;font-size:19px;font-weight:750;letter-spacing:-.02em}
