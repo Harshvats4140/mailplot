@@ -107,7 +107,7 @@ const Pilot = (() => {
     }
 
     const topRight = document.querySelector('.topbar-right') || document.querySelector('.page-topbar');
-    if (topRight && !document.getElementById('pilot-bell-btn')) {
+    if (topRight && !document.getElementById('pilot-bell-btn') && !document.getElementById('btn-notifications')) {
       const bellBtn = document.createElement('button');
       bellBtn.type = 'button';
       bellBtn.id = 'pilot-bell-btn';
@@ -136,7 +136,8 @@ const Pilot = (() => {
     document.addEventListener('keydown',event=>{
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='k') {
         event.preventDefault();
-        if(!document.querySelector('dialog[open]')) palette();
+        const rzpOpen = [...document.querySelectorAll('.razorpay-container')].some(el => getComputedStyle(el).display !== 'none');
+        if(!document.querySelector('dialog[open]') && !rzpOpen) palette();
       }
     });
   });

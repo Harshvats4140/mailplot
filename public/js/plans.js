@@ -157,13 +157,15 @@
     root.classList.remove('skeleton-stack');
     const {plans,accounts} = data;
     const planName = id => esc(plans.find(p=>p.id===id)?.name || '—');
+    const periodLabel = id => id === 'unlimited-year' ? '/ year' : '/ 30 days';
+    const quotaLabel = q => q >= 100000000 ? 'Unlimited emails' : `${q.toLocaleString()} emails per month`;
     root.innerHTML = `
       <div class="plan-grid">${plans.map(p=>`
         <article class="plan-card">
           <h2>${esc(p.name)}<small>${p.active?'Active':'Retired'}</small></h2>
           <p>${esc(p.description)}</p>
-          <div class="plan-price">${money.format(p.price)} <span>/ 30 days</span></div>
-          <strong>${p.quota.toLocaleString()} emails per month</strong>
+          <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
+          <strong>${quotaLabel(p.quota)}</strong>
           <button class="btn btn-outline" data-edit="${p.id}">${uiIcon('pen-line')}Edit plan</button>
         </article>`).join('')}</div>
       <div class="plan-accounts" id="admin-coupons-card" style="margin-bottom:20px">
