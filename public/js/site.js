@@ -60,33 +60,49 @@
       const style = document.createElement('style');
       style.id = 'mp-saas-footer-style';
       style.textContent = `
-        .mp-saas-footer{flex:0 0 auto;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;position:relative;z-index:2;margin-top:32px;padding:28px clamp(16px,4vw,28px) 22px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.5}
+        .mp-saas-footer{flex:0 0 auto;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;position:relative;z-index:2;margin-top:40px;padding:34px clamp(18px,4vw,32px) 24px;border-top:1px solid var(--border,#e5e7eb);background:var(--bg2,#fff);color:var(--text2,#4b5563);font-size:13px;line-height:1.55}
         body:not(.view-composer) .app-body > .tab-panel.active{flex:0 0 auto;height:auto}
-        .mp-saas-footer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 22px;width:100%;max-width:1360px;margin:0 auto;box-sizing:border-box}
+        .mp-saas-footer-grid{display:grid;grid-template-columns:1.35fr 1fr 1.05fr 1fr;gap:28px 24px;width:100%;max-width:1360px;margin:0 auto;box-sizing:border-box}
         .mp-saas-footer-grid > div{min-width:0;overflow-wrap:anywhere}
-        .mp-saas-footer h4{margin:0 0 10px;font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--text,#111827)}
-        .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+        .mp-saas-footer h4{margin:0 0 12px;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--text3,#64748b)}
+        .mp-saas-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:9px;min-width:0}
         .mp-saas-footer li{min-width:0;overflow-wrap:anywhere}
-        .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none;display:inline-block;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
-        .mp-saas-footer a:hover{color:var(--accent,#2453dd);text-decoration:underline}
-        .mp-saas-footer-brand strong{display:block;font-size:15px;color:var(--text,#111827);margin-bottom:6px}
-        .mp-saas-footer-brand p{margin:0;max-width:260px;font-size:12.5px;line-height:1.55}
-        .mp-saas-footer-bottom{width:100%;max-width:1360px;margin:22px auto 0;padding-top:14px;border-top:1px solid var(--border,#e5e7eb);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 18px;font-size:12px;box-sizing:border-box}
-        .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-        @media(max-width:1024px){.mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px}}
+        .mp-saas-footer a{color:var(--text2,#4b5563);text-decoration:none;display:inline-flex;align-items:center;gap:6px;max-width:100%;transition:color .15s ease}
+        .mp-saas-footer a:hover{color:var(--accent,#2453dd)}
+        .mp-saas-footer-brand strong{display:block;font-size:15.5px;font-weight:750;letter-spacing:-.02em;color:var(--text,#111827);margin-bottom:6px}
+        .mp-saas-footer-brand p{margin:0;max-width:265px;font-size:12.5px;line-height:1.6;color:var(--text2,#64748b)}
+        .mp-contact-cta{display:inline-flex !important;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--border2,#cbd5e1);background:var(--bg,#f8fafc);color:var(--text,#0f172a) !important;font-weight:650;font-size:12.5px;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .16s ease,background .16s ease,transform .16s ease,color .16s ease !important}
+        .mp-contact-cta:hover{border-color:var(--accent,#2453dd);background:var(--tint,#eef3ff);color:var(--accent,#2453dd) !important;transform:translateY(-1px);text-decoration:none !important}
+        .mp-saas-footer-bottom{width:100%;max-width:1360px;margin:28px auto 0;padding-top:16px;border-top:1px solid var(--border,#e5e7eb);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 18px;font-size:12px;color:var(--text3,#64748b);box-sizing:border-box}
+        .mp-saas-footer-bottom nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+        .mp-contact-dialog{border:0;padding:0;border-radius:20px;width:min(92vw,440px);background:var(--bg2,#fff);color:var(--text,#0f172a);box-shadow:0 28px 70px rgba(10,21,59,.28);overflow:hidden}
+        .mp-contact-dialog::backdrop{background:rgba(10,18,38,.48);backdrop-filter:blur(4px)}
+        .mp-contact-head{padding:22px 24px 16px;background:linear-gradient(135deg,#0f2b70,#2453dd);color:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+        .mp-contact-head h3{margin:0;font-size:19px;font-weight:750;letter-spacing:-.02em}
+        .mp-contact-head p{margin:4px 0 0;font-size:13px;color:rgba(255,255,255,.82)}
+        .mp-contact-close{border:0;background:rgba(255,255,255,.16);color:#fff;width:30px;height:30px;border-radius:999px;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;flex:none}
+        .mp-contact-close:hover{background:rgba(255,255,255,.28)}
+        .mp-contact-body{padding:18px 20px 22px;display:grid;gap:10px}
+        .mp-contact-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--border,#e5e7eb);background:var(--bg,#f8fafc);color:var(--text,#0f172a);text-decoration:none;transition:border-color .16s ease,transform .14s ease,background .16s ease}
+        .mp-contact-card:hover{border-color:var(--accent,#2453dd);background:var(--tint,#eef3ff);transform:translateY(-1px)}
+        .mp-contact-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:16px;background:#fff;border:1px solid var(--border,#e2e8f0);color:var(--accent,#2453dd)}
+        .mp-contact-meta{min-width:0;flex:1}
+        .mp-contact-meta strong{display:block;font-size:13.5px;color:var(--text,#0f172a)}
+        .mp-contact-meta span{display:block;font-size:12px;color:var(--text2,#64748b);overflow-wrap:anywhere}
+        .mp-contact-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--border,#e5e7eb)}
+        .mp-contact-split button{font:650 12.5px/1.2 inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--border2,#cbd5e1);background:var(--bg2,#fff);color:var(--text,#0f172a);cursor:pointer;transition:border-color .15s ease,color .15s ease,background .15s ease}
+        .mp-contact-split button:hover{border-color:var(--accent,#2453dd);color:var(--accent,#2453dd);background:var(--tint,#eef3ff)}
+        @media(max-width:1024px){.mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px}}
         @media(max-width:640px){
-          .mp-saas-footer{margin-top:24px;padding:24px 16px 92px}
+          .mp-saas-footer{margin-top:28px;padding:24px 18px 92px}
           .mp-saas-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
-          .mp-saas-footer-brand{grid-column:1 / -1;padding-bottom:14px;border-bottom:1px solid var(--border,#e5e7eb)}
+          .mp-saas-footer-brand{grid-column:1 / -1;padding-bottom:16px;border-bottom:1px solid var(--border,#e5e7eb)}
           .mp-saas-footer-brand p{max-width:100%}
-          .mp-saas-footer-grid > div:last-child{grid-column:1 / -1;padding-top:14px;border-top:1px solid var(--border,#e5e7eb)}
-          .mp-saas-footer-grid > div:last-child ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
-          .mp-saas-footer-grid > div:last-child li:has(a[href^="mailto:"]){grid-column:1 / -1}
-          .mp-saas-footer h4{font-size:11px;margin-bottom:8px}
-          .mp-saas-footer ul{gap:7px}
-          .mp-saas-footer-bottom{flex-direction:column;align-items:flex-start;gap:10px;margin-top:16px;padding-top:14px}
-          .mp-saas-footer-bottom nav{gap:6px 14px}
-          .mp-saas-footer a{padding:2px 0;font-size:12.5px}
+          .mp-saas-footer-grid > div:last-child{grid-column:1 / -1;padding-top:16px;border-top:1px solid var(--border,#e5e7eb)}
+          .mp-saas-footer-grid > div:last-child ul{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+          .mp-saas-footer-bottom{flex-direction:column;align-items:flex-start;gap:10px;margin-top:20px;padding-top:14px}
+          .mp-saas-footer-bottom nav{gap:8px 14px}
+          .mp-saas-footer a{font-size:12.5px}
         }
       `;
       document.head.appendChild(style);
@@ -124,13 +140,11 @@
           </ul>
         </div>
         <div>
-          <h4>Contact &amp; Support</h4>
+          <h4>Support</h4>
           <ul>
-            <li><a href="tel:+918708083952">Call: 8708083952</a></li>
-            <li><a href="https://wa.me/918708083952" target="_blank" rel="noopener noreferrer">WhatsApp support</a></li>
-            <li><a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a></li>
-            <li><a href="guide.html">Getting started guide</a></li>
-            <li><a href="support.html">Help &amp; Support</a></li>
+            <li><a href="#" class="mp-contact-cta" data-open-contact>Contact us <span aria-hidden="true">&rarr;</span></a></li>
+            <li><a href="guide.html">Getting started</a></li>
+            <li><a href="support.html">Help center</a></li>
           </ul>
         </div>
       </div>
@@ -151,7 +165,63 @@
         window.openInquiryForm(link.dataset.inquiry);
       });
     });
+    footer.querySelectorAll('[data-open-contact]').forEach(link => {
+      link.addEventListener('click', e => {
+        e.preventDefault();
+        window.openContactModal();
+      });
+    });
     host.append(footer);
+  };
+
+  window.openContactModal = () => {
+    document.getElementById('mp-contact-modal')?.remove();
+    const dlg = document.createElement('dialog');
+    dlg.id = 'mp-contact-modal';
+    dlg.className = 'mp-contact-dialog';
+    dlg.innerHTML = `
+      <div class="mp-contact-head">
+        <div>
+          <h3>Contact us</h3>
+          <p>We’re here to help — usually reply within a few hours.</p>
+        </div>
+        <button type="button" class="mp-contact-close" data-cc-close aria-label="Close">&times;</button>
+      </div>
+      <div class="mp-contact-body">
+        <a class="mp-contact-card" href="mailto:ascentcircle.official@gmail.com">
+          <span class="mp-contact-ico"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
+          <span class="mp-contact-meta"><strong>Email us</strong><span>ascentcircle.official@gmail.com</span></span>
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+        <a class="mp-contact-card" href="https://wa.me/918708083952" target="_blank" rel="noopener noreferrer">
+          <span class="mp-contact-ico" style="color:#16a34a"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
+          <span class="mp-contact-meta"><strong>WhatsApp support</strong><span>Chat directly with our team</span></span>
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+        <a class="mp-contact-card" href="tel:+918708083952">
+          <span class="mp-contact-ico"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
+          <span class="mp-contact-meta"><strong>Call us</strong><span>+91 87080 83952</span></span>
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+        <div class="mp-contact-split">
+          <button type="button" data-cc-inq="custom-plan">Custom plan</button>
+          <button type="button" data-cc-inq="sponsorship">Event sponsorship</button>
+        </div>
+      </div>`;
+    document.body.append(dlg);
+    const close = () => { dlg.close?.(); dlg.remove(); };
+    dlg.querySelector('[data-cc-close]').addEventListener('click', close);
+    dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    dlg.querySelectorAll('[data-cc-inq]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.ccInq;
+        close();
+        window.openInquiryForm(kind);
+      });
+    });
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
   };
 
   window.openInquiryForm = (type = 'custom-plan') => {
