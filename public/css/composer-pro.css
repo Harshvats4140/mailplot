@@ -85,12 +85,14 @@
 .view-composer .tpl-card {
   border-radius: 12px;
   padding: 12px 8px;
-  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.16s ease, transform 0.15s cubic-bezier(.22,1,.36,1), background 0.14s ease, box-shadow 0.16s ease;
 }
 
 .view-composer .tpl-card:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: var(--accent);
+  box-shadow: 0 8px 20px -10px rgba(36, 83, 221, 0.22);
 }
 
 .view-composer .tpl-card.active {
