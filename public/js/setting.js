@@ -927,10 +927,10 @@
                 if (isGoogleOnly) {
                     banner.className = 'alert alert-warn';
                     banner.querySelector('i').className = 'fa-brands fa-google';
-                    bannerText.innerHTML = 'You signed in with <strong>Google OAuth</strong>. Set an account password below to also enable email + password login.';
+                    bannerText.innerHTML = 'You signed in with <strong>Google</strong>. Set an account password below to also enable email and password sign-in.';
                 } else if (hasPassword) {
                     banner.className = 'alert alert-info';
-                    bannerText.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i> You have both Google OAuth and email/password login enabled.';
+                    bannerText.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i> You have both Google and email/password sign-in enabled.';
                 } else {
                     banner.className = 'alert alert-info';
                     bannerText.innerHTML = 'Signed in with <strong>email/password</strong>. Use the form below to update your password.';
@@ -949,7 +949,7 @@
                 } else {
                     badge.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> No Password';
                     badge.style.cssText = 'background:rgba(242,92,110,.15);color:var(--red2)';
-                    if (desc) desc.textContent = 'No password set. Set one to enable email + password login alongside Google OAuth.';
+                    if (desc) desc.textContent = 'No password set. Set one to enable email and password sign-in alongside Google.';
                     if (btnLabel) btnLabel.textContent = 'Set Password';
                 }
 
@@ -990,7 +990,7 @@
 
             try {
                 const client = initSupabaseClient();
-                if (!client) throw new Error('Supabase client not available');
+                if (!client) throw new Error('Unable to update your password right now. Please try again in a moment.');
 
                 const { error } = await client.auth.updateUser({ password: newPw });
                 if (error) throw error;
@@ -1146,7 +1146,7 @@
             const configured = s.outlookConfigured !== false;
             if (card) card.style.display = '';
             connectBtn.disabled = !configured;
-            connectBtn.title = configured ? '' : 'Microsoft OAuth app credentials have not been configured for this workspace.';
+            connectBtn.title = configured ? '' : 'One-click Outlook sign-in is not available for this workspace yet.';
 
             if (s.outlookConnected) {
                 statusText.innerHTML = `<strong style="color:var(--green)">✓ Connected: ${esc(s.outlookEmail || 'Outlook account')}</strong> — ready to send directly from your Microsoft account.`;
@@ -1154,7 +1154,7 @@
                 disconnectBtn.style.display = 'inline-flex';
                 if (note) {
                     note.style.display = configured ? 'none' : 'block';
-                    if (!configured) note.textContent = 'This account is connected, but Microsoft OAuth server credentials are missing. Ask the workspace administrator to restore them before sending.';
+                    if (!configured) note.textContent = 'Your Outlook account is connected, but sending is temporarily unavailable. Please contact support or your administrator.';
                 }
             } else {
                 statusText.textContent = 'Send directly from your Outlook, Hotmail, or Microsoft 365 account — no App Password needed.';
@@ -1298,7 +1298,7 @@
                 const res = await fetch(`${window.API_BASE_URL}/api/gmail/connect?returnOrigin=${encodeURIComponent(location.origin)}`, { headers });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success || !data.url) {
-                    showToast(data.error || 'Google OAuth is not configured on the server yet.', 'err');
+                    showToast(data.error || 'Google sign-in is temporarily unavailable. Please try again later or contact support.', 'err');
                     btn.disabled = false;
                     btn.innerHTML = prev;
                     return;

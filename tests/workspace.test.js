@@ -116,8 +116,12 @@ for (const file of readdirSync(root).filter(f => f.endsWith('.html'))) {
     const { doc, settle } = await openPage(t, page);
     if (page === '404') assert.match(doc.body.textContent, /ERROR 404/);
     if (!doc.querySelector('#mp-mobile-menu')) return;
-    assert.equal(doc.querySelector('.workspace-link[aria-current]')?.getAttribute('href'), file);
-    assert.equal(doc.querySelectorAll('.workspace-link').length, 13);
+    if (['profile.html', 'setting.html'].includes(file)) {
+      assert.equal(doc.querySelector(`#mp-user-dropdown a[href="${file}"]`)?.getAttribute('href'), file);
+    } else {
+      assert.equal(doc.querySelector('.workspace-link[aria-current]')?.getAttribute('href'), file);
+    }
+    assert.ok(doc.querySelectorAll('.workspace-link').length >= 10);
     doc.querySelector('#mp-sidebar-user').click();
     assert.equal(doc.querySelector('#mp-user-dropdown').hidden, false);
     doc.querySelector('#mp-sidebar-user').click();

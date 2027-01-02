@@ -71,6 +71,15 @@ async function handleForgotPassword(e) {
   e.preventDefault();
   const email = document.getElementById('login-email').value.trim();
   if (!email) { showToastLocal('Enter your email above first', 'warn'); return; }
+  const cooldownKey = 'mf_reset_cd_' + email.toLowerCase();
+  const lastSent = Number(localStorage.getItem(cooldownKey) || 0);
+  const waitLeft = Math.ceil((lastSent + 60000 - Date.now()) / 1000);
+  if (waitLeft > 0) {
+    showToastLocal(`Please wait ${waitLeft}s before requesting another reset email.`, 'warn');
+    return;
+  }
+  const link = e.currentTarget;
+  if (link) link.style.pointerEvents = 'none';
   try {
     await loadSupabaseConfig();
     const client = initSupabaseClient();
@@ -79,14 +88,19 @@ async function handleForgotPassword(e) {
       redirectTo: window.location.origin + '/login.html'
     });
     if (error) throw error;
-    showToastLocal('Password reset link sent to your email', 'ok');
+    localStorage.setItem(cooldownKey, String(Date.now()));
+    showToastLocal('Password reset link sent to your email. You can resend in 60s.', 'ok');
   } catch (err) {
     const raw = String(err?.message || '');
     if (/error sending recovery email/i.test(raw)) {
       showToastLocal('Could not send reset email right now. If you signed up with Google, click "Continue with Google" instead.', 'err');
+    } else if (/rate limit|too many/i.test(raw)) {
+      showToastLocal('Too many reset requests. Please wait a minute and try again.', 'warn');
     } else {
-      showToastLocal(raw || 'Reset failed', 'err');
+      showToastLocal(raw || 'Could not send reset email.', 'err');
     }
+  } finally {
+    if (link) setTimeout(() => { link.style.pointerEvents = ''; }, 3000);
   }
 }
 

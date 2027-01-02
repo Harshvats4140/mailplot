@@ -356,7 +356,7 @@ document.getElementById('profile-form')?.addEventListener('submit', async e => {
 
   const client = initSupabaseClient();
   if (!client) {
-    showToast('Supabase client not ready', 'err');
+    showToast('Service is still loading. Please try again in a moment.', 'err');
     return;
   }
 
@@ -571,7 +571,7 @@ document.getElementById('password-form')?.addEventListener('submit', async e => 
 
   const client = initSupabaseClient();
   if (!client) {
-    showToast('Supabase client not ready', 'err');
+    showToast('Service is still loading. Please try again in a moment.', 'err');
     return;
   }
 

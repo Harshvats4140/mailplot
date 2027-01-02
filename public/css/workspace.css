@@ -170,8 +170,14 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 .stats-card:first-child .stats-card-icon { background: var(--tint) !important; }
 .stats-card-data .val { font: 750 28px var(--font-d); letter-spacing: -.04em; }
 .stats-card-data .lbl { font-size: 13px; }
-.stats-page .chart-box { display: block; min-height: auto; height: auto; padding: 22px; }
-.stats-page .chart-box > div { display: grid !important; grid-template-columns: 1fr 1fr; gap: 28px !important; }
+.stats-page .chart-box { display: block; min-height: auto; height: auto; padding: 22px; min-width: 0; }
+.stats-page .chart-box > div:not(.mp-chart-wrap):not(.mp-chart-head) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 28px !important; }
+.stats-page .mp-chart-head { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.stats-page .mp-chart-wrap { display: block !important; position: relative; width: 100%; height: 250px; min-width: 0; }
+.stats-page .mp-chart-wrap canvas { width: 100% !important; height: 100% !important; display: block; }
+.stats-page .mp-donut-center { position: absolute; inset: 0 0 36px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.stats-page .mp-donut-center strong { font-family: var(--font-d); font-size: 26px; font-weight: 800; line-height: 1; color: var(--text); }
+.stats-page .mp-donut-center span { font-size: 11px; color: var(--text2); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
 .stats-page .chart-box h3, .stats-page .panel-head h3, .config-card h4, .logs-head h3 {
   font: 700 16px var(--font-d);
   color: var(--text);
@@ -398,7 +404,19 @@ tbody tr:hover, .stats-log-table tr:hover td { background: var(--bg3); }
 .compact-ui { --bar: 54px; --gutter: 16px; }
 .compact-ui .workspace-link { min-height: 34px; }
 .compact-ui .card-body { padding: 12px; }
+/* Collapsible workspace sidebar group (matches structured layout, keeps existing theme colors) */
+.mp-nav-group { display: block; }
+.mp-nav-group > summary { list-style: none; cursor: pointer; }
+.mp-nav-group > summary::-webkit-details-marker { display: none; }
+.mp-nav-group-toggle .mp-icon:last-child { margin-left: auto; width: 14px; height: 14px; opacity: 0.7; transition: transform 0.16s ease; }
+.mp-nav-group[open] > .mp-nav-group-toggle .mp-icon:last-child { transform: rotate(180deg); }
+.mp-nav-sub { margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--border); display: grid; gap: 2px; }
+.mp-nav-sub .workspace-link { min-height: 32px; padding: 5px 10px; font-size: 13px; color: var(--text2); }
+.mp-nav-sub .workspace-link[aria-current="page"] { color: var(--accent); background: var(--tint); font-weight: 650; }
+.app-sidebar.collapsed .mp-nav-sub,
+.app-sidebar.collapsed .mp-nav-group-toggle .mp-icon:last-child { display: none; }
 .coming-feature { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-weight: 550; color: var(--text2); }
+@media (max-width: 900px) { .analytics-charts-grid { grid-template-columns: 1fr !important; } }
 .coming-label { font: 650 11px var(--font); color: var(--accent); border-radius: 6px; background: var(--tint); padding: 4px 8px; white-space: nowrap; }
 .admin-nav, .settings-nav { width: 212px; }
 .section-picker { display: none; }

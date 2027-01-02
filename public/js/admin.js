@@ -37,7 +37,7 @@
                 updateSubscription(access);
                 initAdmin();
                 const initialHash = location.hash.replace(/^#/, '');
-                if (['overview','campaigns','templates','members','groups','plans','roles','logs','support','health'].includes(initialHash)) {
+                if (['overview','campaigns','templates','members','groups','plans','roles','logs','support','health','payments','coupons','sponsorships','announcements','security','platform-settings'].includes(initialHash)) {
                     navigateTo(initialHash);
                 }
             } catch {
@@ -46,9 +46,29 @@
         });
 
         function initAdmin() {
+            const adminNav = document.getElementById('admin-nav');
+            const adminOverlay = document.getElementById('admin-nav-overlay');
+            const adminToggle = document.getElementById('admin-mobile-toggle');
+            const adminClose = document.getElementById('admin-nav-close');
+            const setAdminDrawer = (open) => {
+                if (!adminNav) return;
+                adminNav.classList.toggle('mobile-open', open);
+                if (adminOverlay) adminOverlay.classList.toggle('open', open);
+                if (adminToggle) adminToggle.setAttribute('aria-expanded', String(open));
+            };
+            if (adminToggle) adminToggle.addEventListener('click', () => setAdminDrawer(true));
+            if (adminClose) adminClose.addEventListener('click', () => setAdminDrawer(false));
+            if (adminOverlay) adminOverlay.addEventListener('click', () => setAdminDrawer(false));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && adminNav?.classList.contains('mobile-open')) setAdminDrawer(false);
+            });
+
             // Nav item click events
-            document.querySelectorAll('.nav-item').forEach(item => {
-                item.addEventListener('click', () => navigateTo(item.dataset.target));
+            document.querySelectorAll('.nav-item[data-target]').forEach(item => {
+                item.addEventListener('click', () => {
+                    navigateTo(item.dataset.target);
+                    setAdminDrawer(false);
+                });
             });
             document.querySelectorAll('[data-nav]').forEach(el => {
                 el.addEventListener('click', () => navigateTo(el.dataset.nav));
@@ -71,8 +91,89 @@
 
             // Refresh Button
             document.getElementById('btn-refresh-overview').addEventListener('click', async () => {
+                if (typeof fetchMembersFromSupabase === 'function') await fetchMembersFromSupabase();
                 await refreshAll();
                 showToast('Dashboard refreshed');
+            });
+
+            // Payments & Revenue controls
+            const btnRefreshPayments = document.getElementById('btn-refresh-payments');
+            if (btnRefreshPayments) btnRefreshPayments.addEventListener('click', () => renderPaymentsOverview(true));
+            const payFilter = document.getElementById('pay-event-filter');
+            if (payFilter) payFilter.addEventListener('change', () => renderPaymentsEventsTable());
+
+            // Coupons
+            document.getElementById('btn-refresh-coupons')?.addEventListener('click', () => renderAdminCoupons(true));
+            document.getElementById('form-admin-coupon')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const code = document.getElementById('coupon-code-input').value.trim().toUpperCase();
+                const percent = Number(document.getElementById('coupon-percent-input').value);
+                try {
+                    const headers = { ...(await getAuthHeaders()), 'Content-Type': 'application/json' };
+                    const res = await fetch(`${window.API_BASE_URL}/api/admin/coupons`, {
+                        method: 'POST', headers, body: JSON.stringify({ code, percent })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error || 'Could not create coupon.');
+                    document.getElementById('form-admin-coupon').reset();
+                    showToast(`Coupon ${code} saved`);
+                    renderAdminCoupons();
+                } catch (err) {
+                    showToast(err.message || 'Failed to add coupon', 'err');
+                }
+            });
+
+            // Sponsorships
+            document.getElementById('btn-refresh-sponsorships')?.addEventListener('click', () => renderAdminSponsorships(true));
+
+            // Announcements
+            document.getElementById('btn-refresh-announcements')?.addEventListener('click', () => renderAdminAnnouncements(true));
+            document.getElementById('form-admin-announcement')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const title = document.getElementById('ann-title').value.trim();
+                const level = document.getElementById('ann-level').value;
+                const message = document.getElementById('ann-message').value.trim();
+                try {
+                    const headers = { ...(await getAuthHeaders()), 'Content-Type': 'application/json' };
+                    const res = await fetch(`${window.API_BASE_URL}/api/admin/announcements`, {
+                        method: 'POST', headers, body: JSON.stringify({ title, level, message })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error || 'Could not publish announcement.');
+                    document.getElementById('form-admin-announcement').reset();
+                    showToast('Announcement published');
+                    renderAdminAnnouncements();
+                } catch (err) {
+                    showToast(err.message || 'Failed to publish', 'err');
+                }
+            });
+
+            // Security & Platform Settings
+            document.getElementById('btn-refresh-security')?.addEventListener('click', () => renderAdminSecurity(true));
+            document.getElementById('form-platform-settings')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const payload = {
+                    allowSignups: document.getElementById('ps-allow-signups').checked,
+                    maintenanceMode: document.getElementById('ps-maintenance').checked,
+                    notifyAdminOnSignup: document.getElementById('ps-notify-signup').checked,
+                    maintenanceBanner: document.getElementById('ps-banner').value.trim(),
+                    supportEmail: document.getElementById('ps-support-email').value.trim(),
+                    defaultFreeQuota: Number(document.getElementById('ps-free-quota').value) || 100
+                };
+                try {
+                    const headers = { ...(await getAuthHeaders()), 'Content-Type': 'application/json' };
+                    const res = await fetch(`${window.API_BASE_URL}/api/admin/platform-settings`, {
+                        method: 'POST', headers, body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error || 'Could not save settings.');
+                    try { localStorage.setItem('mf_platform_settings', JSON.stringify(data.settings || payload)); } catch {}
+                    const note = document.getElementById('ps-save-note');
+                    if (note) note.textContent = 'Saved just now';
+                    showToast('Platform settings saved');
+                } catch (err) {
+                    showToast(err.message || 'Save failed', 'err');
+                }
             });
 
             // Sync database profile data
@@ -92,7 +193,12 @@
             document.querySelector('.admin-main').scrollTop = 0;
             
             history.replaceState(null,'','#'+target);
-            if (target === 'members') renderAdminMembersTable();
+            if (target === 'members') {
+                if ((!STATE.members || !STATE.members.length) && typeof fetchMembersFromSupabase === 'function') {
+                    fetchMembersFromSupabase().finally(() => renderAdminMembersTable());
+                }
+                renderAdminMembersTable();
+            }
             if (target === 'groups') renderGroupsGrid();
             if (target === 'plans') loadAdminPlans();
             if (target === 'roles') renderAdminsTable();
@@ -101,13 +207,20 @@
             if (target === 'health') renderSystemHealth();
             if (target === 'campaigns') renderCampaignsTable();
             if (target === 'templates') renderTemplateGallery();
+            if (target === 'payments') renderPaymentsOverview();
+            if (target === 'coupons') renderAdminCoupons();
+            if (target === 'sponsorships') renderAdminSponsorships();
+            if (target === 'announcements') renderAdminAnnouncements();
+            if (target === 'security') renderAdminSecurity();
+            if (target === 'platform-settings') renderPlatformSettings();
         }
 
         // ── REFRESH ALL COMPONENTS ─────────────────────────────────
         async function refreshAll() {
             const count = STATE.members ? STATE.members.filter(m => !m.is_deleted).length : 0;
             document.getElementById('nav-member-count').textContent = count;
-            document.getElementById('nav-group-count').textContent = STATE.groups ? STATE.groups.length : 0;
+            const navGroupCount = document.getElementById('nav-group-count');
+            if (navGroupCount) navGroupCount.textContent = STATE.groups ? STATE.groups.length : 0;
             
             const tasks = [renderOverview(), renderAdminSupportTickets()];
             const activeSection = document.querySelector('.admin-section.active');
@@ -120,6 +233,12 @@
                 if (id === 'health') tasks.push(renderSystemHealth());
                 if (id === 'campaigns') tasks.push(renderCampaignsTable());
                 if (id === 'templates') tasks.push(renderTemplateGallery());
+                if (id === 'payments') tasks.push(renderPaymentsOverview());
+                if (id === 'coupons') tasks.push(renderAdminCoupons());
+                if (id === 'sponsorships') tasks.push(renderAdminSponsorships());
+                if (id === 'announcements') tasks.push(renderAdminAnnouncements());
+                if (id === 'security') tasks.push(renderAdminSecurity());
+                if (id === 'platform-settings') tasks.push(renderPlatformSettings());
             }
             await Promise.allSettled(tasks);
         }
@@ -133,6 +252,285 @@
                 colSpan: 7
             });
         };
+
+        // ── PAYMENTS & REVENUE RENDER ───────────────────────────────
+        let _cachedPaymentEvents = [];
+
+        async function renderPaymentsOverview(toastOnDone = false) {
+            const breakdownBody = document.getElementById('pay-breakdown-body');
+            const eventsBody = document.getElementById('pay-events-body');
+            const gwBadge = document.getElementById('pay-gateway-status');
+            if (!breakdownBody || !eventsBody) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/payments`, { headers });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Could not load payments data.');
+
+                const k = data.kpis || {};
+                const fmtInr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+                document.getElementById('pay-kpi-mrr').textContent = fmtInr(k.mrrInr);
+                document.getElementById('pay-kpi-paid').textContent = Number(k.activePaidCount || 0).toLocaleString();
+                document.getElementById('pay-kpi-rev').textContent = fmtInr(k.recordedRevenueInr);
+                document.getElementById('pay-kpi-tx-trend').textContent = `${k.paymentCount || 0} payment${k.paymentCount === 1 ? '' : 's'}`;
+                document.getElementById('pay-kpi-pending').textContent = Number(k.pendingRequests || 0).toLocaleString();
+
+                if (gwBadge) {
+                    gwBadge.textContent = data.gatewayConfigured ? 'Online Payments Active' : 'Manual Approval Mode';
+                    gwBadge.className = 'badge ' + (data.gatewayConfigured ? 'badge-green' : 'badge-gold');
+                }
+
+                const breakdown = data.breakdown || [];
+                if (!breakdown.length) {
+                    breakdownBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.2rem">No plans configured yet.</td></tr>';
+                } else {
+                    breakdownBody.innerHTML = breakdown.map(p => `
+                        <tr>
+                            <td><strong>${esc(p.name)}</strong></td>
+                            <td>${p.price ? fmtInr(p.price) : 'Free'}</td>
+                            <td>${p.subscribers}</td>
+                            <td><strong>${p.monthlyEstimate ? fmtInr(p.monthlyEstimate) : '₹0'}</strong></td>
+                            <td><span class="badge ${p.active ? 'badge-green' : 'badge-red'}">${p.active ? 'Active' : 'Hidden'}</span></td>
+                        </tr>
+                    `).join('');
+                }
+
+                _cachedPaymentEvents = data.events || [];
+                renderPaymentsEventsTable();
+                if (toastOnDone) showToast('Payments & Revenue refreshed');
+            } catch (err) {
+                breakdownBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red);padding:1.2rem">${esc(err.message || 'Unable to load revenue data.')}</td></tr>`;
+                eventsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.2rem">Please try refreshing in a moment.</td></tr>';
+            }
+        }
+
+        function renderPaymentsEventsTable() {
+            const eventsBody = document.getElementById('pay-events-body');
+            if (!eventsBody) return;
+            const filter = document.getElementById('pay-event-filter')?.value || 'all';
+            const rows = _cachedPaymentEvents.filter(e => filter === 'all' || e.type === filter);
+            if (!rows.length) {
+                eventsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.5rem">No matching billing events yet.</td></tr>';
+                return;
+            }
+            eventsBody.innerHTML = rows.map(e => {
+                const dateStr = e.changed ? new Date(e.changed).toLocaleString() : '—';
+                const badgeCls = e.type === 'payment' ? 'badge-green' : e.type === 'request' ? 'badge-gold' : 'badge-blue';
+                const badgeLbl = e.type === 'payment' ? 'Payment' : e.type === 'request' ? 'Request' : 'Plan Change';
+                const detail = e.paymentId ? `Ref: ${esc(e.paymentId)}` : esc(e.action || '—');
+                const amt = typeof e.amount === 'number' ? '₹' + e.amount.toLocaleString('en-IN') : '—';
+                return `
+                    <tr>
+                        <td style="white-space:nowrap;color:var(--text2)">${esc(dateStr)}</td>
+                        <td>${esc(e.email)}</td>
+                        <td><span class="badge ${badgeCls}">${badgeLbl}</span></td>
+                        <td>${detail}</td>
+                        <td><strong>${amt}</strong></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ── COUPONS RENDER ──────────────────────────────────────────
+        async function renderAdminCoupons(toastOnDone = false) {
+            const tbody = document.getElementById('admin-coupons-body');
+            const badge = document.getElementById('coupons-count-badge');
+            if (!tbody) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/coupons`, { headers });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load coupons.');
+                const list = data.coupons || [];
+                if (badge) badge.textContent = `${list.length} active`;
+                if (!list.length) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text2);padding:1.4rem">No active coupons yet. Create one above.</td></tr>';
+                } else {
+                    tbody.innerHTML = list.map(c => `
+                        <tr>
+                            <td><strong style="font-family:var(--font-m)">${esc(c.code)}</strong></td>
+                            <td><span class="badge badge-green">${Number(c.percent)}% OFF</span></td>
+                            <td><span class="badge badge-blue">Active</span></td>
+                            <td style="text-align:right">
+                                <button type="button" class="btn btn-outline btn-sm" data-copy-coupon="${esc(c.code)}" style="margin-right:0.35rem">Copy</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-del-coupon="${esc(c.code)}" style="color:var(--red2)">Delete</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                    tbody.querySelectorAll('[data-copy-coupon]').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            navigator.clipboard?.writeText(btn.dataset.copyCoupon);
+                            showToast(`Copied ${btn.dataset.copyCoupon}`);
+                        });
+                    });
+                    tbody.querySelectorAll('[data-del-coupon]').forEach(btn => {
+                        btn.addEventListener('click', async () => {
+                            try {
+                                const h = await getAuthHeaders();
+                                const r = await fetch(`${window.API_BASE_URL}/api/admin/coupons/${encodeURIComponent(btn.dataset.delCoupon)}`, { method: 'DELETE', headers: h });
+                                const d = await r.json();
+                                if (!r.ok || !d.success) throw new Error(d.error || 'Delete failed.');
+                                showToast(`Deleted ${btn.dataset.delCoupon}`);
+                                renderAdminCoupons();
+                            } catch (err) {
+                                showToast(err.message || 'Delete failed', 'err');
+                            }
+                        });
+                    });
+                }
+                if (toastOnDone) showToast('Coupons refreshed');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red);padding:1.4rem">${esc(err.message)}</td></tr>`;
+            }
+        }
+
+        // ── SPONSORSHIPS RENDER ─────────────────────────────────────
+        async function renderAdminSponsorships(toastOnDone = false) {
+            const tbody = document.getElementById('admin-sponsorships-body');
+            if (!tbody) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetchAllPages(`${window.API_BASE_URL}/api/support/tickets?all=true`, { headers });
+                const data = await res.json();
+                const all = Array.isArray(data?.data) ? data.data : [];
+                const list = all.filter(t => /sponsor|partner|event|custom/i.test(`${t.category || ''} ${t.subject || ''}`));
+                document.getElementById('sp-kpi-total').textContent = list.length;
+                document.getElementById('sp-kpi-open').textContent = list.filter(t => t.status === 'open').length;
+                document.getElementById('sp-kpi-progress').textContent = list.filter(t => t.status === 'in_progress').length;
+                document.getElementById('sp-kpi-resolved').textContent = list.filter(t => t.status === 'resolved').length;
+                if (!list.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.5rem">No sponsorship or partner requests yet.</td></tr>';
+                } else {
+                    tbody.innerHTML = list.map(t => {
+                        const cls = t.status === 'resolved' ? 'badge-green' : t.status === 'in_progress' ? 'badge-blue' : 'badge-gold';
+                        return `
+                            <tr>
+                                <td style="white-space:nowrap;color:var(--text2)">${esc(t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—')}</td>
+                                <td><strong>${esc(t.userName || '—')}</strong><br><small style="color:var(--text2)">${esc(t.userEmail || '')}</small></td>
+                                <td>${esc(t.subject || '—')}</td>
+                                <td><span class="badge ${cls}">${esc(String(t.status || 'open').replace('_', ' '))}</span></td>
+                                <td style="text-align:right"><button type="button" class="btn btn-outline btn-sm" data-open-support-nav>Review</button></td>
+                            </tr>
+                        `;
+                    }).join('');
+                    tbody.querySelectorAll('[data-open-support-nav]').forEach(b => b.addEventListener('click', () => navigateTo('support')));
+                }
+                if (toastOnDone) showToast('Sponsorships refreshed');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red);padding:1.5rem">${esc(err.message || 'Unable to load requests.')}</td></tr>`;
+            }
+        }
+
+        // ── ANNOUNCEMENTS RENDER ────────────────────────────────────
+        async function renderAdminAnnouncements(toastOnDone = false) {
+            const box = document.getElementById('admin-announcements-list');
+            if (!box) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/announcements`, { headers });
+                const data = await res.json();
+                const list = data.announcements || [];
+                if (!list.length) {
+                    box.innerHTML = '<div class="a-card" style="text-align:center;color:var(--text2)">No announcements published yet.</div>';
+                } else {
+                    box.innerHTML = list.map(a => {
+                        const badgeCls = a.level === 'warning' ? 'badge-gold' : a.level === 'success' ? 'badge-green' : 'badge-blue';
+                        return `
+                            <div class="a-card" style="margin:0;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap">
+                                <div style="min-width:0;flex:1">
+                                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.25rem">
+                                        <strong>${esc(a.title)}</strong>
+                                        <span class="badge ${badgeCls}">${esc(a.level)}</span>
+                                        <span class="badge ${a.active ? 'badge-green' : 'badge-red'}">${a.active ? 'Live' : 'Paused'}</span>
+                                    </div>
+                                    <p style="font-size:0.82rem;color:var(--text2);margin:0">${esc(a.message)}</p>
+                                    <small style="color:var(--text2);display:block;margin-top:0.35rem">${esc(a.createdAt ? new Date(a.createdAt).toLocaleString() : '')}</small>
+                                </div>
+                                <div style="display:flex;gap:0.4rem">
+                                    <button type="button" class="btn btn-outline btn-sm" data-toggle-ann="${esc(a.id)}" data-next-active="${!a.active}">${a.active ? 'Pause' : 'Publish'}</button>
+                                    <button type="button" class="btn btn-outline btn-sm" data-del-ann="${esc(a.id)}" style="color:var(--red2)">Delete</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                    box.querySelectorAll('[data-toggle-ann]').forEach(btn => {
+                        btn.addEventListener('click', async () => {
+                            const h = { ...(await getAuthHeaders()), 'Content-Type': 'application/json' };
+                            await fetch(`${window.API_BASE_URL}/api/admin/announcements/${encodeURIComponent(btn.dataset.toggleAnn)}`, {
+                                method: 'PATCH', headers: h, body: JSON.stringify({ active: btn.dataset.nextActive === 'true' })
+                            });
+                            renderAdminAnnouncements();
+                        });
+                    });
+                    box.querySelectorAll('[data-del-ann]').forEach(btn => {
+                        btn.addEventListener('click', async () => {
+                            const h = await getAuthHeaders();
+                            await fetch(`${window.API_BASE_URL}/api/admin/announcements/${encodeURIComponent(btn.dataset.delAnn)}`, { method: 'DELETE', headers: h });
+                            showToast('Announcement deleted');
+                            renderAdminAnnouncements();
+                        });
+                    });
+                }
+                if (toastOnDone) showToast('Announcements refreshed');
+            } catch (err) {
+                box.innerHTML = `<div class="a-card" style="color:var(--red)">${esc(err.message || 'Unable to load announcements.')}</div>`;
+            }
+        }
+
+        // ── SECURITY & ABUSE RENDER ─────────────────────────────────
+        async function renderAdminSecurity(toastOnDone = false) {
+            const tbody = document.getElementById('admin-security-body');
+            if (!tbody) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/security`, { headers });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load security overview.');
+                document.getElementById('sec-kpi-rate').textContent = `${data.errorRate || 0}%`;
+                document.getElementById('sec-kpi-failed').textContent = Number(data.totalFailed || 0).toLocaleString();
+                document.getElementById('sec-kpi-unverified').textContent = Number(data.unverifiedOrgs || 0).toLocaleString();
+                document.getElementById('sec-kpi-accounts').textContent = Number(data.totalAccounts || 0).toLocaleString();
+                const rows = data.recentFailures || [];
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--green);padding:1.5rem"><i class="fa-solid fa-circle-check"></i> No delivery failures recorded.</td></tr>';
+                } else {
+                    tbody.innerHTML = rows.map(r => `
+                        <tr>
+                            <td style="white-space:nowrap;color:var(--text2)">${esc(r.timestamp ? new Date(r.timestamp).toLocaleString() : '—')}</td>
+                            <td>${esc(r.recipient)}</td>
+                            <td>${esc(r.subject)}</td>
+                            <td style="color:var(--red2)">${esc(r.reason)}</td>
+                        </tr>
+                    `).join('');
+                }
+                if (toastOnDone) showToast('Security monitor refreshed');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red);padding:1.4rem">${esc(err.message)}</td></tr>`;
+            }
+        }
+
+        // ── PLATFORM SETTINGS RENDER ────────────────────────────────
+        async function renderPlatformSettings() {
+            const form = document.getElementById('form-platform-settings');
+            if (!form) return;
+            try {
+                const headers = await getAuthHeaders();
+                const res = await fetch(`${window.API_BASE_URL}/api/admin/platform-settings`, { headers });
+                const data = await res.json();
+                const s = data.settings || {};
+                try { localStorage.setItem('mf_platform_settings', JSON.stringify(s)); } catch {}
+                document.getElementById('ps-allow-signups').checked = s.allowSignups !== false;
+                document.getElementById('ps-maintenance').checked = Boolean(s.maintenanceMode);
+                document.getElementById('ps-notify-signup').checked = s.notifyAdminOnSignup !== false;
+                document.getElementById('ps-banner').value = s.maintenanceBanner || '';
+                document.getElementById('ps-support-email').value = s.supportEmail || '';
+                document.getElementById('ps-free-quota').value = Number(s.defaultFreeQuota || 100);
+                const note = document.getElementById('ps-save-note');
+                if (note && s.updatedAt) note.textContent = `Last saved ${new Date(s.updatedAt).toLocaleString()}`;
+            } catch (err) {
+                showToast(err.message || 'Could not load platform settings', 'err');
+            }
+        }
 
         // ── OVERVIEW RENDER ─────────────────────────────────────────
         async function renderOverview() {
@@ -159,11 +557,20 @@
                         totalDelivered = campaigns.reduce((acc, c) => acc + (c.sent_count || 0), 0);
                     }
                 }
+                // Always read permanent mail_events totals so deleting a campaign never resets all-time stats
+                const statsRes = await fetch(`${window.API_BASE_URL}/api/admin/overview-stats`, { headers });
+                if (statsRes.ok) {
+                    const stats = await statsRes.json();
+                    if (stats.success) {
+                        totalDelivered = Math.max(totalDelivered, Number(stats.sent) || 0);
+                        totalSent = Math.max(totalSent, Number(stats.total) || 0);
+                    }
+                }
             } catch (e) {
                 console.error('Error fetching overview stats:', e);
             }
             
-            document.getElementById('kpi-total-sent').textContent = totalDelivered;
+            document.getElementById('kpi-total-sent').textContent = totalDelivered.toLocaleString();
             const rate = totalSent ? Math.round((totalDelivered / totalSent) * 100) : 0;
             document.getElementById('kpi-success-rate').textContent = rate + '%';
 
@@ -426,24 +833,101 @@
         });
 
         // ── TEMPLATE GALLERY ─────────────────────────────────────────
+        function buildBuiltinTemplateHtml({ accent, heading, sub, body, cta, footer }) {
+            return `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#111827">
+              <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
+                <tr><td style="background:${accent};padding:28px 32px;color:#ffffff">
+                  <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.85;margin-bottom:6px">MailPilot Studio</div>
+                  <h1 style="margin:0;font-size:24px;line-height:1.25">${heading}</h1>
+                </td></tr>
+                <tr><td style="padding:28px 32px">
+                  <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#111827">${sub}</p>
+                  <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#4b5563">${body}</p>
+                  <a href="#" style="display:inline-block;padding:11px 22px;background:${accent};color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700">${cta}</a>
+                </td></tr>
+                <tr><td style="padding:16px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280">${footer}</td></tr>
+              </table>
+            </body></html>`;
+        }
         const TEMPLATE_DEFS = [
-            { id: 'event', name: 'Event Invite', desc: 'Invite members to an event with date, time & venue', icon: 'fa-calendar-days', color: '#1f6feb' },
-            { id: 'newsletter', name: 'Newsletter', desc: 'Regular updates and roundups for your community', icon: 'fa-newspaper', color: '#238636' },
-            { id: 'announcement', name: 'Announcement', desc: 'Important, time-sensitive notices', icon: 'fa-bullhorn', color: '#d29922' },
-            { id: 'welcome', name: 'Welcome', desc: 'Greet new members joining your list', icon: 'fa-face-smile', color: '#a371f7' },
-            { id: 'promotion', name: 'Promotion', desc: 'Exclusive offers and limited-time deals', icon: 'fa-tag', color: '#39c5cf' },
-            { id: 'reminder', name: 'Reminder', desc: 'Friendly nudges before a deadline or event', icon: 'fa-bell', color: '#ff7b72' },
+            { id: 'event', name: 'Event Invite', subject: 'You’re Invited: Upcoming Community Event', desc: 'Invite members to an event with date, time & venue', icon: 'fa-calendar-days', color: '#1f6feb',
+              html: buildBuiltinTemplateHtml({ accent: '#2453dd', heading: 'You’re Invited!', sub: 'Join us for our upcoming live event', body: 'We’re excited to invite you to connect, learn, and network with our community. Reserve your seat early — spots are limited.<br><br><strong>Date:</strong> Saturday, 15th<br><strong>Time:</strong> 6:00 PM<br><strong>Venue:</strong> Main Hall / Online', cta: 'Reserve My Seat', footer: 'Sent via MailPilot Studio. Reply to this email if you have any questions.' }) },
+            { id: 'newsletter', name: 'Newsletter', subject: 'Monthly Community Roundup & Updates', desc: 'Regular updates and roundups for your community', icon: 'fa-newspaper', color: '#238636',
+              html: buildBuiltinTemplateHtml({ accent: '#12805a', heading: 'This Month’s Roundup', sub: 'Highlights, stories, and what’s coming next', body: 'Here is a quick recap of our biggest wins, new resources, and upcoming opportunities for you this month. Thank you for being part of the community.', cta: 'Read Full Update', footer: 'You are receiving this newsletter because you subscribed to our updates.' }) },
+            { id: 'announcement', name: 'Announcement', subject: 'Important Update: Something New Is Here', desc: 'Important, time-sensitive notices', icon: 'fa-bullhorn', color: '#d29922',
+              html: buildBuiltinTemplateHtml({ accent: '#b45309', heading: 'Important Announcement', sub: 'Please read this quick update', body: 'We wanted to share an important update that affects your account and upcoming activities. Take a quick look at the details below.', cta: 'View Details', footer: 'Thank you for staying connected with us.' }) },
+            { id: 'welcome', name: 'Welcome', subject: 'Welcome to the Community!', desc: 'Greet new members joining your list', icon: 'fa-face-smile', color: '#a371f7',
+              html: buildBuiltinTemplateHtml({ accent: '#7950bd', heading: 'Welcome Aboard!', sub: 'We’re glad you’re here', body: 'Thanks for joining us! Here’s where you can get started, explore resources, and stay up to date with everything happening in our community.', cta: 'Get Started', footer: 'Need a hand? Just hit reply — we’re happy to help.' }) },
+            { id: 'promotion', name: 'Promotion', subject: 'Exclusive Offer — Limited Time Only', desc: 'Exclusive offers and limited-time deals', icon: 'fa-tag', color: '#39c5cf',
+              html: buildBuiltinTemplateHtml({ accent: '#087484', heading: 'Special Offer Inside', sub: 'Enjoy an exclusive member discount', body: 'For a limited time, claim special pricing on your next upgrade or order. Don’t miss out — this offer ends soon.', cta: 'Claim Offer', footer: 'Terms apply. Available for a limited time only.' }) },
+            { id: 'reminder', name: 'Reminder', subject: 'Friendly Reminder: Coming Up Soon', desc: 'Friendly nudges before a deadline or event', icon: 'fa-bell', color: '#ff7b72',
+              html: buildBuiltinTemplateHtml({ accent: '#c73743', heading: 'Friendly Reminder', sub: 'Just a quick heads-up', body: 'Your upcoming event or deadline is right around the corner. Take a moment now to confirm your participation so you don’t miss out.', cta: 'Confirm Now', footer: 'We look forward to seeing you there!' }) },
         ];
+        let _activePreviewTpl = null;
+        function applyTemplateToComposer(tpl) {
+            if (!tpl) return;
+            let meta = {};
+            try { meta = JSON.parse(localStorage.getItem('mf_composer_meta') || '{}') || {}; } catch { meta = {}; }
+            meta.subject = tpl.subject || meta.subject || '';
+            meta.customHtml = tpl.html || '';
+            meta.codeEdited = true;
+            if (typeof saveComposerMeta === 'function') saveComposerMeta(meta);
+            else localStorage.setItem('mf_composer_meta', JSON.stringify(meta));
+            location.href = 'composer.html';
+        }
+        function openAdminTemplatePreview(tpl) {
+            if (!tpl) return;
+            _activePreviewTpl = tpl;
+            const modal = document.getElementById('modal-admin-template-preview');
+            if (!modal) { applyTemplateToComposer(tpl); return; }
+            document.getElementById('admin-tpl-preview-title').textContent = tpl.name || 'Template Preview';
+            document.getElementById('admin-tpl-preview-subject').textContent = tpl.subject ? 'Subject: ' + tpl.subject : (tpl.desc || '');
+            document.getElementById('admin-tpl-preview-frame').srcdoc = tpl.html || '';
+            modal.classList.add('open');
+        }
+        function bindTemplatePreviewModal() {
+            const modal = document.getElementById('modal-admin-template-preview');
+            if (!modal || modal._bound) return;
+            modal._bound = true;
+            const close = () => modal.classList.remove('open');
+            document.getElementById('admin-tpl-preview-close')?.addEventListener('click', close);
+            document.getElementById('admin-tpl-preview-cancel')?.addEventListener('click', close);
+            modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+            document.getElementById('admin-tpl-preview-use')?.addEventListener('click', () => {
+                if (_activePreviewTpl) applyTemplateToComposer(_activePreviewTpl);
+            });
+        }
         async function renderTemplateGallery() {
+            bindTemplatePreviewModal();
             const gallery = document.getElementById('template-gallery');
             if (gallery) {
                 gallery.innerHTML = TEMPLATE_DEFS.map(t => {
-                    return `<a href="composer.html" class="tg-card" style="cursor:pointer;text-decoration:none;color:inherit">
+                    return `<div class="tg-card" data-preview-builtin="${esc(t.id)}" style="cursor:pointer">
                         <div class="tg-thumb" style="background:linear-gradient(135deg,${t.color}33,${t.color}11)"><i class="fa-solid ${t.icon}" style="color:${t.color}"></i></div>
                         <div class="tg-body"><h4>${esc(t.name)}</h4><p>${esc(t.desc)}</p></div>
-                        <div class="tg-foot"><span class="tg-uses">Built-in</span><span class="badge badge-blue">Use</span></div>
-                    </a>`;
+                        <div class="tg-foot" style="gap:0.4rem">
+                            <button type="button" class="btn btn-outline btn-sm" data-preview-btn="${esc(t.id)}">Preview</button>
+                            <button type="button" class="btn btn-primary btn-sm" data-use-builtin="${esc(t.id)}">Use</button>
+                        </div>
+                    </div>`;
                 }).join('');
+                gallery.querySelectorAll('[data-preview-btn]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openAdminTemplatePreview(TEMPLATE_DEFS.find(x => x.id === btn.dataset.previewBtn));
+                    });
+                });
+                gallery.querySelectorAll('[data-use-builtin]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        applyTemplateToComposer(TEMPLATE_DEFS.find(x => x.id === btn.dataset.useBuiltin));
+                    });
+                });
+                gallery.querySelectorAll('[data-preview-builtin]').forEach(card => {
+                    card.addEventListener('click', () => {
+                        openAdminTemplatePreview(TEMPLATE_DEFS.find(x => x.id === card.dataset.previewBuiltin));
+                    });
+                });
             }
             const savedCard = document.getElementById('admin-saved-tpl-card');
             const savedGrid = document.getElementById('admin-saved-templates');

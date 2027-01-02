@@ -11,6 +11,7 @@ window.memberDirectoryLoaded = false;
 const _currentPage = (() => {
   const p = window.location.pathname.split('/').pop() || '';
   if (p.includes('dashboard')) return 'dashboard';
+  if (p.includes('campaigns')) return 'campaigns';
   if (p.includes('studio')) return 'studio';
   if (p.includes('guide')) return 'guide';
   if (p.includes('composer') || p === '') return 'composer';
@@ -50,7 +51,11 @@ const _isAuthPage = _AUTH_PAGES.some(p => window.location.pathname.includes(p));
 // Keep them hidden until the session matches the owner of that cache.
 let workspaceOwner = '';
 try { workspaceOwner = JSON.parse(localStorage.getItem('mf_session'))?.user?.id || ''; } catch {}
-if (!_isAuthPage) document.documentElement.style.visibility = 'hidden';
+if (!_isAuthPage) {
+  document.documentElement.style.visibility = 'hidden';
+  // Safety valve: never leave mobile/APK stuck on a blank screen if auth check is slow
+  setTimeout(() => { document.documentElement.style.visibility = ''; }, 4000);
+}
 
 function clearWorkspaceCache() {
   for (const key of [
@@ -136,20 +141,25 @@ function initSidebar() {
       </div>
       <nav class="sidebar-nav" aria-label="Main">
         <h2>Workspace</h2>
-        ${link('dashboard', 'layout-dashboard', 'Dashboard')}
-        ${link('members', 'users', 'Members')}
+        ${link('dashboard', 'layout-dashboard', 'Overview')}
+        <details class="mp-nav-group" open>
+          <summary class="workspace-link mp-nav-group-toggle" title="Campaigns">
+            ${uiIcon('send')}<span>Campaigns</span>${uiIcon('chevron-down')}
+          </summary>
+          <div class="mp-nav-sub">
+            <a class="workspace-link" href="campaigns.html" ${_currentPage === 'campaigns' ? 'aria-current="page"' : ''}><span>All campaigns</span></a>
+            <a class="workspace-link" href="composer.html" ${_currentPage === 'composer' ? 'aria-current="page"' : ''}><span>Compose Email</span></a>
+            <a class="workspace-link" href="broadcast.html" ${_currentPage === 'broadcast' ? 'aria-current="page"' : ''}><span>Broadcast</span></a>
+            <a class="workspace-link" href="template.html" ${_currentPage === 'templates' ? 'aria-current="page"' : ''}><span>Templates</span></a>
+            <a class="workspace-link" href="studio.html" ${_currentPage === 'studio' ? 'aria-current="page"' : ''}><span>Campaign Tools</span></a>
+          </div>
+        </details>
+        ${link('members', 'users', 'Contacts')}
         ${link('analytics', 'chart-no-axes-combined', 'Analytics')}
-        <h2>Campaigns</h2>
-        ${link('composer', 'pen-line', 'Composer')}
-        ${link('templates', 'panels-top-left', 'Templates')}
-        ${link('broadcast', 'send', 'Broadcast')}
-        ${link('studio', 'activity', 'Campaign tools')}
         <h2>Account</h2>
-        ${link('profile', 'circle-user-round', 'Profile')}
-        ${link('plans', 'credit-card', 'Plans')}
-        ${link('settings', 'settings', 'Settings')}
+        ${link('plans', 'credit-card', 'Billing & Plans')}
         ${link('guide', 'book', 'Guide')}
-        ${link('support', 'life-buoy', 'Support')}
+        ${link('support', 'life-buoy', 'Help & Support')}
         ${link('admin', 'shield-check', 'Admin panel')}
       </nav>
       <a class="powered-by" href="https://ascentcircle.in" rel="noopener" target="_blank">Powered by <b>Ascent Circle</b></a>
@@ -1351,7 +1361,57 @@ function initializeHeader() {
       }
     });
   }
+  if (_currentPage === 'admin') return;
+  try {
+    const ps = JSON.parse(localStorage.getItem('mf_platform_settings') || '{}') || {};
+    if (ps.maintenanceMode && !document.getElementById('mp-maintenance-screen')) {
+      const msg = ps.maintenanceBanner || 'We are performing scheduled maintenance to improve your experience. Please check back shortly.';
+      const supportEmail = ps.supportEmail || 'ascentcircle.official@gmail.com';
+      const screen = document.createElement('div');
+      screen.id = 'mp-maintenance-screen';
+      screen.setAttribute('role', 'dialog');
+      screen.setAttribute('aria-modal', 'true');
+      screen.setAttribute('aria-labelledby', 'mp-maint-title');
+      screen.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#f5f7fc);color:var(--text,#0f172a);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:var(--font,system-ui,sans-serif)';
+      const card = document.createElement('div');
+      card.style.cssText = 'width:100%;max-width:460px;background:var(--bg2,#fff);border:1px solid var(--border,#e1e6f0);border-radius:20px;padding:36px 28px;box-shadow:var(--shadow,0 16px 48px rgba(16,37,80,0.14))';
+      const badge = document.createElement('div');
+      badge.style.cssText = 'width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:var(--tint,#ebf1ff);color:var(--accent,#2453dd);display:flex;align-items:center;justify-content:center;font-size:24px';
+      badge.innerHTML = '<i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>';
+      const title = document.createElement('h1');
+      title.id = 'mp-maint-title';
+      title.style.cssText = 'margin:0 0 10px;font-family:var(--font-d,inherit);font-size:24px;font-weight:800;letter-spacing:-0.025em';
+      title.textContent = "We'll be back shortly";
+      const body = document.createElement('p');
+      body.style.cssText = 'margin:0 0 22px;font-size:14.5px;line-height:1.6;color:var(--text2,#5e6b85)';
+      body.textContent = msg;
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:10px;justify-content:center;flex-wrap:wrap';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn btn-primary btn-sm';
+      retryBtn.textContent = 'Check again';
+      retryBtn.addEventListener('click', () => location.reload());
+      const contact = document.createElement('a');
+      contact.href = 'mailto:' + encodeURIComponent(supportEmail);
+      contact.className = 'btn btn-outline btn-sm';
+      contact.textContent = 'Contact support';
+      actions.append(retryBtn, contact);
+      const adminNote = document.createElement('div');
+      adminNote.style.cssText = 'margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#e1e6f0);font-size:12px;color:var(--text2,#5e6b85)';
+      const adminLink = document.createElement('a');
+      adminLink.href = 'admin.html#platform-settings';
+      adminLink.style.cssText = 'color:var(--accent,#2453dd);text-decoration:none;font-weight:600';
+      adminLink.textContent = 'Admin? Open Platform Settings →';
+      adminNote.append(adminLink);
+      card.append(badge, title, body, actions, adminNote);
+      screen.append(card);
+      document.body.append(screen);
+      document.documentElement.style.overflow = 'hidden';
+    }
+  } catch {}
   const topbar = document.querySelector('.page-topbar');
+  if (_currentPage === 'campaigns') return;
   topbar.querySelector('.topbar-right').insertAdjacentHTML('beforebegin', `
     <div class="campaign-picker">
       ${uiIcon('layers')}

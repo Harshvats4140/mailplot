@@ -35,6 +35,7 @@ async function fetchStats() {
       summaryStats = data.summary || {};
       allDeliveryLogs = (data.logs || []).filter(l => ['sent', 'failed', 'open', 'click'].includes(l.type));
       updateStatsCards();
+      renderAnalyticsCharts();
       renderCampaignBreakdown();
       renderDeliveryFeed();
     } else {
@@ -112,6 +113,174 @@ function updateStatsCards() {
   if (el('lbl-sent-pct'))    el('lbl-sent-pct').textContent    = sentPct + '%';
   if (el('lbl-failed-pct'))  el('lbl-failed-pct').textContent  = failedPct + '%';
 }
+
+// ── INTERACTIVE ANALYTICS CHARTS (Chart.js) ───────────────
+let _statsCharts = { timeline: null, donut: null, compare: null };
+
+function destroyStatsCharts() {
+  for (const k of Object.keys(_statsCharts)) {
+    if (_statsCharts[k]) {
+      try { _statsCharts[k].destroy(); } catch {}
+      _statsCharts[k] = null;
+    }
+  }
+}
+
+function getChartTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+  return {
+    text: v('--text', '#0f172a'),
+    muted: v('--text2', '#64748b'),
+    border: v('--border', '#e2e8f0'),
+    accent: v('--accent', '#2453dd'),
+    green: v('--green', '#12805a'),
+    red: v('--red', '#c73743'),
+    surface: v('--bg2', '#ffffff')
+  };
+}
+
+function renderAnalyticsCharts() {
+  if (typeof window.Chart !== 'function') return;
+  destroyStatsCharts();
+  const theme = getChartTheme();
+
+  // 1. Timeline (Sent vs Failed by day)
+  const dayMap = new Map();
+  for (const l of allDeliveryLogs) {
+    if (l.type !== 'sent' && l.type !== 'failed') continue;
+    const day = l.timestamp ? String(l.timestamp).slice(0, 10) : 'Unknown';
+    if (!dayMap.has(day)) dayMap.set(day, { sent: 0, failed: 0 });
+    dayMap.get(day)[l.type]++;
+  }
+  const days = Array.from(dayMap.keys()).sort();
+  const dayLabels = days.map(d => {
+    if (d === 'Unknown') return d;
+    const dt = new Date(d + 'T00:00:00');
+    return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  });
+  const tlCanvas = document.getElementById('chart-timeline');
+  if (tlCanvas) {
+    _statsCharts.timeline = new window.Chart(tlCanvas, {
+      type: 'bar',
+      data: {
+        labels: dayLabels.length ? dayLabels : ['No data'],
+        datasets: [
+          {
+            label: 'Sent',
+            data: days.length ? days.map(d => dayMap.get(d).sent) : [0],
+            backgroundColor: theme.accent,
+            borderRadius: 6,
+            maxBarThickness: 36
+          },
+          {
+            label: 'Failed',
+            data: days.length ? days.map(d => dayMap.get(d).failed) : [0],
+            backgroundColor: theme.red,
+            borderRadius: 6,
+            maxBarThickness: 36
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: theme.muted, boxWidth: 12 } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: theme.muted } },
+          y: { beginAtZero: true, grid: { color: theme.border }, ticks: { color: theme.muted, precision: 0 } }
+        }
+      }
+    });
+  }
+
+  // 2. Delivery Breakdown Doughnut
+  const sent = allDeliveryLogs.filter(l => l.type === 'sent').length;
+  const failed = allDeliveryLogs.filter(l => l.type === 'failed').length;
+  const total = sent + failed;
+  const pctEl = document.getElementById('chart-donut-pct');
+  if (pctEl) pctEl.textContent = total > 0 ? Math.round((sent / total) * 100) + '%' : '—';
+  const donutCanvas = document.getElementById('chart-delivery-donut');
+  if (donutCanvas) {
+    const hasData = total > 0;
+    _statsCharts.donut = new window.Chart(donutCanvas, {
+      type: 'doughnut',
+      data: {
+        labels: hasData ? [`Delivered (${sent})`, `Failed (${failed})`] : ['No attempts yet'],
+        datasets: [{
+          data: hasData ? [sent, failed] : [1],
+          backgroundColor: hasData ? [theme.green, theme.red] : [theme.border],
+          borderWidth: 2,
+          borderColor: theme.surface,
+          hoverOffset: 5
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: theme.text, boxWidth: 12, padding: 14, font: { size: 12, weight: '600' } } }
+        }
+      }
+    });
+  }
+
+  // 3. Campaign Comparison (Sent vs Failed per campaign)
+  const cmpMap = new Map();
+  for (const l of allDeliveryLogs) {
+    if (l.type !== 'sent' && l.type !== 'failed') continue;
+    const subj = (l.subject || '').trim() || '(No subject)';
+    const key = l.campaign ? 'c:' + l.campaign : 's:' + subj;
+    if (!cmpMap.has(key)) cmpMap.set(key, { label: subj.length > 22 ? subj.slice(0, 22) + '…' : subj, sent: 0, failed: 0 });
+    cmpMap.get(key)[l.type]++;
+  }
+  const cmps = Array.from(cmpMap.values()).slice(0, 8);
+  const cmpCanvas = document.getElementById('chart-campaign-compare');
+  if (cmpCanvas) {
+    _statsCharts.compare = new window.Chart(cmpCanvas, {
+      type: 'bar',
+      data: {
+        labels: cmps.length ? cmps.map(c => c.label) : ['No campaigns'],
+        datasets: [
+          {
+            label: 'Sent',
+            data: cmps.length ? cmps.map(c => c.sent) : [0],
+            backgroundColor: theme.green,
+            borderRadius: 6,
+            maxBarThickness: 32
+          },
+          {
+            label: 'Failed',
+            data: cmps.length ? cmps.map(c => c.failed) : [0],
+            backgroundColor: theme.red,
+            borderRadius: 6,
+            maxBarThickness: 32
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: theme.muted, boxWidth: 12 } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: theme.muted } },
+          y: { beginAtZero: true, grid: { color: theme.border }, ticks: { color: theme.muted, precision: 0 } }
+        }
+      }
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    setTimeout(renderAnalyticsCharts, 60);
+  });
+});
 
 // ── PER-CAMPAIGN BREAKDOWN (OPENS, CLICKS, CTR) ────────────
 function renderCampaignBreakdown() {
@@ -286,6 +455,7 @@ async function clearAllStats() {
       allDeliveryLogs = [];
       summaryStats = {};
       updateStatsCards();
+      renderAnalyticsCharts();
       renderCampaignBreakdown();
       renderDeliveryFeed();
     } else {

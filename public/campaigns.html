@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>All Campaigns — MailPilot Studio</title>
+  <meta name="description" content="View, filter, open, duplicate, and manage all your MailPilot email campaigns in one place.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="assets/css/all.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/pilot.css">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <meta name="theme-color" content="#2453dd">
+  <script defer src="js/branding.js"></script>
+  <script defer src="/js/site.js"></script>
+  <style>
+    .cmp-page { max-width: 1280px; margin: 0 auto; padding: var(--gutter, 24px); display: grid; gap: 1.15rem; }
+    .cmp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+    .cmp-head h1 { font-family: var(--font-d); font-size: 1.75rem; margin: 0 0 0.2rem; }
+    .cmp-head p { margin: 0; font-size: 0.86rem; color: var(--text2); }
+    .cmp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; justify-content: space-between; }
+    .cmp-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; background: var(--bg2); border: 1px solid var(--border); padding: 4px; border-radius: 12px; }
+    .cmp-tab { display: inline-flex; align-items: center; gap: 0.4rem; padding: 6px 12px; border-radius: 9px; font-size: 0.8rem; font-weight: 600; color: var(--text2); background: transparent; border: 0; cursor: pointer; transition: all 0.14s ease; }
+    .cmp-tab:hover { color: var(--text); background: var(--surface); }
+    .cmp-tab.active { background: var(--tint); color: var(--accent); }
+    .cmp-tab .cnt { font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: var(--surface2); color: var(--text2); }
+    .cmp-tab.active .cnt { background: var(--bg2); color: var(--accent); }
+    .cmp-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r2, 15px); overflow: hidden; box-shadow: var(--shadow3); }
+    .cmp-tbl-wrap { overflow-x: auto; }
+    .cmp-card table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    .cmp-card th, .cmp-card td { padding: 0.82rem 1rem; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
+    .cmp-card tr:last-child td { border-bottom: 0; }
+    .cmp-card th { background: var(--bg3); color: var(--text2); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .cmp-actions { display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: nowrap; }
+    .cmp-empty { padding: 3rem 1.5rem; text-align: center; color: var(--text2); }
+    .cmp-empty i { font-size: 2rem; opacity: 0.3; display: block; margin-bottom: 0.7rem; }
+  </style>
+</head>
+<body class="view-campaigns">
+  <header class="page-topbar">
+    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar">
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg>
+    </button>
+    <div class="page-breadcrumb">
+      <a href="dashboard.html">Workspace</a>
+      <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">All campaigns</span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+    </div>
+  </header>
+
+  <main class="page-scroll" id="main-content">
+    <div class="cmp-page">
+      <div class="cmp-head">
+        <div>
+          <h1>Campaigns</h1>
+          <p>View, search, open, duplicate, and manage every email campaign you have created.</p>
+        </div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-campaigns"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          <a href="composer.html" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> New campaign</a>
+        </div>
+      </div>
+
+      <div class="cmp-filters">
+        <div class="cmp-tabs" id="cmp-status-tabs" role="tablist" aria-label="Filter campaigns by status">
+          <button type="button" class="cmp-tab active" data-status="all">All <span class="cnt" id="cnt-all">0</span></button>
+          <button type="button" class="cmp-tab" data-status="draft">Draft <span class="cnt" id="cnt-draft">0</span></button>
+          <button type="button" class="cmp-tab" data-status="scheduled">Scheduled <span class="cnt" id="cnt-scheduled">0</span></button>
+          <button type="button" class="cmp-tab" data-status="completed">Completed <span class="cnt" id="cnt-completed">0</span></button>
+          <button type="button" class="cmp-tab" data-status="failed">Failed <span class="cnt" id="cnt-failed">0</span></button>
+        </div>
+        <div class="search-box" style="max-width:300px;width:100%">
+          <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#search"/></svg>
+          <input type="search" id="cmp-search" placeholder="Search campaigns or subjects…" aria-label="Search campaigns">
+        </div>
+      </div>
+
+      <div class="cmp-card">
+        <div class="cmp-tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Subject</th>
+                <th>Status</th>
+                <th>Sent / Failed</th>
+                <th>Updated</th>
+                <th style="text-align:right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-table-body">
+              <tr><td colspan="6" style="text-align:center;color:var(--text2);padding:2rem">Loading campaigns…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"><i class="fa-solid fa-circle-check"></i> <span id="toast-msg"></span></div>
+
+  <script src="assets/supabase.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/install.js"></script>
+  <script src="js/pilot.js"></script>
+  <script src="js/campaigns.js"></script>
+</body>
+</html>

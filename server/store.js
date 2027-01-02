@@ -246,13 +246,22 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
   const configuredPlans = [
     ['free','Free',0,20,'20 emails each month. Essential templates.'],
     ['mail100','100 emails',49,100,'100 emails for 30 days. Essential templates.'],
-    ['campaigns','Campaign tools',449,1000,'1,000 emails, all templates, campaign tools, and team invitations for 30 days.'],
+    ['campaigns','Campaign tools',449,5000,'5,000 emails, all templates, campaign tools, and team invitations for 30 days.'],
     ['unlimited-month','Unlimited monthly',999,100000000,'Unlimited email and all tools for 30 days.'],
     ['unlimited-year','Unlimited annual',9999,100000000,'Unlimited email and all tools for one year.']
   ];
   for (const [id,name,price,quota,description] of configuredPlans) {
     run('UPDATE plans SET name=?,price=?,quota=?,description=?,active=1 WHERE id=?',name,price,quota,description,id);
     if (!get('SELECT id FROM plans WHERE id=?',id)) run('INSERT INTO plans(id,name,price,quota,description,active) VALUES(?,?,?,?,?,1)',id,name,price,quota,description);
+  }
+  // Remove retired legacy plans (Premium / Business) when no account references them
+  for (const legacyId of ['premium', 'business']) {
+    const legacy = get('SELECT id, active FROM plans WHERE id=?', legacyId);
+    if (!legacy || legacy.active) continue;
+    const refs = get('SELECT COUNT(*) AS n FROM accounts WHERE plan=? OR requested=?', legacyId, legacyId);
+    if (!refs || Number(refs.n) === 0) {
+      run('DELETE FROM plans WHERE id=?', legacyId);
+    }
   }
   function change(actor, id, action) {
     run('INSERT INTO plan_changes(actor,account,action,changed) VALUES(?,?,?,?)',actor,id,action,Date.now());
@@ -476,6 +485,121 @@ function openStore(location = process.env.MAILPILOT_DB || path.join(require('nod
         accounts,
         pagination: pageMeta(total,page)
       };
+    },
+    paymentsOverview() {
+      const now = Date.now();
+      const plans = all('SELECT * FROM plans ORDER BY price,quota');
+      const planMap = new Map(plans.map(p => [p.id, p]));
+      const accounts = all('SELECT id,email,plan,expires,requested,requestedAt,decision FROM accounts');
+      const activeByPlan = new Map();
+      let activePaidCount = 0;
+      let mrrInr = 0;
+      let pendingRequests = 0;
+      for (const acc of accounts) {
+        if (acc.requested) pendingRequests++;
+        const expired = acc.expires && acc.expires <= now;
+        const effectivePlan = expired ? 'free' : (acc.plan || 'free');
+        activeByPlan.set(effectivePlan, (activeByPlan.get(effectivePlan) || 0) + 1);
+        if (effectivePlan !== 'free') {
+          activePaidCount++;
+          const plan = planMap.get(effectivePlan);
+          if (plan && plan.price > 0) {
+            mrrInr += effectivePlan === 'unlimited-year' ? Math.round(plan.price / 12) : plan.price;
+          }
+        }
+      }
+      const breakdown = plans.map(p => {
+        const subscribers = activeByPlan.get(p.id) || 0;
+        const monthlyEstimate = p.id === 'unlimited-year'
+          ? Math.round((p.price / 12) * subscribers)
+          : (p.price || 0) * subscribers;
+        return {
+          id: p.id,
+          name: p.name,
+          price: p.price || 0,
+          active: Boolean(p.active),
+          subscribers,
+          monthlyEstimate
+        };
+      });
+      const events = all(
+        `SELECT c.id, c.actor, c.account, c.action, c.changed, a.email AS accountEmail
+         FROM plan_changes c
+         LEFT JOIN accounts a ON a.id = c.account
+         ORDER BY c.changed DESC
+         LIMIT 100`
+      ).map(row => {
+        const action = String(row.action || '');
+        const payMatch = action.match(/Razorpay payment (\S+) activated (\S+)/i);
+        let type = 'change';
+        let paymentId = '';
+        let amount = null;
+        if (payMatch) {
+          type = 'payment';
+          paymentId = payMatch[1];
+          const p = planMap.get(payMatch[2]);
+          if (p) amount = p.price;
+        } else if (/request/i.test(action)) {
+          type = 'request';
+        }
+        return {
+          id: row.id,
+          email: row.accountEmail || row.account || 'Unknown',
+          action,
+          type,
+          paymentId,
+          amount,
+          changed: row.changed
+        };
+      });
+      const paymentCount = events.filter(e => e.type === 'payment').length;
+      const recordedRevenueInr = events
+        .filter(e => e.type === 'payment' && typeof e.amount === 'number')
+        .reduce((sum, e) => sum + e.amount, 0);
+      return {
+        kpis: {
+          activePaidCount,
+          mrrInr,
+          paymentCount,
+          recordedRevenueInr,
+          pendingRequests
+        },
+        breakdown,
+        events,
+        gatewayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+      };
+    },
+    allTimeMailStats() {
+      const row = get(
+        `SELECT
+           COALESCE(SUM(CASE WHEN kind='sent' THEN 1 ELSE 0 END), 0) AS sent,
+           COALESCE(SUM(CASE WHEN kind='failed' THEN 1 ELSE 0 END), 0) AS failed
+         FROM mail_events
+         WHERE kind IN ('sent','failed')`
+      ) || {};
+      const sent = Number(row.sent) || 0;
+      const failed = Number(row.failed) || 0;
+      const total = sent + failed;
+      return {
+        sent,
+        failed,
+        total,
+        successRate: total ? Math.round((sent / total) * 100) : 0
+      };
+    },
+    deletePlan(actor, planId) {
+      return atomic(() => {
+        const id = String(planId || '').trim();
+        if (!id) problem('Missing plan id.');
+        if (id === 'free') problem('The default Free plan cannot be deleted.');
+        const existing = get('SELECT * FROM plans WHERE id=?', id);
+        if (!existing) problem('Plan not found.', 404);
+        const refs = get('SELECT COUNT(*) AS n FROM accounts WHERE plan=? OR requested=?', id, id);
+        if (refs && Number(refs.n) > 0) problem('Cannot delete a plan that is still assigned or requested by an account.', 409);
+        run('DELETE FROM plans WHERE id=?', id);
+        change(actor, null, 'Deleted plan ' + existing.name + ' (' + id + ')');
+        return { deleted: id };
+      });
     },
     updatePlan(actor,input) {
       return atomic(() => {
@@ -1003,7 +1127,116 @@ function registerSubscriptions(app,store,requireAuth,isAdminUser) {
     return sub;
   });
   route('get','/api/admin/plans',true,req=>store.overview(getPage(req)));
+  route('get','/api/admin/payments',true,()=>store.paymentsOverview());
+  route('get','/api/admin/overview-stats',true,()=>store.allTimeMailStats());
+
+  // ── Admin Security & Abuse overview (real-time from mail_events & accounts)
+  route('get','/api/admin/security',true,()=>{
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const accounts = store.overview({ limit: 500, offset: 0 }).accounts || [];
+    const totalAccounts = accounts.length;
+    const unverifiedOrgs = accounts.filter(a => a.organization && !a.organization_verified).length;
+    const pendingRequests = accounts.filter(a => a.requested).length;
+    const rawLogs = store.items ? store.items(null, 'log') : [];
+    const recentFailures = (rawLogs || [])
+      .filter(l => l && (l.type === 'error' || l.level === 'error' || l.kind === 'failed'))
+      .slice(0, 30)
+      .map(l => ({
+        timestamp: l.timestamp || '',
+        recipient: l.to || l.email || l.recipient || '—',
+        subject: l.subject || l.message || 'Delivery error',
+        reason: l.error || l.detail || l.status || 'Failed to deliver'
+      }));
+    const totalSent = (rawLogs || []).filter(l => l && (l.type === 'sent' || l.kind === 'sent')).length;
+    const totalFailed = (rawLogs || []).filter(l => l && (l.type === 'error' || l.level === 'error' || l.kind === 'failed')).length;
+    const errorRate = (totalSent + totalFailed) ? Math.round((totalFailed / (totalSent + totalFailed)) * 100) : 0;
+    return {
+      since,
+      totalAccounts,
+      unverifiedOrgs,
+      pendingRequests,
+      totalSent,
+      totalFailed,
+      errorRate,
+      recentFailures
+    };
+  });
+
+  // ── Admin Announcements (persisted in system store)
+  const loadAnnouncements = () => {
+    const saved = store.read('__system__', 'announcements', 'list');
+    return Array.isArray(saved) ? saved : [];
+  };
+  route('get','/api/admin/announcements',true,()=>({ announcements: loadAnnouncements() }));
+  app.post('/api/admin/announcements', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const title = String(req.body?.title || '').trim().slice(0, 120);
+    const message = String(req.body?.message || '').trim().slice(0, 600);
+    const level = ['info', 'success', 'warning'].includes(req.body?.level) ? req.body.level : 'info';
+    if (!title || !message) return res.status(400).json({ success: false, error: 'Title and message are required.' });
+    const list = loadAnnouncements();
+    const item = {
+      id: 'ann_' + randomUUID().slice(0, 8),
+      title,
+      message,
+      level,
+      active: true,
+      createdAt: new Date().toISOString(),
+      createdBy: req.user.email || 'Admin'
+    };
+    list.unshift(item);
+    store.write('__system__', 'announcements', list.slice(0, 50), 'list');
+    res.json({ success: true, item, announcements: list.slice(0, 50) });
+  });
+  app.patch('/api/admin/announcements/:id', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const id = String(req.params.id || '');
+    const list = loadAnnouncements();
+    const idx = list.findIndex(a => a.id === id);
+    if (idx === -1) return res.status(404).json({ success: false, error: 'Announcement not found.' });
+    if (typeof req.body?.active === 'boolean') list[idx].active = req.body.active;
+    store.write('__system__', 'announcements', list, 'list');
+    res.json({ success: true, announcements: list });
+  });
+  app.delete('/api/admin/announcements/:id', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const id = String(req.params.id || '');
+    const list = loadAnnouncements().filter(a => a.id !== id);
+    store.write('__system__', 'announcements', list, 'list');
+    res.json({ success: true, announcements: list });
+  });
+
+  // ── Admin Platform Settings (persisted in system store)
+  const DEFAULT_PLATFORM_SETTINGS = {
+    allowSignups: true,
+    maintenanceMode: false,
+    maintenanceBanner: '',
+    supportEmail: 'ascentcircle.official@gmail.com',
+    defaultFreeQuota: 100,
+    notifyAdminOnSignup: true
+  };
+  const loadPlatformSettings = () => {
+    const saved = store.read('__system__', 'platform_settings', 'config');
+    return { ...DEFAULT_PLATFORM_SETTINGS, ...(saved && typeof saved === 'object' ? saved : {}) };
+  };
+  route('get','/api/admin/platform-settings',true,()=>({ settings: loadPlatformSettings() }));
+  app.post('/api/admin/platform-settings', requireAuth, async (req, res) => {
+    if (!(await isAdminUser(req))) return res.status(403).json({ success: false, error: 'Admin access required.' });
+    const current = loadPlatformSettings();
+    const next = {
+      allowSignups: typeof req.body?.allowSignups === 'boolean' ? req.body.allowSignups : current.allowSignups,
+      maintenanceMode: typeof req.body?.maintenanceMode === 'boolean' ? req.body.maintenanceMode : current.maintenanceMode,
+      maintenanceBanner: String(req.body?.maintenanceBanner ?? current.maintenanceBanner).trim().slice(0, 240),
+      supportEmail: String(req.body?.supportEmail ?? current.supportEmail).trim().slice(0, 140),
+      defaultFreeQuota: Math.max(10, Math.min(100000, Math.round(Number(req.body?.defaultFreeQuota ?? current.defaultFreeQuota)) || 100)),
+      notifyAdminOnSignup: typeof req.body?.notifyAdminOnSignup === 'boolean' ? req.body.notifyAdminOnSignup : current.notifyAdminOnSignup,
+      updatedAt: new Date().toISOString()
+    };
+    store.write('__system__', 'platform_settings', next, 'config');
+    res.json({ success: true, settings: next });
+  });
   route('post','/api/admin/plans',true,req=>({id:store.updatePlan(req.user.id,req.body)}));
+  route('delete','/api/admin/plans/:id',true,req=>store.deletePlan(req.user.id,req.params.id));
   route('post','/api/admin/subscriptions',true,req=>store.assign(req.user.id,req.body.userId,req.body));
   route('post','/api/admin/accounts/verify-organization',true,req=>{
     const userId = String(req.body?.userId || '').trim();

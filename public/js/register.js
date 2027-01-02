@@ -52,8 +52,21 @@ function checkStrength(val) {
   label.style.color = colors[score];
 }
 
+function areSignupsPaused() {
+  try {
+    const ps = JSON.parse(localStorage.getItem('mf_platform_settings') || '{}') || {};
+    return ps.allowSignups === false;
+  } catch {
+    return false;
+  }
+}
+
 /* ── GOOGLE REGISTER ───────────────────────────────── */
 async function handleGoogleRegister() {
+  if (areSignupsPaused()) {
+    showToast('New registrations are temporarily paused. Please sign in instead.', 'err');
+    return;
+  }
   const btn = document.getElementById('btn-google');
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting...';
@@ -80,6 +93,16 @@ async function handleRegisterSubmit() {
   const email   = document.getElementById('reg-email').value.trim();
   const pw      = document.getElementById('reg-password').value;
   const confirm = document.getElementById('reg-confirm').value;
+  if (email) {
+    try {
+      const last = Number(localStorage.getItem('mf_signup_cd_' + email.toLowerCase()) || 0);
+      const waitLeft = Math.ceil((last + 60000 - Date.now()) / 1000);
+      if (waitLeft > 0) {
+        showToast(`Please wait ${waitLeft}s before submitting another signup request for this email.`, 'warn');
+        return;
+      }
+    } catch {}
+  }
   const terms   = document.getElementById('terms-check').checked;
   const btn     = document.getElementById('btn-submit');
 
@@ -113,10 +136,18 @@ async function handleRegisterSubmit() {
 
     if (error) throw error;
 
+    try { localStorage.setItem('mf_signup_cd_' + email.toLowerCase(), String(Date.now())); } catch {}
+
     if (data?.user && !data.session) {
-      // Email confirmation required (default Supabase behavior)
-      showToast('Account created! Check your email to confirm.', 'ok');
-      btn.innerHTML = '<i class="fa-solid fa-envelope-circle-check"></i> Check Your Email';
+      const alreadyExists = Array.isArray(data.user.identities) && data.user.identities.length === 0;
+      if (alreadyExists) {
+        showToast('This email may already be registered. Please sign in or use Forgot Password.', 'warn');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Already Registered — Sign In';
+      } else {
+        showToast('Account created! Check your email to confirm (including spam folder).', 'ok');
+        btn.innerHTML = '<i class="fa-solid fa-envelope-circle-check"></i> Check Your Email';
+      }
     } else {
       // Auto-confirmed (email confirm disabled in Supabase dashboard)
       showToast('Account created! Signing you in...', 'ok');
@@ -135,5 +166,30 @@ document.getElementById('reg-password').addEventListener('input', e => checkStre
 document.getElementById('reg-confirm').addEventListener('input', e => validateConfirm(e.target));
 document.getElementById('register-form').addEventListener('submit', event => {
   event.preventDefault();
+  if (areSignupsPaused()) {
+    showToast('New registrations are temporarily paused. Please sign in instead.', 'err');
+    return;
+  }
   handleRegisterSubmit();
 });
+
+if (areSignupsPaused()) {
+  const form = document.getElementById('register-form');
+  const gBtn = document.getElementById('btn-google');
+  if (gBtn) {
+    gBtn.disabled = true;
+    gBtn.style.opacity = '0.55';
+    gBtn.style.cursor = 'not-allowed';
+  }
+  if (form) {
+    const notice = document.createElement('div');
+    notice.setAttribute('role', 'alert');
+    notice.style.cssText = 'background:rgba(210,153,34,0.14);border:1px solid rgba(210,153,34,0.4);color:inherit;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:14px';
+    notice.innerHTML = '<strong>New signups are temporarily paused.</strong> Already have an account? <a href="login.html" style="color:var(--accent,#2453dd);font-weight:600">Sign in here</a>.';
+    const anchor = gBtn || form;
+    anchor.parentNode.insertBefore(notice, anchor);
+    form.querySelectorAll('input, button[type="submit"]').forEach(el => {
+      el.disabled = true;
+    });
+  }
+}

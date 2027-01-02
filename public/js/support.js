@@ -269,7 +269,7 @@
         rzp.on('payment.failed', r => showToast(r?.error?.description || 'Payment cancelled.', 'warn'));
         rzp.open();
       } catch (err) {
-        showToast(err?.message || 'Could not open Razorpay checkout right now.', 'err');
+        showToast(err?.message || 'Online checkout is temporarily unavailable. Please try again in a moment.', 'err');
       } finally {
         coffeeBtn.disabled = false;
         coffeeBtn.textContent = prev;

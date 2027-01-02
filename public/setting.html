@@ -275,7 +275,12 @@
         }
 
         .pw-wrap input {
-            padding-right: 2.4rem;
+            padding-right: 2.6rem;
+        }
+
+        .pw-wrap input::-ms-reveal,
+        .pw-wrap input::-ms-clear {
+            display: none;
         }
 
         .pw-toggle {
@@ -1264,7 +1269,7 @@
                         <h3><i class="fa-solid fa-key"></i> Account Password</h3>
                         <span class="badge" id="pw-status-badge" style="background:rgba(245,166,35,.15);color:var(--gold2)"><i class="fa-solid fa-spinner fa-spin"></i> Checking...</span>
                     </div>
-                    <p class="s-card-sub" id="pw-section-desc">Set a password to enable direct email/password login in addition to Google OAuth.</p>
+                    <p class="s-card-sub" id="pw-section-desc">Set a password to sign in with your email and password in addition to Google.</p>
 
                     <form id="sec-password-form" autocomplete="off">
                         <div class="field">
@@ -1295,7 +1300,7 @@
 
                         <div class="field-tip" style="margin-bottom:1rem">
                             <i class="fa-solid fa-circle-info"></i>
-                            <span>This sets your MailPilot account password in Supabase Auth. You can then log in with your email + this password — even if you originally signed up with Google.</span>
+                            <span>This sets your MailPilot account password. You can then log in with your email and password — even if you originally signed up with Google.</span>
                         </div>
 
                         <div id="sec-pw-feedback" style="font-size:0.78rem;margin-bottom:0.6rem;display:none"></div>
@@ -1718,7 +1723,7 @@
 
                 <div class="alert alert-info">
                     <i class="fa-solid fa-circle-info"></i>
-                    <div>Members sync with Supabase. Your server stores plans, settings, campaign drafts and delivery history. This browser caches workspace data for faster loading.</div>
+                    <div>Your members, plans, settings, campaign drafts, and delivery history stay synced with your MailPilot account. Some workspace data is saved locally in your browser for faster loading.</div>
                 </div>
 
                 <div class="s-card">

@@ -60,7 +60,7 @@
     const {current,plans,used} = data;
     const plan = plans.find(p=>p.id===current.plan);
     const requested = plans.find(p=>p.id===current.requested);
-    const note = requested ? 'Your earlier request for '+requested.name+' is still pending. You can cancel it below or upgrade instantly with Razorpay.' :
+    const note = requested ? 'Your earlier request for '+requested.name+' is still pending. You can cancel it below or upgrade instantly online.' :
       current.decision==='declined' ? 'Your last request was declined. Contact your administrator for details.' :
       current.decision==='unavailable' ? 'Your requested plan is no longer available.' : '';
     const visiblePlans = plans.filter(p => p.active || p.id === plan.id);
@@ -100,7 +100,7 @@
           <strong>${uiIcon('send')}${quotaLabel(p.quota)}</strong>
           <ul class="plan-benefits">${benefits.map(b => `<li${/^no\b/i.test(b) ? ' class="is-no"' : ''}>${esc(b)}</li>`).join('')}</ul>
           ${isPaid && p.active
-            ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew with Razorpay' : 'Upgrade with Razorpay'}</button>`
+            ? `<button type="button" class="btn btn-primary" data-pay="${p.id}">${active ? 'Renew plan' : 'Upgrade now'}</button>`
             : `<button type="button" class="btn btn-outline" disabled>${active ? 'Current plan' : (p.active ? 'Free plan' : 'Retired')}</button>`}
         </article>`;
       }).join('')}</div>
@@ -148,7 +148,7 @@
         </div>
       </aside>
       <aside class="billing-note"><strong>How subscriptions work</strong>
-        <p>Pay securely online via <strong>Razorpay</strong> (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic plan upgrade</strong> — no manual confirmation needed. Monthly plans last 30 days and the annual plan lasts 365 days. Need help with billing? Call <strong><a href="tel:+918708083952">8708083952</a></strong> or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a>.</p>
+        <p>Pay securely online (UPI, Cards, Netbanking &amp; Wallets) for <strong>instant automatic plan upgrade</strong> — no manual confirmation needed. Monthly plans last 30 days and the annual plan lasts 365 days. Need help with billing? Call <strong><a href="tel:+918708083952">8708083952</a></strong> or email <a href="mailto:ascentcircle.official@gmail.com">ascentcircle.official@gmail.com</a>.</p>
       </aside>`;
   }
 
@@ -166,20 +166,11 @@
           <p>${esc(p.description)}</p>
           <div class="plan-price">${money.format(p.price)} <span>${periodLabel(p.id)}</span></div>
           <strong>${quotaLabel(p.quota)}</strong>
-          <button class="btn btn-outline" data-edit="${p.id}">${uiIcon('pen-line')}Edit plan</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" style="flex:1" data-edit="${p.id}">${uiIcon('pen-line')}Edit plan</button>
+            ${!p.active && p.id !== 'free' ? `<button class="btn btn-outline" style="color:var(--red,#dc2626);border-color:rgba(220,38,38,0.35)" data-delete-plan="${esc(p.id)}" data-delete-name="${esc(p.name)}">Delete</button>` : ''}
+          </div>
         </article>`).join('')}</div>
-      <div class="plan-accounts" id="admin-coupons-card" style="margin-bottom:20px">
-        <div class="account-toolbar">
-          <h2>Coupon Codes</h2>
-          <form id="admin-coupon-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-            <input type="text" id="ac-code" placeholder="CODE (e.g. FEST20)" required maxlength="24" style="width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text);text-transform:uppercase;font-size:13px">
-            <input type="number" id="ac-pct" placeholder="% off" required min="1" max="90" style="width:90px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px">
-            <button type="submit" class="btn btn-primary btn-sm">+ Add / Update</button>
-          </form>
-        </div>
-        <p>Create, edit, or delete Razorpay discount codes (1%–90% off). Changes apply immediately at checkout.</p>
-        <div id="admin-coupons-list" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">Loading coupons…</div>
-      </div>
       <div class="plan-accounts">
         <div class="account-toolbar"><h2>Subscriptions</h2><input type="search" id="plan-search" aria-label="Find subscriber" placeholder="Find by email"></div>
         <p>Accounts appear after sign-in. Approve paid access after arranging payment. Assigning the same paid plan extends it by 30 days. Switching plans takes effect immediately.</p>
@@ -267,14 +258,26 @@
   }
 
   async function reload(message='') {
+    const cacheKey = management ? 'mp_admin_plans_cache' : 'mp_sub_cache';
+    if (!data) {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+        if (cached && Array.isArray(cached.plans)) {
+          data = cached;
+          if (management) renderAdmin();
+          else renderCustomer();
+        }
+      } catch {}
+    }
     try {
       data = await workspaceRequest(management?'/api/admin/plans':'/api/subscription');
+      try { sessionStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
       if (management) renderAdmin();
       else { renderCustomer(); updateSubscription(data); }
       status.textContent = message;
     } catch(error) {
       status.textContent = error.message;
-      if (root.getAttribute('aria-busy') === 'true') {
+      if (!data && root.getAttribute('aria-busy') === 'true') {
         root.removeAttribute('aria-busy');
         root.classList.remove('skeleton-stack');
         root.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>Plans could not load</strong><p>${esc(error.message)}</p></div>`;
@@ -346,7 +349,7 @@
       s.src = 'https://checkout.razorpay.com/v1/checkout.js';
       s.async = true;
       s.onload = () => resolve();
-      s.onerror = () => { rzpLoading = null; reject(new Error('Could not load Razorpay checkout.')); };
+      s.onerror = () => { rzpLoading = null; reject(new Error('Online checkout is temporarily unavailable. Please try again in a moment.')); };
       document.head.appendChild(s);
     });
     return rzpLoading;
@@ -454,7 +457,23 @@
       window.openInquiryForm('custom-plan');
       return;
     }
-    const {edit,request,action,pay} = button.dataset;
+    const {edit,request,action,pay,deletePlan,deleteName} = button.dataset;
+    if (deletePlan) {
+      void (async () => {
+        const ok = typeof window.mpConfirm === 'function'
+          ? await window.mpConfirm({ title: `Delete ${deleteName || deletePlan}?`, message: 'This permanently removes the retired plan.', confirmText: 'Delete plan', danger: true })
+          : confirm(`Delete ${deleteName || deletePlan}?`);
+        if (!ok) return;
+        try {
+          await workspaceRequest('/api/admin/plans/' + encodeURIComponent(deletePlan), { method: 'DELETE' });
+          await load(`Deleted plan "${deleteName || deletePlan}".`);
+        } catch (err) {
+          status.textContent = err?.message || 'Could not delete plan.';
+          if (typeof showToast === 'function') showToast(status.textContent, 'err');
+        }
+      })();
+      return;
+    }
     if (pay) { void payWithRazorpay(pay, button); return; }
     if (edit) editPlan(data.plans.find(p=>p.id===edit));
     if (request === '') {

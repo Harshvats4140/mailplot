@@ -119,6 +119,42 @@
         </div>
       </div>
 
+      <!-- Interactive Charts Grid -->
+      <div class="analytics-charts-grid" style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:1rem;margin-bottom:1.15rem">
+        <div class="chart-box" style="margin-bottom:0">
+          <div class="mp-chart-head">
+            <h3 style="margin:0">Sending activity over time</h3>
+            <span style="font-size:0.75rem;color:var(--text2)" id="chart-timeline-sub">Sent vs failed by day</span>
+          </div>
+          <div class="mp-chart-wrap">
+            <canvas id="chart-timeline"></canvas>
+          </div>
+        </div>
+        <div class="chart-box" style="margin-bottom:0">
+          <div class="mp-chart-head">
+            <h3 style="margin:0">Delivery breakdown</h3>
+            <span style="font-size:0.75rem;color:var(--text2)" id="chart-donut-sub">All attempts</span>
+          </div>
+          <div class="mp-chart-wrap">
+            <canvas id="chart-delivery-donut"></canvas>
+            <div class="mp-donut-center" aria-hidden="true">
+              <strong id="chart-donut-pct">—</strong>
+              <span>Success</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-box" style="margin-bottom:1.25rem">
+        <div class="mp-chart-head">
+          <h3 style="margin:0">Campaign comparison</h3>
+          <span style="font-size:0.75rem;color:var(--text2)">Sent vs failed per campaign</span>
+        </div>
+        <div class="mp-chart-wrap">
+          <canvas id="chart-campaign-compare"></canvas>
+        </div>
+      </div>
+
       <!-- Delivery progress bar -->
       <div class="chart-box">
         <h3 style="margin-bottom:1rem">Delivery breakdown</h3>
@@ -213,6 +249,7 @@
 
   <!-- Core Scripts -->
   <script src="assets/supabase.js"></script>
+  <script src="assets/chart.umd.js"></script>
   <script src="js/common.js"></script>
   <script src="js/install.js"></script>
   <script src="js/pilot.js"></script>

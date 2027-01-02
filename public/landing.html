@@ -42,9 +42,7 @@
         "name": "MailPilot Studio",
         "alternateName": "MailPilot",
         "url": "https://www.mailpilot.cv/",
-        "publisher": {
-          "@id": "https://www.mailpilot.cv/#organization"
-        }
+        "publisher": { "@id": "https://www.mailpilot.cv/#organization" }
       },
       {
         "@type": "SoftwareApplication",
@@ -55,14 +53,8 @@
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web",
         "description": "Design personalized HTML email campaigns with an AI Agent, connect Gmail, Outlook, or Zoho, schedule sends, and track opens and clicks in one workspace.",
-        "publisher": {
-          "@id": "https://www.mailpilot.cv/#organization"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
+        "publisher": { "@id": "https://www.mailpilot.cv/#organization" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
     ]
   }
@@ -82,20 +74,21 @@
     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8416446439619300"
     crossorigin="anonymous"></script>
 </head>
-<body>
+<body class="lp-modern">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header>
+
+  <header class="lp-header-v2">
     <div class="lp-wrap lp-nav">
       <a href="landing.html" class="lp-brand">
-        <img src="assets/mark.svg" width="38" height="38" alt="">
+        <img src="assets/mark.svg" width="34" height="34" alt="">
         <span>MailPilot</span><small>Studio</small>
       </a>
       <nav id="site-links" aria-label="Main">
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
         <a href="#faq">FAQ</a>
-        <a class="mobile-link" href="terms.html">Terms</a>
-        <a class="mobile-link" href="privacy.html">Privacy</a>
+        <a href="plans.html">Plans</a>
+        <a class="mobile-link" href="login.html">Sign in</a>
         <a class="mobile-link" id="mobile-start" href="register.html">Get started free</a>
       </nav>
       <div class="lp-actions">
@@ -107,6 +100,7 @@
   </header>
 
   <main id="main" tabindex="-1">
+    <!-- ── HERO (original beloved pilot mascot banner) ── -->
     <section class="lp-hero">
       <div class="lp-wrap">
         <div class="lp-copy">
@@ -121,63 +115,296 @@
       </div>
     </section>
 
-    <div class="providers">
+    <!-- ── INTERACTIVE WORKSPACE PREVIEW ── -->
+    <section class="lp-wrap" style="padding:48px 0 8px">
+      <div class="lp2-mockup" style="margin-top:0" aria-label="MailPilot workspace preview">
+          <div class="lp2-mock-bar">
+            <span class="lp2-dot"></span><span class="lp2-dot"></span><span class="lp2-dot"></span>
+            <small>mailpilot.cv/dashboard</small>
+          </div>
+          <div class="lp2-mock-body">
+            <aside class="lp2-mock-nav" aria-hidden="true">
+              <div class="lp2-mock-label">Workspace</div>
+              <div class="lp2-mock-item active">Overview</div>
+              <div class="lp2-mock-item">Campaigns</div>
+              <div class="lp2-mock-item">Contacts</div>
+              <div class="lp2-mock-item">Analytics</div>
+            </aside>
+            <div class="lp2-mock-main">
+              <div class="lp2-mock-kpis">
+                <div><small>Emails sent</small><strong>1,284</strong></div>
+                <div><small>Delivered</small><strong>1,261</strong></div>
+                <div><small>Active campaigns</small><strong>4</strong></div>
+                <div><small>Success rate</small><strong>98.2%</strong></div>
+              </div>
+              <div class="lp2-mock-lower">
+                <div class="lp2-mock-card">
+                  <div class="lp2-mock-title">Recent campaigns</div>
+                  <div class="lp2-mock-row"><span>Spring Hackathon</span><span class="lp2-pill ok">Sending</span></div>
+                  <div class="lp2-mock-track"><i style="width:74%"></i></div>
+                  <div class="lp2-mock-row"><span>Workshop Invites</span><span class="lp2-pill">Completed</span></div>
+                  <div class="lp2-mock-track"><i style="width:100%"></i></div>
+                  <div class="lp2-mock-row"><span>Sponsor Outreach</span><span class="lp2-pill alt">Scheduled</span></div>
+                  <div class="lp2-mock-track"><i style="width:28%"></i></div>
+                </div>
+                <div class="lp2-mock-card lp2-mock-donut-card">
+                  <div class="lp2-mock-title">Delivery breakdown</div>
+                  <div class="lp2-donut-flex">
+                    <div class="lp2-donut"><span>98%</span></div>
+                    <ul class="lp2-legend">
+                      <li><i class="c1"></i>Delivered</li>
+                      <li><i class="c2"></i>Opens</li>
+                      <li><i class="c3"></i>Failed</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PROVIDERS ── -->
+    <div class="providers lp2-providers">
       <div class="lp-wrap">
         <p>Send from your existing account</p>
-        <span><img src="assets/google.svg" width="26" height="26" loading="lazy" decoding="async" alt="">Gmail</span>
+        <span><img src="assets/google.svg" width="22" height="22" loading="lazy" decoding="async" alt="">Gmail</span>
         <span><i class="microsoft" aria-hidden="true"></i>Outlook</span>
         <span class="zoho"><b role="img" aria-label="Zoho"><i>Z</i><i>O</i><i>H</i><i>O</i></b> Mail</span>
         <span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg> Custom SMTP</span>
       </div>
     </div>
 
-    <section class="lp-wrap lp-section" id="features">
-      <h2>From first draft to inbox</h2>
-      <p class="lp-lead">Create, send, and measure your email campaigns with MailPilot Studio.</p>
-      <div class="lp-grid">
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#mail"/></svg></span><h3>Send from your own inbox</h3><p>Connect Gmail, Outlook, or Zoho Mail, or use your own SMTP provider.</p></article>
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg></span><h3>Design with AI</h3><p>Describe the message you want to send. Refine the HTML and preview it on desktop and mobile.</p></article>
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chart-no-axes-combined"/></svg></span><h3>Follow every campaign</h3><p>See deliveries, opens, and link clicks together. Search the delivery log for a specific recipient.</p></article>
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#clock-3"/></svg></span><h3>Send on your schedule</h3><p>Send yourself a test first, then choose a date and time for your broadcast.</p></article>
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg></span><h3>Organize your audience</h3><p>Import a CSV or Excel file, remove duplicates, and group contacts for personalized messages.</p></article>
-        <article><span><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#shield-check"/></svg></span><h3>Protect subscriber data</h3><p>Keep account credentials encrypted and give subscribers a one-click way to opt out.</p></article>
+    <!-- ── AUDIENCE STRIP ── -->
+    <section class="lp2-audiences">
+      <div class="lp-wrap">
+        <p class="lp2-micro">Designed for people who send with purpose</p>
+        <div class="lp2-chip-row">
+          <span>Event organizers</span>
+          <span>Hackathons</span>
+          <span>Student communities</span>
+          <span>Startups</span>
+          <span>Recruiters</span>
+          <span>Marketing teams</span>
+          <span>Educators</span>
+          <span>Freelancers</span>
+        </div>
       </div>
     </section>
-    <section id="how">
-      <div class="lp-wrap lp-section">
-        <h2>How it works</h2>
-        <ol class="lp-steps">
-          <li><b>1</b><h3>Connect your email</h3><p>Choose a sending account in Settings.</p></li>
-          <li><b>2</b><h3>Add contacts</h3><p>Import a list or enter addresses individually.</p></li>
-          <li><b>3</b><h3>Design your email</h3><p>Start with a template, use AI, or bring your own HTML.</p></li>
-          <li><b>4</b><h3>Send or schedule</h3><p>Check the preview, test your email, and choose when to send.</p></li>
+
+    <!-- ── BENTO FEATURES ── -->
+    <section class="lp-wrap lp2-section" id="features">
+      <div class="lp2-section-head">
+        <span class="lp2-eyebrow">Features</span>
+        <h2>Built for every message you send.</h2>
+        <p>Everything a modern campaign needs — nothing it doesn’t.</p>
+      </div>
+      <div class="lp2-bento">
+        <article class="lp2-card lp2-span-2">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#send"/></svg></span>
+          <h3>Bulk Email Sending</h3>
+          <p>Send to hundreds or thousands of recipients in paced batches with live progress logs and clear delivery results.</p>
+          <div class="lp2-batch">
+            <div><span>Batch 1</span><div class="lp2-mock-track"><i style="width:100%"></i></div><em>Complete</em></div>
+            <div><span>Batch 2</span><div class="lp2-mock-track"><i style="width:62%"></i></div><em>Sending</em></div>
+            <div><span>Batch 3</span><div class="lp2-mock-track"><i style="width:12%"></i></div><em>Queued</em></div>
+          </div>
+        </article>
+        <article class="lp2-card">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#users"/></svg></span>
+          <h3>Personalized Campaigns</h3>
+          <p>Every email reads like it was written for one person using merge variables.</p>
+          <div class="lp2-tags"><code>{{name}}</code><code>{{college}}</code><code>{{group}}</code></div>
+        </article>
+        <article class="lp2-card">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#clock-3"/></svg></span>
+          <h3>Smart Scheduling</h3>
+          <p>Test your email first, then schedule broadcasts for the exact date and time you choose.</p>
+          <div class="lp2-tags"><span>Tomorrow · 09:00 local</span></div>
+        </article>
+        <article class="lp2-card">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panels-top-left"/></svg></span>
+          <h3>Responsive HTML Emails</h3>
+          <p>Start from ready-made templates or paste custom HTML and preview on desktop and mobile.</p>
+        </article>
+        <article class="lp2-card">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#file-up"/></svg></span>
+          <h3>CSV &amp; Excel Import</h3>
+          <p>Drop spreadsheets, organize audiences into groups, and remove duplicates before sending.</p>
+        </article>
+        <article class="lp2-card">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chart-no-axes-combined"/></svg></span>
+          <h3>Live Analytics &amp; Tracking</h3>
+          <p>Track deliveries, open rates, clicks, and campaign comparisons with interactive charts.</p>
+        </article>
+        <article class="lp2-card lp2-span-2">
+          <span class="lp2-ico"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#pen-line"/></svg></span>
+          <h3>AI Email Assistant</h3>
+          <p>Generate, shorten, polish, and improve subject lines right inside the composer.</p>
+          <div class="lp2-tags"><span>Make it warmer</span><span>Shorten copy</span><span>Generate subject lines</span></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ── HOW IT WORKS ── -->
+    <section id="how" class="lp2-how-bg">
+      <div class="lp-wrap lp2-section">
+        <div class="lp2-section-head">
+          <span class="lp2-eyebrow">How MailPilot works</span>
+          <h2>From inbox to delivered in four steps.</h2>
+        </div>
+        <ol class="lp2-steps">
+          <li><b>01</b><h3>Connect your email</h3><p>Link Gmail, Outlook, Zoho, or custom SMTP once in Settings.</p></li>
+          <li><b>02</b><h3>Import contacts</h3><p>Upload CSV or Excel lists and organize them into targeted groups.</p></li>
+          <li><b>03</b><h3>Create &amp; personalize</h3><p>Pick a template, write with AI, and insert recipient variables.</p></li>
+          <li><b>04</b><h3>Send &amp; track</h3><p>Send now or schedule, then follow deliveries, opens, and clicks.</p></li>
         </ol>
       </div>
     </section>
-    <section id="faq" class="lp-wrap lp-section">
-      <h2>Frequently asked questions</h2>
-      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 20 emails a month. Paid plans start at ₹49 for 100 emails, ₹449 for 1,000 emails with all tools, and ₹999/mo or ₹9,999/yr unlimited. Your email provider may also have daily sending limits.</p></details>
-      <details><summary>Can I use my own HTML?</summary><p>Yes. Import an HTML file or paste your email into the editor. You can preview your design on desktop and mobile before sending.</p></details>
-      <details><summary>Can I personalize each message?</summary><p>Yes. Add merge tags for details like a member’s name, organization, or group. Select a member to check the result in the preview.</p></details>
+
+    <!-- ── PREVIOUS vs CURRENT vs FUTURE COMPARISON ── -->
+    <section id="compare" class="lp-wrap lp2-section">
+      <div class="lp2-section-head">
+        <span class="lp2-eyebrow">Why MailPilot</span>
+        <h2>From plain emails to verified, high-trust campaigns.</h2>
+        <p>See how email outreach evolves when you switch from manual blasts to MailPilot Studio.</p>
+      </div>
+      <div class="lp2-compare-grid">
+        <!-- Previous -->
+        <article class="lp2-cmp-card">
+          <div class="lp2-cmp-top">
+            <span class="lp2-cmp-badge old">Previous</span>
+            <small>Manual BCC</small>
+          </div>
+          <h3>Plain, unverified sends</h3>
+          <div class="lp2-cmp-preview old">
+            <div class="lp2-cmp-line"><strong>To:</strong> undisclosed-recipients</div>
+            <div class="lp2-cmp-line"><strong>Subject:</strong> event details</div>
+            <p class="lp2-cmp-body">Hi all, please find event details below. Let me know if coming.</p>
+          </div>
+          <ul class="lp2-cmp-list bad">
+            <li>No personalization or branding</li>
+            <li>Hard bounces hurt inbox placement</li>
+            <li>No desktop / mobile preview</li>
+            <li>Zero delivery, open, or click tracking</li>
+          </ul>
+        </article>
+
+        <!-- Current (Highlighted) -->
+        <article class="lp2-cmp-card featured">
+          <div class="lp2-cmp-top">
+            <span class="lp2-cmp-badge now">Current · MailPilot</span>
+            <small>Live Today</small>
+          </div>
+          <h3>Branded &amp; tracked campaigns</h3>
+          <div class="lp2-cmp-preview now">
+            <div class="lp2-cmp-line"><strong>To:</strong> {{name}} &lt;verified@domain.com&gt;</div>
+            <div class="lp2-cmp-line"><strong>Subject:</strong> You’re invited, {{name}}!</div>
+            <p class="lp2-cmp-body">Clean responsive HTML card with branded header, agenda timeline, and 1-click RSVP button.</p>
+          </div>
+          <ul class="lp2-cmp-list good">
+            <li>Automatic merge-tag personalization</li>
+            <li>Paced sends via Gmail, Outlook, Zoho &amp; SMTP</li>
+            <li>Desktop &amp; mobile preview + AI assistant</li>
+            <li>Live delivery, open &amp; click analytics</li>
+          </ul>
+          <a href="register.html" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:auto">Try MailPilot free →</a>
+        </article>
+
+        <!-- Future -->
+        <article class="lp2-cmp-card">
+          <div class="lp2-cmp-top">
+            <span class="lp2-cmp-badge next">Future · Mail Validity</span>
+            <small>Smart Verification</small>
+          </div>
+          <h3>Validated &amp; self-optimizing</h3>
+          <div class="lp2-cmp-preview next">
+            <div class="lp2-cmp-line"><strong>Status:</strong> <span class="lp2-v-ok">✓ Valid · Low bounce risk</span></div>
+            <div class="lp2-cmp-line"><strong>Quality:</strong> 99.1% deliverable list</div>
+            <p class="lp2-cmp-body">Pre-send syntax, MX &amp; duplicate checks protect sender reputation before a single email leaves.</p>
+          </div>
+          <ul class="lp2-cmp-list future">
+            <li>Pre-send email validity scoring</li>
+            <li>Auto-skip invalid &amp; duplicate addresses</li>
+            <li>Smart follow-ups &amp; scheduled waves</li>
+            <li>Higher sender trust &amp; inbox reach</li>
+          </ul>
+        </article>
+      </div>
     </section>
-    <section class="lp-wrap">
-      <div class="lp-cta-box">
-        <h2>Ready for takeoff?</h2>
-        <a href="register.html" class="btn start-link">Create free account <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+
+    <!-- ── FAQ ── -->
+    <section id="faq" class="lp-wrap lp2-section lp2-faq">
+      <div class="lp2-section-head">
+        <span class="lp2-eyebrow">FAQ</span>
+        <h2>Common questions</h2>
+      </div>
+      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 20 emails a month. Paid plans start at ₹49 for 100 emails, ₹449 for 5,000 emails with all tools, and ₹999/mo or ₹9,999/yr unlimited. Your email provider may also have daily sending limits.</p></details>
+      <details><summary>Can I use my own HTML?</summary><p>Yes. Import an HTML file or paste your email into the editor, and preview your design on desktop and mobile before sending.</p></details>
+      <details><summary>Can I personalize each message?</summary><p>Yes. Add merge tags for details like a member’s name, organization, or group and verify the result in the live preview.</p></details>
+    </section>
+
+    <!-- ── FINAL CTA ── -->
+    <section class="lp-wrap lp2-cta-wrap">
+      <div class="lp2-cta-card">
+        <span class="lp2-eyebrow">Start free</span>
+        <h2>Your next campaign is ready when you are.</h2>
+        <p>Start on the free plan, import your list, and send your first personalized campaign today.</p>
+        <div class="lp2-cta-row">
+          <a href="register.html" class="btn btn-primary lp2-btn-lg start-link">Get started free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
+          <a href="mailto:ascentcircle.official@gmail.com" class="btn btn-outline lp2-btn-lg">Contact us</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="lp-wrap lp-footer">
-    <span>© <span class="copyright-year">2026</span> MailPilot Studio · Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener">Ascent Circle</a></span>
-    <nav aria-label="Legal">
-      <a href="landing.html">Home</a>
-      <a href="terms.html">Terms of Service</a>
-      <a href="privacy.html">Privacy Policy</a>
-      <a href="mailto:ascentcircle.official@gmail.com">Contact</a>
-      <a href="upi://pay?pa=harshvats4140@oksbi&amp;pn=Harsh%20Vats&amp;cu=INR&amp;tn=Coffee%20for%20MailPilot%20Studio">☕ Send me a coffee</a>
-    </nav>
+  <!-- ── CLEAN ESSENTIAL FOOTER ONLY ── -->
+  <footer class="lp2-footer">
+    <div class="lp-wrap lp2-footer-grid">
+      <div class="lp2-footer-brand">
+        <a href="landing.html" class="lp-brand">
+          <img src="assets/mark.svg" width="30" height="30" alt="">
+          <span>MailPilot</span><small>Studio</small>
+        </a>
+        <p>Smarter emails. Effortless automation.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="plans.html">Plans</a></li>
+          <li><a href="login.html">Sign in</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company &amp; Support</h4>
+        <ul>
+          <li><a href="about.html">About</a></li>
+          <li><a href="support.html">Help Center</a></li>
+          <li><a href="mailto:ascentcircle.official@gmail.com">Contact Us</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="refund.html">Refund Policy</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="lp-wrap lp2-footer-bottom">
+      <span>© <span class="copyright-year">2026</span> MailPilot Studio · Powered by <a href="https://ascentcircle.in" target="_blank" rel="noopener noreferrer">Ascent Circle</a></span>
+      <nav aria-label="Footer legal">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="refund.html">Refunds</a>
+      </nav>
+    </div>
   </footer>
+
   <script src="js/landing.js"></script>
   <script src="js/install.js"></script>
 </body>

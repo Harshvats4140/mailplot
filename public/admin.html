@@ -807,6 +807,405 @@
             background: var(--border);
             margin: 1rem 0;
         }
+
+        /* ── STRUCTURED ADMIN SHELL (preserves MailPilot theme tokens) ── */
+        body.view-admin #mp-sidebar,
+        body.view-admin #mp-sidebar-overlay,
+        body.view-admin .campaign-picker {
+            display: none !important;
+        }
+
+        /* ── TEMPLATE LIBRARY POLISH ── */
+        #sec-templates .template-grid {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+            gap: 1rem !important;
+        }
+
+        #sec-templates .tg-card {
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        #sec-templates .tg-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+            box-shadow: var(--shadow2);
+        }
+
+        #sec-templates .tg-thumb {
+            height: 76px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.55rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        #sec-templates .tg-body {
+            padding: 0.95rem 1.05rem 0.65rem;
+            flex: 1;
+        }
+
+        #sec-templates .tg-body h4 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.35rem;
+            color: var(--text);
+        }
+
+        #sec-templates .tg-body p {
+            font-size: 0.8rem;
+            line-height: 1.45;
+            color: var(--text2);
+            margin: 0;
+        }
+
+        #sec-templates .tg-foot {
+            padding: 0.7rem 1.05rem 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid var(--border);
+            font-size: 0.76rem;
+        }
+
+        #sec-templates .tg-uses {
+            color: var(--text2);
+            font-weight: 600;
+        }
+
+        body.view-admin .workspace-main {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        body.view-admin .admin-body {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            height: 100%;
+            width: 100%;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        body.view-admin .admin-nav {
+            width: 248px;
+            min-width: 248px;
+            height: 100dvh;
+            position: sticky;
+            top: 0;
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            overflow: hidden;
+            flex-shrink: 0;
+            z-index: 30;
+        }
+
+        .admin-nav-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            height: var(--bar, 66px);
+            padding: 0 1.05rem;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .admin-brand-link {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            text-decoration: none;
+            color: var(--text);
+            min-width: 0;
+        }
+
+        .admin-brand-link img {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+
+        .admin-brand-name {
+            font-family: var(--font-d);
+            font-size: 1.08rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .admin-brand-badge {
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 0.18rem 0.48rem;
+            border-radius: 6px;
+            border: 1px solid var(--accent);
+            background: var(--tint);
+            color: var(--accent);
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .admin-nav-close {
+            display: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            align-items: center;
+            justify-content: center;
+            color: var(--text2);
+            border: 1px solid var(--border);
+            background: var(--bg3);
+            flex-shrink: 0;
+        }
+
+        .admin-nav-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.75rem 0.72rem 0.85rem;
+        }
+
+        .admin-nav-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .admin-nav-scroll::-webkit-scrollbar-thumb {
+            background: var(--surface2);
+            border-radius: 4px;
+        }
+
+        body.view-admin .nav-group {
+            margin-bottom: 0.9rem;
+        }
+
+        body.view-admin .nav-group:last-child {
+            margin-bottom: 0.25rem;
+        }
+
+        body.view-admin .nav-group-title {
+            font-size: 0.64rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text2);
+            padding: 0 0.72rem;
+            margin-bottom: 0.45rem;
+        }
+
+        body.view-admin .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.68rem;
+            padding: 0.44rem 0.7rem;
+            border-radius: 10px;
+            cursor: pointer;
+            color: var(--text2);
+            font-size: 0.84rem;
+            font-weight: 550;
+            transition: background 0.15s ease, color 0.15s ease;
+            margin-bottom: 0.14rem;
+            border: 1px solid transparent;
+            text-decoration: none;
+        }
+
+        body.view-admin .nav-item i {
+            width: 17px;
+            text-align: center;
+            font-size: 0.86rem;
+            flex-shrink: 0;
+            opacity: 0.85;
+        }
+
+        body.view-admin .nav-item:hover {
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        body.view-admin .nav-item.active {
+            background: var(--tint);
+            color: var(--accent);
+            border-color: transparent;
+            font-weight: 650;
+        }
+
+        body.view-admin .nav-item.active i {
+            opacity: 1;
+            color: var(--accent);
+        }
+
+        body.view-admin .nav-item .nbadge {
+            margin-left: auto;
+            font-size: 0.64rem;
+            font-weight: 700;
+            padding: 0.12rem 0.44rem;
+            border-radius: 999px;
+            background: var(--surface2);
+            color: var(--text2);
+            line-height: 1.2;
+        }
+
+        body.view-admin .nav-item.active .nbadge {
+            background: var(--bg2);
+            color: var(--accent);
+        }
+
+        .admin-nav-footer {
+            padding: 0.7rem 0.78rem;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .admin-shell-right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--bg);
+        }
+
+        body.view-admin .page-topbar {
+            flex-shrink: 0;
+            height: var(--bar, 66px);
+            padding: 0 1.4rem;
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        .admin-topbar-search {
+            flex: 1;
+            max-width: 440px;
+            min-width: 0;
+        }
+
+        .admin-topbar-search .search-box {
+            width: 100% !important;
+            min-height: 38px;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            border-radius: 10px;
+        }
+
+        .admin-health-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.34rem 0.78rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--bg3);
+            color: var(--green);
+            font-size: 0.74rem;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+
+        .admin-health-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            flex-shrink: 0;
+        }
+
+        .admin-role-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text2);
+            white-space: nowrap;
+        }
+
+        .admin-avatar-pill {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--brand, var(--accent));
+            color: #fff;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            text-decoration: none;
+        }
+
+        body.view-admin .admin-nav-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 21, 59, 0.42);
+            z-index: 25;
+        }
+
+        body.view-admin .admin-nav-overlay.open {
+            display: block;
+        }
+
+        body.view-admin #admin-mobile-toggle {
+            display: none;
+        }
+
+        @media (max-width: 1120px) {
+            body.view-admin .admin-body {
+                flex-direction: row;
+            }
+            body.view-admin #admin-mobile-toggle {
+                display: inline-flex;
+            }
+            body.view-admin .admin-nav {
+                display: flex;
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                transform: translateX(-100%);
+                transition: transform 0.2s ease;
+                box-shadow: var(--shadow);
+            }
+            body.view-admin .admin-nav.mobile-open {
+                transform: translateX(0);
+            }
+            body.view-admin .admin-nav-close {
+                display: inline-flex;
+            }
+            body.view-admin .admin-role-label {
+                display: none;
+            }
+        }
+
+        @media (max-width: 720px) {
+            body.view-admin .admin-health-pill {
+                display: none;
+            }
+        }
     </style>
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/plans.css">
@@ -820,54 +1219,87 @@
 
 <body class="view-admin">
 
-    <!-- ══ TOPBAR ══ -->
-    <header class="page-topbar">
-    <button type="button" class="icon-btn" id="mp-mobile-menu" aria-expanded="false" aria-label="Toggle navigation" aria-controls="mp-sidebar"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
-    <div class="page-breadcrumb">
-      <a href="dashboard.html">Workspace</a><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#chevron-right"/></svg>
-      <span aria-current="page">Admin panel</span>
-    </div>
-    <div class="topbar-right">
-      <div class="search-box"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#search"/></svg><input type="search" id="global-search" placeholder="Find members…" aria-label="Search members"></div>
-      <button type="button" class="icon-btn" id="btn-notifications" title="Notifications"><i class="fa-solid fa-bell"></i><span class="ping" id="notif-ping"></span></button>
-      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
-    </div>
-  </header>
-
     <div class="admin-body">
 
-        <!-- ══ LEFT NAV ══ -->
-        <nav class="admin-nav">
-            <div class="nav-group">
-                <div class="nav-group-title">Overview</div>
-                <div class="nav-item active" data-target="overview"><i class="fa-solid fa-chart-pie"></i> Dashboard
+        <div class="admin-nav-overlay" id="admin-nav-overlay" aria-hidden="true"></div>
+
+        <!-- ══ LEFT NAV (structured admin sidebar) ══ -->
+        <nav class="admin-nav" id="admin-nav" aria-label="Admin navigation">
+            <div class="admin-nav-brand">
+                <a class="admin-brand-link" href="dashboard.html" aria-label="MailPilot Admin">
+                    <img src="assets/mark.svg" alt="">
+                    <span class="admin-brand-name">MailPilot</span>
+                </a>
+                <span class="admin-brand-badge">Admin</span>
+                <button type="button" class="admin-nav-close" id="admin-nav-close" aria-label="Close admin navigation"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="admin-nav-scroll">
+                <div class="nav-group">
+                    <div class="nav-group-title">Operations</div>
+                    <div class="nav-item active" data-target="overview"><i class="fa-solid fa-gauge-high"></i><span>Overview</span></div>
+                    <div class="nav-item" data-target="members"><i class="fa-solid fa-users"></i><span>Users</span><span class="nbadge" id="nav-member-count">0</span></div>
+                    <div class="nav-item" data-target="plans"><i class="fa-solid fa-layer-group"></i><span>Subscriptions &amp; Credits</span></div>
+                    <div class="nav-item" data-target="campaigns"><i class="fa-solid fa-satellite-dish"></i><span>Campaign Monitoring</span><span class="nbadge" id="nav-campaign-count">0</span></div>
+                    <div class="nav-item" data-target="groups"><i class="fa-solid fa-tags"></i><span>Groups</span><span class="nbadge" id="nav-group-count">0</span></div>
+                </div>
+
+                <div class="nav-group">
+                    <div class="nav-group-title">Revenue &amp; Partners</div>
+                    <div class="nav-item" data-target="payments"><i class="fa-solid fa-sack-dollar"></i><span>Payments &amp; Revenue</span></div>
+                    <div class="nav-item" data-target="coupons"><i class="fa-solid fa-ticket"></i><span>Coupons</span></div>
+                    <div class="nav-item" data-target="sponsorships"><i class="fa-solid fa-handshake"></i><span>Sponsorships</span></div>
+                </div>
+
+                <div class="nav-group">
+                    <div class="nav-group-title">Content &amp; Support</div>
+                    <div class="nav-item" data-target="templates"><i class="fa-solid fa-file-lines"></i><span>Templates &amp; Content</span></div>
+                    <div class="nav-item" data-target="announcements"><i class="fa-solid fa-bullhorn"></i><span>Announcements</span></div>
+                    <div class="nav-item" data-target="support"><i class="fa-solid fa-life-ring"></i><span>Support Tickets</span><span class="nbadge" id="nav-support-count">0</span></div>
+                </div>
+
+                <div class="nav-group">
+                    <div class="nav-group-title">Governance</div>
+                    <div class="nav-item" data-target="security"><i class="fa-solid fa-shield-halved"></i><span>Security &amp; Abuse</span></div>
+                    <div class="nav-item" data-target="logs"><i class="fa-solid fa-clipboard-list"></i><span>Audit Logs</span></div>
+                    <div class="nav-item" data-target="roles"><i class="fa-solid fa-user-shield"></i><span>Roles &amp; Permissions</span></div>
+                    <div class="nav-item" data-target="platform-settings"><i class="fa-solid fa-sliders"></i><span>Platform Settings</span></div>
+                    <div class="nav-item" data-target="health"><i class="fa-solid fa-heart-pulse"></i><span>System Health</span></div>
                 </div>
             </div>
-            <div class="nav-group">
-                <div class="nav-group-title">Outreach</div>
-                <div class="nav-item" data-target="campaigns"><i class="fa-solid fa-satellite-dish"></i> Campaigns <span
-                        class="nbadge" id="nav-campaign-count">0</span></div>
-                <div class="nav-item" data-target="templates"><i class="fa-solid fa-layer-group"></i> Templates</div>
-            </div>
-            <div class="nav-group">
-                <div class="nav-group-title">People</div>
-                <div class="nav-item" data-target="members"><i class="fa-solid fa-users"></i> Members <span
-                        class="nbadge" id="nav-member-count">0</span></div>
-                <div class="nav-item" data-target="groups"><i class="fa-solid fa-layer-group"></i> Groups <span
-                        class="nbadge" id="nav-group-count">0</span></div>
-                <div class="nav-item" data-target="plans"><i class="fa-solid fa-credit-card"></i> Plans</div>
-                <div class="nav-item" data-target="roles"><i class="fa-solid fa-user-shield"></i> Admins & Roles</div>
-            </div>
-            <div class="nav-group">
-                <div class="nav-group-title">System</div>
-                <div class="nav-item" data-target="logs"><i class="fa-solid fa-terminal"></i> Activity Logs</div>
-                <div class="nav-item" data-target="support"><i class="fa-solid fa-life-ring"></i> Support <span class="nbadge" id="nav-support-count">0</span></div>
-                <div class="nav-item" data-target="health"><i class="fa-solid fa-heart-pulse"></i> System Health</div>
+
+            <div class="admin-nav-footer">
+                <a class="nav-item" href="dashboard.html"><i class="fa-solid fa-arrow-left"></i><span>Back to Workspace</span></a>
             </div>
         </nav>
 
-        <!-- ══ MAIN ══ -->
-        <main class="admin-main">
+        <!-- ══ RIGHT SHELL (TOPBAR + MAIN) ══ -->
+        <div class="admin-shell-right">
+
+            <!-- ══ TOPBAR ══ -->
+            <header class="page-topbar">
+                <button type="button" class="icon-btn" id="admin-mobile-toggle" aria-expanded="false" aria-label="Open admin navigation" aria-controls="admin-nav"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#menu"/></svg></button>
+                <button type="button" id="mp-mobile-menu" hidden aria-hidden="true" tabindex="-1"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#panel-left"/></svg></button>
+                <div class="admin-topbar-search">
+                    <div class="search-box">
+                        <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#search"/></svg>
+                        <input type="search" id="global-search" placeholder="Search users, organisations, tickets, coupons" aria-label="Search admin panel">
+                    </div>
+                </div>
+                <div class="admin-health-pill" title="Platform status">
+                    <span class="admin-health-dot" aria-hidden="true"></span>
+                    <span>Platform healthy</span>
+                </div>
+                <div class="topbar-right" style="margin-left:auto;display:flex;align-items:center;gap:0.55rem">
+                    <button type="button" class="icon-btn" id="btn-notifications" title="Notifications"><i class="fa-solid fa-bell"></i><span class="ping" id="notif-ping"></span></button>
+                    <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+                    <span class="admin-role-label">Super Administrator</span>
+                    <a href="profile.html" class="admin-avatar-pill" id="admin-avatar-pill" title="My profile">SA</a>
+                </div>
+            </header>
+
+            <!-- ══ MAIN ══ -->
+            <main class="admin-main">
 
             <!-- ═══════════ OVERVIEW ═══════════ -->
             <section class="admin-section active" id="sec-overview">
@@ -1405,7 +1837,346 @@
                 </div>
             </section>
 
+
+            <!-- ═══════════ PAYMENTS & REVENUE ═══════════ -->
+            <section class="admin-section" id="sec-payments">
+                <div class="page-head">
+                    <div>
+                        <h1>Payments &amp; Revenue</h1>
+                        <p>Track active paid plans, estimated monthly revenue, and billing history.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <span class="badge badge-blue" id="pay-gateway-status">Checking status…</span>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-payments"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(18,128,90,0.14);color:var(--green)"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+                            <span class="kpi-trend up">Est. monthly</span>
+                        </div>
+                        <div class="kpi-val" id="pay-kpi-mrr">₹0</div>
+                        <div class="kpi-lbl">Monthly Run Rate</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:var(--tint);color:var(--accent)"><i class="fa-solid fa-crown"></i></div>
+                            <span class="kpi-trend up">Active</span>
+                        </div>
+                        <div class="kpi-val" id="pay-kpi-paid">0</div>
+                        <div class="kpi-lbl">Paid Subscriptions</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(163,113,247,0.15);color:var(--purple)"><i class="fa-solid fa-receipt"></i></div>
+                            <span class="kpi-trend" id="pay-kpi-tx-trend">0 payments</span>
+                        </div>
+                        <div class="kpi-val" id="pay-kpi-rev">₹0</div>
+                        <div class="kpi-lbl">Recorded Payments</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:rgba(210,153,34,0.15);color:var(--gold2)"><i class="fa-solid fa-hourglass-half"></i></div>
+                            <span class="kpi-trend">Needs review</span>
+                        </div>
+                        <div class="kpi-val" id="pay-kpi-pending">0</div>
+                        <div class="kpi-lbl">Upgrade Requests</div>
+                    </div>
+                </div>
+
+                <div class="a-card">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-layer-group"></i> Revenue by Plan</h3>
+                        <button type="button" class="btn btn-ghost btn-sm" data-nav="plans">Manage Plans</button>
+                    </div>
+                    <div class="tbl-scroll" style="max-height:300px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Plan</th>
+                                    <th>Price</th>
+                                    <th>Subscribers</th>
+                                    <th>Est. Monthly Revenue</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pay-breakdown-body">
+                                <tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.2rem">Loading plan breakdown…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="a-card-head" style="padding:1rem 1.2rem;margin:0;border-bottom:1px solid var(--border)">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Transactions &amp; Billing History</h3>
+                        <select id="pay-event-filter" aria-label="Filter billing events" style="padding:0.4rem 0.7rem;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:0.82rem;outline:none">
+                            <option value="all">All Events</option>
+                            <option value="payment">Payments Only</option>
+                            <option value="request">Upgrade Requests</option>
+                            <option value="change">Plan Changes</option>
+                        </select>
+                    </div>
+                    <div class="tbl-scroll" style="max-height:420px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Account</th>
+                                    <th>Type</th>
+                                    <th>Details</th>
+                                    <th>Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pay-events-body">
+                                <tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.4rem">Loading billing history…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ COUPONS ═══════════ -->
+            <section class="admin-section" id="sec-coupons">
+                <div class="page-head">
+                    <div>
+                        <h1>Coupons</h1>
+                        <p>Create, copy, and remove active promotional discount codes.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-coupons"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <div class="a-card">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-plus-circle"></i> Create Coupon Code</h3>
+                    </div>
+                    <form id="form-admin-coupon" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end">
+                        <div class="field" style="flex:2;min-width:190px;margin:0">
+                            <label for="coupon-code-input">Coupon Code</label>
+                            <input type="text" id="coupon-code-input" placeholder="e.g. WELCOME20" maxlength="24" required style="text-transform:uppercase">
+                        </div>
+                        <div class="field" style="flex:1;min-width:140px;margin:0">
+                            <label for="coupon-percent-input">Discount (%)</label>
+                            <input type="number" id="coupon-percent-input" min="1" max="90" placeholder="20" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-ticket"></i> Add Coupon</button>
+                    </form>
+                </div>
+
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="a-card-head" style="padding:1rem 1.2rem;margin:0;border-bottom:1px solid var(--border)">
+                        <h3><i class="fa-solid fa-tags"></i> Active Coupons</h3>
+                        <span class="badge badge-blue" id="coupons-count-badge">0 active</span>
+                    </div>
+                    <div class="tbl-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Discount</th>
+                                    <th>Status</th>
+                                    <th style="text-align:right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-coupons-body">
+                                <tr><td colspan="4" style="text-align:center;color:var(--text2);padding:1.4rem">Loading coupons…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ SPONSORSHIPS ═══════════ -->
+            <section class="admin-section" id="sec-sponsorships">
+                <div class="page-head">
+                    <div>
+                        <h1>Sponsorships</h1>
+                        <p>Review incoming event sponsorship and custom partner requests in real time.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-sponsorships"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-nav="support">All Support Tickets</button>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-lbl">Total Inquiries</div><div class="kpi-val" id="sp-kpi-total">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Open</div><div class="kpi-val" id="sp-kpi-open" style="color:var(--gold2)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">In Progress</div><div class="kpi-val" id="sp-kpi-progress" style="color:var(--accent)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Resolved</div><div class="kpi-val" id="sp-kpi-resolved" style="color:var(--green)">0</div></div>
+                </div>
+
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="a-card-head" style="padding:1rem 1.2rem;margin:0;border-bottom:1px solid var(--border)">
+                        <h3><i class="fa-solid fa-handshake"></i> Partner &amp; Event Requests</h3>
+                    </div>
+                    <div class="tbl-scroll" style="max-height:460px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>From</th>
+                                    <th>Subject</th>
+                                    <th>Status</th>
+                                    <th style="text-align:right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-sponsorships-body">
+                                <tr><td colspan="5" style="text-align:center;color:var(--text2);padding:1.5rem">Loading sponsorship requests…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ ANNOUNCEMENTS ═══════════ -->
+            <section class="admin-section" id="sec-announcements">
+                <div class="page-head">
+                    <div>
+                        <h1>Announcements</h1>
+                        <p>Publish and manage workspace-wide notices and release updates.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-announcements"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <div class="a-card">
+                    <div class="a-card-head">
+                        <h3><i class="fa-solid fa-bullhorn"></i> New Announcement</h3>
+                    </div>
+                    <form id="form-admin-announcement" style="display:grid;gap:0.75rem">
+                        <div style="display:flex;flex-wrap:wrap;gap:0.75rem">
+                            <div class="field" style="flex:2;min-width:220px;margin:0">
+                                <label for="ann-title">Title</label>
+                                <input type="text" id="ann-title" maxlength="120" placeholder="e.g. Scheduled update this Sunday" required>
+                            </div>
+                            <div class="field" style="flex:1;min-width:150px;margin:0">
+                                <label for="ann-level">Type</label>
+                                <select id="ann-level">
+                                    <option value="info">Info</option>
+                                    <option value="success">Feature / Success</option>
+                                    <option value="warning">Warning / Maintenance</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field" style="margin:0">
+                            <label for="ann-message">Message</label>
+                            <textarea id="ann-message" rows="2" maxlength="600" placeholder="Short friendly message shown to users…" required></textarea>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane"></i> Publish Announcement</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="admin-announcements-list" style="display:grid;gap:0.75rem">
+                    <div class="a-card" style="text-align:center;color:var(--text2)">Loading announcements…</div>
+                </div>
+            </section>
+
+            <!-- ═══════════ SECURITY & ABUSE ═══════════ -->
+            <section class="admin-section" id="sec-security">
+                <div class="page-head">
+                    <div>
+                        <h1>Security &amp; Abuse</h1>
+                        <p>Live delivery risk signals, failure rates, and organization verification status.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-security"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-lbl">Error Rate</div><div class="kpi-val" id="sec-kpi-rate">0%</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Failed Deliveries</div><div class="kpi-val" id="sec-kpi-failed" style="color:var(--red2)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Unverified Orgs</div><div class="kpi-val" id="sec-kpi-unverified" style="color:var(--gold2)">0</div></div>
+                    <div class="kpi-card"><div class="kpi-lbl">Accounts Monitored</div><div class="kpi-val" id="sec-kpi-accounts">0</div></div>
+                </div>
+
+                <div class="a-card" style="padding:0;overflow:hidden">
+                    <div class="a-card-head" style="padding:1rem 1.2rem;margin:0;border-bottom:1px solid var(--border)">
+                        <h3><i class="fa-solid fa-triangle-exclamation"></i> Recent Delivery Failures</h3>
+                    </div>
+                    <div class="tbl-scroll" style="max-height:420px">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Recipient</th>
+                                    <th>Subject</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-security-body">
+                                <tr><td colspan="4" style="text-align:center;color:var(--text2);padding:1.4rem">Loading security monitor…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══════════ PLATFORM SETTINGS ═══════════ -->
+            <section class="admin-section" id="sec-platform-settings">
+                <div class="page-head">
+                    <div>
+                        <h1>Platform Settings</h1>
+                        <p>Global configuration and workspace-wide defaults saved in real time.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <a href="setting.html" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-up-right-from-square"></i> My Settings</a>
+                    </div>
+                </div>
+
+                <form id="form-platform-settings" class="a-card" style="display:grid;gap:1rem;max-width:780px">
+                    <div class="switch-row" style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
+                        <div>
+                            <strong style="display:block;font-size:0.88rem">Allow new signups</strong>
+                            <span style="font-size:0.78rem;color:var(--text2)">Enable or pause new account registrations.</span>
+                        </div>
+                        <input type="checkbox" id="ps-allow-signups" style="width:18px;height:18px">
+                    </div>
+                    <div class="switch-row" style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
+                        <div>
+                            <strong style="display:block;font-size:0.88rem">Maintenance mode</strong>
+                            <span style="font-size:0.78rem;color:var(--text2)">Flag the platform as undergoing maintenance.</span>
+                        </div>
+                        <input type="checkbox" id="ps-maintenance" style="width:18px;height:18px">
+                    </div>
+                    <div class="switch-row" style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
+                        <div>
+                            <strong style="display:block;font-size:0.88rem">Notify admin on signup</strong>
+                            <span style="font-size:0.78rem;color:var(--text2)">Send an alert when a new workspace registers.</span>
+                        </div>
+                        <input type="checkbox" id="ps-notify-signup" style="width:18px;height:18px">
+                    </div>
+                    <div class="field" style="margin:0">
+                        <label for="ps-banner">Maintenance / Status Banner Message</label>
+                        <input type="text" id="ps-banner" maxlength="240" placeholder="Optional notice shown during maintenance">
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:0.75rem">
+                        <div class="field" style="flex:2;min-width:220px;margin:0">
+                            <label for="ps-support-email">Support Email</label>
+                            <input type="email" id="ps-support-email" maxlength="140" placeholder="support@example.com">
+                        </div>
+                        <div class="field" style="flex:1;min-width:160px;margin:0">
+                            <label for="ps-free-quota">Default Free Quota / mo</label>
+                            <input type="number" id="ps-free-quota" min="10" max="100000" value="100">
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.75rem;padding-top:0.25rem">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Save Platform Settings</button>
+                        <span id="ps-save-note" style="font-size:0.78rem;color:var(--text2)"></span>
+                    </div>
+                </form>
+            </section>
+
         </main>
+        </div>
     </div>
 
     <!-- ══ TOAST ══ -->
@@ -1507,6 +2278,24 @@
         </div>
     </div>
     
+    <!-- ── TEMPLATE PREVIEW MODAL (ADMIN) ──────────────── -->
+    <div class="modal-overlay" id="modal-admin-template-preview">
+        <div class="modal-box" style="max-width:720px;width:95%">
+            <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem">
+                <div>
+                    <h3 id="admin-tpl-preview-title" style="margin:0">Template Preview</h3>
+                    <p id="admin-tpl-preview-subject" style="margin:0.2rem 0 0;font-size:0.78rem;color:var(--text2)"></p>
+                </div>
+                <button type="button" class="modal-close" id="admin-tpl-preview-close" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem" aria-label="Close preview"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <iframe id="admin-tpl-preview-frame" title="Template preview" sandbox="" style="width:100%;height:420px;border:1px solid var(--border);border-radius:10px;background:#ffffff"></iframe>
+            <div class="modal-actions" style="margin-top:1rem;display:flex;gap:0.5rem;justify-content:flex-end">
+                <button type="button" class="btn btn-ghost" id="admin-tpl-preview-cancel">Close</button>
+                <button type="button" class="btn btn-primary" id="admin-tpl-preview-use"><i class="fa-solid fa-paper-plane"></i> Use in Composer</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="confirm-modal">
         <div class="modal-box">
             <h3 id="confirm-title"><i class="fa-solid fa-triangle-exclamation" style="color:var(--red2)"></i> Are you
