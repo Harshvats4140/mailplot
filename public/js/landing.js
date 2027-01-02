@@ -25,6 +25,40 @@ document.addEventListener('keydown', event => {
   }
 });
 
+// Dark / Light mode toggle on landing page (shares theme with workspace)
+const themeBtn = document.getElementById('lp-theme-toggle');
+function syncThemeBtn() {
+  if (!themeBtn) return;
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const useEl = themeBtn.querySelector('use');
+  if (useEl) useEl.setAttribute('href', 'assets/icons.svg#' + (isDark ? 'sun' : 'moon'));
+  themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+  themeBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+}
+if (themeBtn) {
+  syncThemeBtn();
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('mf_theme', next); localStorage.setItem('theme', next); } catch {}
+    syncThemeBtn();
+  });
+}
+
+// Interactive FAQ category filter chips
+const faqChips = document.querySelectorAll('.lp2-faq-chip');
+const faqItems = document.querySelectorAll('#faq details[data-cat]');
+faqChips.forEach(chip => {
+  chip.addEventListener('click', () => {
+    faqChips.forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const cat = chip.dataset.cat;
+    faqItems.forEach(item => {
+      item.hidden = cat !== 'all' && item.dataset.cat !== cat;
+    });
+  });
+});
+
 // If already signed in, swap header CTAs to Dashboard
 try {
   const s = JSON.parse(localStorage.getItem('mf_session') || '{}');

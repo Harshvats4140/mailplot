@@ -92,6 +92,9 @@
         <a class="mobile-link" id="mobile-start" href="register.html">Get started free</a>
       </nav>
       <div class="lp-actions">
+        <button type="button" class="lp-theme-btn" id="lp-theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#moon"/></svg>
+        </button>
         <a id="lp-login-btn" href="login.html">Sign in</a>
         <a id="lp-cta-btn" href="register.html" class="btn btn-primary">Get started free <svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right"/></svg></a>
         <button type="button" id="nav-toggle" aria-expanded="false" aria-label="Toggle navigation" aria-controls="site-links"><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#menu"/></svg><svg class="mp-icon" aria-hidden="true"><use href="assets/icons.svg#x"/></svg></button>
@@ -334,15 +337,45 @@
       </div>
     </section>
 
-    <!-- ── FAQ ── -->
+    <!-- ── TRUST & HIGHLIGHTS STRIP ── -->
+    <section class="lp-wrap" style="padding:12px 0 8px">
+      <div class="lp2-trust-grid">
+        <div><strong>Encrypted</strong><span>Account credentials protected</span></div>
+        <div><strong>1-Click Opt-Out</strong><span>Built-in unsubscribe compliance</span></div>
+        <div><strong>Isolated Data</strong><span>Your contacts stay strictly private</span></div>
+        <div><strong>No Lock-In</strong><span>Export CSV &amp; HTML anytime</span></div>
+      </div>
+    </section>
+
+    <!-- ── INTERACTIVE FAQ ── -->
     <section id="faq" class="lp-wrap lp2-section lp2-faq">
       <div class="lp2-section-head">
         <span class="lp2-eyebrow">FAQ</span>
-        <h2>Common questions</h2>
+        <h2>Answers before you send.</h2>
+        <p>Filter by topic to quickly find what you need.</p>
       </div>
-      <details><summary>How many emails can I send for free?</summary><p>The free plan includes 20 emails a month. Paid plans start at ₹49 for 100 emails, ₹449 for 5,000 emails with all tools, and ₹999/mo or ₹9,999/yr unlimited. Your email provider may also have daily sending limits.</p></details>
-      <details><summary>Can I use my own HTML?</summary><p>Yes. Import an HTML file or paste your email into the editor, and preview your design on desktop and mobile before sending.</p></details>
-      <details><summary>Can I personalize each message?</summary><p>Yes. Add merge tags for details like a member’s name, organization, or group and verify the result in the live preview.</p></details>
+      <div class="lp2-faq-chips" role="tablist" aria-label="Filter frequently asked questions">
+        <button type="button" class="lp2-faq-chip active" data-cat="all">All</button>
+        <button type="button" class="lp2-faq-chip" data-cat="pricing">Pricing</button>
+        <button type="button" class="lp2-faq-chip" data-cat="sending">Sending</button>
+        <button type="button" class="lp2-faq-chip" data-cat="design">Design &amp; Privacy</button>
+      </div>
+      <details data-cat="pricing" open><summary>How many emails can I send for free?</summary><p>The free plan includes 20 emails a month. Paid plans start at ₹49 for 100 emails, ₹449 for 5,000 emails with all tools, and ₹999/mo or ₹9,999/yr unlimited. Your email provider may also have daily sending limits.</p></details>
+      <details data-cat="sending"><summary>Which email accounts can I connect?</summary><p>You can connect Gmail, Outlook, or Zoho Mail with 1-click sign-in — no App Password needed — or connect any custom SMTP provider inside Settings.</p></details>
+      <details data-cat="design"><summary>Can I use my own HTML email design?</summary><p>Yes. Import an HTML file, paste your code directly into the editor, or start with a built-in template. Preview desktop and mobile layouts before sending a single email.</p></details>
+      <details data-cat="design"><summary>Can I personalize each message automatically?</summary><p>Yes. Insert merge tags such as name, organization, or group. Select any recipient in the preview to verify exactly what they will receive before broadcasting.</p></details>
+      <details data-cat="sending"><summary>How do scheduled broadcasts and tracking work?</summary><p>Pick your exact date and time to send a broadcast. Once sent, follow deliveries, failure reasons, open rates, and click rates from your interactive Analytics dashboard.</p></details>
+      <details data-cat="pricing"><summary>Is my contact list private and exportable?</summary><p>Yes. Every workspace is strictly isolated — your contacts and campaigns belong only to you. You can export your member directory or campaign reports to CSV anytime.</p></details>
+      <div class="lp2-faq-help">
+        <div>
+          <strong>Still have questions?</strong>
+          <span>Reach out to our team — we typically reply within a few hours.</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="support.html" class="btn btn-outline btn-sm">Help Center</a>
+          <a href="mailto:ascentcircle.official@gmail.com" class="btn btn-primary btn-sm">Contact us →</a>
+        </div>
+      </div>
     </section>
 
     <!-- ── FINAL CTA ── -->

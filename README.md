@@ -38,6 +38,45 @@ MailPilot Studio is a modern, full-featured email campaign workspace for designi
   <img src="docs/architecture-3d.svg" width="100%" alt="Vercel Frontend communicates with Render API Server, backed by Supabase Auth/Postgres/app_kv and HTTPS 443 email providers.">
 </picture>
 
+## Interactive Workspace & Admin Dashboard Overview
+
+```mermaid
+flowchart LR
+  subgraph L["Public Landing (landing.html)"]
+    H["Hero + Dark Mode"] --> C["Before / Today / Future Comparison"] --> F["Interactive Filtered FAQ"]
+  end
+
+  subgraph W["User Workspace (13+ tools)"]
+    D["Overview (dashboard.html)"]
+    CM["All Campaigns (campaigns.html)"]
+    CO["Composer (composer.html)"]
+    BR["Broadcast (broadcast.html)"]
+    TP["Templates (template.html)"]
+    ST["Analytics Charts (stats.html)"]
+  end
+
+  subgraph A["Admin Panel (admin.html)"]
+    OP["Operations: Overview · Users · Plans · Campaigns · Groups"]
+    RV["Revenue: Payments & MRR · Coupons · Sponsorships"]
+    CS["Content: Templates · Announcements · Support Tickets"]
+    GV["Governance: Security · Audit Logs · IAM · Platform Settings"]
+  end
+
+  L --> W
+  W --> API["Express API + SQLite + Supabase"]
+  A --> API
+```
+
+### What's Inside
+
+| Area | Page | Key Capabilities |
+| --- | --- | --- |
+| **Landing Page** | `landing.html` / `index.html` | Light/Dark mode toggle, pilot mascot hero, live dashboard mockup, bento features, Before/Today/Future Mail Validity comparison, filtered FAQ accordion, minimal footer |
+| **Campaigns Hub** | `campaigns.html` | Search, status tabs (`Draft`, `Scheduled`, `Completed`, `Failed`), live counts, Open, Duplicate, Delete |
+| **Composer & Templates** | `composer.html` / `template.html` | AI assistant, merge-tag personalization, live desktop/mobile preview, reusable templates |
+| **Analytics Dashboard** | `stats.html` | Interactive Chart.js timeline bar chart, centered success-rate doughnut, campaign comparison chart, CSV export |
+| **Admin Operations** | `admin.html` | Fixed single-sidebar shell with **Payments & Revenue**, **Coupons**, **Sponsorships**, **Announcements**, **Security & Abuse**, **Platform Settings** (full-screen Maintenance Mode + Signup Pause), **Template Live Preview**, and permanent `mail_events` send totals |
+
 ## IAM & Security
 
 <picture>

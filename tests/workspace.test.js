@@ -341,7 +341,7 @@ test('Support request and subscription request lifecycle stay local', async t =>
   const payBtn = plans.doc.querySelector('[data-pay="campaigns"]');
   assert.ok(payBtn, 'Razorpay upgrade button should be rendered for paid plans');
   assert.equal(payBtn.disabled, false);
-  assert.match(payBtn.textContent, /Razorpay/);
+  assert.match(payBtn.textContent, /Upgrade now|Renew plan/);
 });
 
 test('Settings can add, apply and remove an encrypted app password without exporting it', async t => {

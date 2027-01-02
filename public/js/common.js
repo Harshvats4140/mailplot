@@ -29,6 +29,7 @@ const _currentPage = (() => {
 
 const _NAV_PAGES = {
   dashboard: 'dashboard.html',
+  campaigns: 'campaigns.html',
   composer:  'composer.html',
   members:   'members.html',
   broadcast: 'broadcast.html',
@@ -142,20 +143,16 @@ function initSidebar() {
       <nav class="sidebar-nav" aria-label="Main">
         <h2>Workspace</h2>
         ${link('dashboard', 'layout-dashboard', 'Overview')}
-        <details class="mp-nav-group" open>
-          <summary class="workspace-link mp-nav-group-toggle" title="Campaigns">
-            ${uiIcon('send')}<span>Campaigns</span>${uiIcon('chevron-down')}
-          </summary>
-          <div class="mp-nav-sub">
-            <a class="workspace-link" href="campaigns.html" ${_currentPage === 'campaigns' ? 'aria-current="page"' : ''}><span>All campaigns</span></a>
-            <a class="workspace-link" href="composer.html" ${_currentPage === 'composer' ? 'aria-current="page"' : ''}><span>Compose Email</span></a>
-            <a class="workspace-link" href="broadcast.html" ${_currentPage === 'broadcast' ? 'aria-current="page"' : ''}><span>Broadcast</span></a>
-            <a class="workspace-link" href="template.html" ${_currentPage === 'templates' ? 'aria-current="page"' : ''}><span>Templates</span></a>
-            <a class="workspace-link" href="studio.html" ${_currentPage === 'studio' ? 'aria-current="page"' : ''}><span>Campaign Tools</span></a>
-          </div>
-        </details>
+        ${link('campaigns', 'layers', 'All Campaigns')}
+        ${link('composer', 'pen-line', 'Compose Email')}
+        ${link('broadcast', 'send', 'Broadcast')}
+        ${link('templates', 'panels-top-left', 'Templates')}
+        ${link('studio', 'activity', 'Campaign Tools')}
         ${link('members', 'users', 'Contacts')}
         ${link('analytics', 'chart-no-axes-combined', 'Analytics')}
+        <h2>Connect</h2>
+        <a class="workspace-link" href="setting.html#smtp" title="Email Accounts">${uiIcon('mail')}<span>Email Accounts</span></a>
+        <a class="workspace-link" href="profile.html#managers" title="Team">${uiIcon('user')}<span>Team</span></a>
         <h2>Account</h2>
         ${link('plans', 'credit-card', 'Billing & Plans')}
         ${link('guide', 'book', 'Guide')}
